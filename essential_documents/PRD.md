@@ -29,25 +29,17 @@ Additionally, sudden heavy rainfall frequently leads to unannounced flash floods
 
 - **UM Students:** Primary campus reporters and Environmental Spotters requiring an ultra-low-friction, camera-first mobile experience to file defect tickets or 5-second flood observation tags in under 60 seconds while earning redeemable AquaPoints.
 - **UM Academic & Support Staff:** Secondary reporters operating in specific faculty buildings requiring rapid incident logging without disrupting ongoing work operations.
-- **Facilities Management / Admin (JPPHB / College Mgmt / Faculty Facilities):** Action-taking department receivers (simulated by the project team during execution) requiring pre-classified categories, precise spatial context, video proof, and estimated litres/day loss figures to prioritize and dispatch repair personnel efficiently.
+- **Facilities Management / Admin (JPPHB / College Mgmt / Faculty Facilities):** Action-taking department receivers (simulated by the project team during execution) requiring pre-classified categories, precise spatial context, video proof, and estimated litres/day loss figures to prioritize and dispatch repair personnel efficiently. Admin access is granted to Staff accounts listed in the Firestore `admin_allowlist`; it is not a separate sign-in role.
 
 ## 4. Main Application Flow & System Behaviors
 
-### Workflow Overview
+> Screen-by-screen user journeys, bottom navigation tabs, and role routing are specified in `NAVIGATION.md`. Visual tokens and XML component layouts are specified in `DESIGN.md`.
 
-1. **Capture & Context Acquisition:** The user snaps a photo of a nearby door sign utilizing an in-app custom camera powered by CameraX for location OCR, and records a 5–10 second video of the defect. Android's FusedLocationProviderClient simultaneously obtains device background GPS coordinates when location permissions are granted.
-2. **AI Multi-Field Extraction:** The raw image/video payload and location metadata are transmitted to the backend. Google Gemini executes multimodal OCR, visual fault classification, and flow rate estimation to determine:
-   - **Location Match:** Matches door sign text against the pre-loaded UM location registry (Faculty -> Building -> Room).
-   - **Fault Identification & Flow Estimate:** Classifies fault type and flow class (slow drip, fast drip, steady stream, running toilet) to calculate estimated litres/day wasted. For non-leaking operational faults (e.g., a water dispenser failing to dispense water when activated), the estimated water loss defaults to 0 L/day.
-   - **Target Receiver Routing:** Evaluates whether the issue falls under central infrastructure (JPPHB), faculty facilities (e.g., FSKTM Facilities Management), or a specific residential college office (Kolej Kediaman).
-3. **Native Verification Screen:** The backend dispatches a structured JSON payload back to the Android client. A native XML interface (incorporating MaterialCardView, EditText, and Spinner controls) presents the predicted fields. The user can review, edit, or append details to the pre-filled fields before confirming submission.
-4. **Geo-Proximity Duplicate Check & "Me Too":** Before creating a new case, the system checks open reports at the same room/location. If a matching active report exists, the app prompts the user to tap "Me Too", which increments the report's priority score instead of filing a duplicate ticket.
-5. **Direct Internal Submission & AquaPoints Reward:** Upon user confirmation, the report is submitted directly to the internal database. The user's account is instantly credited with AquaPoints (redeemable for library printing credits, food vouchers, or college merit points).
-6. **Closed-Loop Resolution & Reopen Mechanism:** When an administrator resolves a ticket and uploads an "after" photo, the reporter and all "Me Too" subscribers receive a prompt asking "Is it fixed?". If two users respond "No", the ticket is automatically reopened in the active queue.
-7. **Outage & Fallback Handling (Local Report Dashboard):** If the system identifies network unreachable states or server errors, the report is saved locally to the SQLite database via Room Persistence Library. The user is transitioned to the Local Report Dashboard marked Pending Sync, with automatic background upload via Android WorkManager once connectivity restores.
-8. **Crowdsourced Flood Spotting & Hybrid Early Warning System:** Users can submit 1-tap "Report Water Pooling" alerts with auto-GPS tags and optional photos. The backend calculates a weighted spatial risk score:
-   - Risk Score = w1 * (Rainfall Rate in mm/hr) + w2 * (Report Density within 300m)
-9. When the score breaches the critical threshold for low-lying campus zones, high-priority push notifications (FCM) are automatically dispatched to nearby users.
+1. **Capture & AI Extraction:** Client captures door-sign JPEG, 5–10 s defect video, and GPS coordinates, transmitting them to the cloud backend for Gemini multimodal OCR, fault classification, flow-rate estimation (`0 L/day` for non-leaks), and department routing.
+2. **Duplicate Prevention & Submission:** Client checks active room tickets for `"Me Too"` priority boosting or submits a verified report to Firestore, logging `Pending` AquaPoints (credited upon admin validation).
+3. **Closed-Loop Resolution:** Admin uploads a mandatory `"after"` photo to mark a ticket `Resolved`, triggering community verification (`2 "Not Fixed"` votes reopen the ticket).
+4. **Offline Fallback:** Unreachable network states queue reports in Room SQLite (`Pending Sync`) for automatic `WorkManager` background upload.
+5. **Hybrid Flood Early Warning:** Backend combines Weather API rainfall (`mm/hr`) with geofenced (`<= 100 m`) student flood tags within `300 m` (`Risk Score = w1 * Rainfall + w2 * Density`) to dispatch FCM alerts.
 
 ## 5. Data Flow Architecture
 
@@ -55,9 +47,9 @@ Additionally, sudden heavy rainfall frequently leads to unannounced flash floods
 |---|---|---|---|---|
 | Phase 1: Capture | CameraX Engine | Memory Cache | Raw JPEG + 5-10s Video / Flood Tag + GPS | In-app door sign photo, fault video, flood observation tag, and GPS capture |
 | Phase 2: Triage Call | Android App | Backend / Firebase | multipart/form-data | Secure transfer of media binary, flood tags, and GPS coordinates |
-| Phase 3: AI & Weather Inference | Backend / Client | Gemini 1.5 Flash API + Weather REST API | Multimodal Prompt & Weather Forecast Payload | OCR room matching, fault classification, flow estimation, weather data ingestion |
-| Phase 4: Spatial Risk Scoring | Backend Engine | Android Client | JSON Payload / Spatial Risk Polygons | Pre-fills native XML UI & calculates weighted flood risk score |
-| Phase 5: Direct Submission & Reward | Android Client State | Backend / Firebase DB | REST / Firestore Write | Submits ticket/flood tag, increments user AquaPoints balance |
+| Phase 3: AI & Weather Inference | Backend / Client | Gemini Flash API (configurable model ID) + Weather REST API | Multimodal Prompt & Weather Forecast Payload | OCR room matching, fault classification, flow estimation, weather data ingestion |
+| Phase 4: Spatial Risk Scoring | Backend Engine | Android Client | JSON Payload / Spatial Risk Zones (circular radius zones) | Pre-fills native XML UI & calculates weighted flood risk score |
+| Phase 5: Direct Submission & Reward | Android Client State | Backend / Firebase DB | REST / Firestore Write | Submits ticket/flood tag and records pending reward entries; credits points only when the applicable validation criteria are met |
 | Phase 6: Persistence & Alerting | Android Client State | Room SQLite DB / FCM | Local Encrypted Entity / FCM Push Alert | Offline queue storage & hybrid flash flood early warning dispatch |
 
 ## 6. Functional Requirements (FR)
@@ -67,11 +59,11 @@ Additionally, sudden heavy rainfall frequently leads to unannounced flash floods
 | FR-1 | Image, Video & Spatial Capture | The app must capture door sign photos via CameraX, record a 5-10s video of the defect, and read device latitude/longitude coordinates. | Tap capture button; verify photo and video preview display and GPS lat/long string renders in debug logs. |
 | FR-2 | AI Damage Parsing & Flow Estimation | The Gemini engine must parse door sign OCR and fault video to return a JSON payload with room location, fault category, estimated litres/day wasted, and target department within 8 seconds. For non-leaking operational faults, estimated water loss must default to 0 L/day. | Trigger media upload; observe backend logs returning structured JSON matching room location, fault category, and flow class. |
 | FR-3 | Verification UI & Pre-Filled Form | The app must display AI-extracted fields in editable native XML inputs allowing user manual overrides before direct submission. | Verify that editing text in the description EditText updates the final submission payload. |
-| FR-4 | Geo-Proximity Duplicate Check & "Me Too" | The system must check open reports at the same location and allow users to tap "Me Too" to boost ticket priority score instead of filing duplicates. | Submit report at a location with an active issue; verify "Me Too" prompt appears and increases priority score upon tap. |
-| FR-5 | Direct Internal Submission & Gamification | The app must submit confirmed tickets directly to the internal database and credit AquaPoints to the user's profile once the ticket is validated. | Confirm report; verify ticket appears in database and user AquaPoints balance increments. |
-| FR-6 | Closed-Loop Resolution & Reopen Mechanism | When an admin marks a ticket resolved with an "after" photo, the app must prompt reporters to confirm the fix, reopening the ticket after 2 "Not Fixed" responses. | Submit two "Not Fixed" responses on a resolved ticket; verify ticket status reverts to Active in admin queue. |
+| FR-4 | Same-Location Duplicate Check & "Me Too" | The system must check open reports for the same matched room and allow users to tap "Me Too" to boost ticket priority score instead of filing duplicates. | Submit report for a room with an active issue; verify "Me Too" prompt appears and increases priority score upon tap. |
+| FR-5 | Direct Internal Submission & Gamification | The app must submit confirmed tickets directly to the internal database and credit AquaPoints to the user's profile once the ticket is validated. | Confirm report; verify the ticket appears with points pending, then validate it and verify the points are credited. |
+| FR-6 | Closed-Loop Resolution & Reopen Mechanism | When an admin marks a ticket resolved with an "after" photo, the app must prompt reporters to confirm the fix, reopening the ticket after 2 "Not Fixed" responses. | Submit two "Not Fixed" responses on a resolved ticket; verify its status changes to Reopened and it returns to the top of the admin queue. |
 | FR-7 | Hybrid Flash Flood Warning Engine | The system shall merge weather API precipitation rates and crowdsourced report density within 300m to calculate spatial risk and dispatch targeted FCM push alerts within 30 seconds of a score surge. | Simulate API rain surge + flood spotter report; observe targeted FCM push alert receiving on client device within 30 seconds. |
-| FR-8 | 1-Tap Crowdsourced Flood Spotting | The app shall allow users to submit rapid flash flood and water-pooling observation tags with GPS spatial coordinates and optional photos to earn AquaPoints. | Tap "Report Water Pooling"; verify GPS location is tagged, report is recorded, and AquaPoints balance increments. |
+| FR-8 | 1-Tap Crowdsourced Flood Spotting | The app shall allow users to submit rapid flash flood and water-pooling observation tags with GPS spatial coordinates and optional photos. Award AquaPoints once per tag when an admin validates it or at least two nearby reports confirm it, whichever happens first; show unawarded points as pending. | Tap "Report Water Pooling"; verify GPS location is tagged, report is recorded, and the points remain pending until either validation condition is met. |
 | FR-9 | Offline Queueing & Local Sync | The app must queue reports locally in Room SQLite DB when offline and automatically sync via WorkManager when network connectivity restores. | Enable Airplane Mode and submit; verify report appears in Local Dashboard marked Pending Sync, and syncs upon reconnecting. |
 
 ## 7. Non-Functional Requirements (NFR)
@@ -102,10 +94,9 @@ Additionally, sudden heavy rainfall frequently leads to unannounced flash floods
 ## 10. System Modules & Architecture Allocation
 
 ### General Base Module: Authentication & User Profile
-
-- Student/Staff/Admin account registration and authentication via Firebase Auth.
-- Role-based UI navigation switching between Student Reporter and Admin interfaces.
-- Personal account profile screen displaying user activity history, submitted reports, and AquaPoints balance logs.
+- Student and Staff account registration and authentication via Firebase Auth with mandatory email verification. Grant Admin access to allowlisted Staff accounts, with a department mapping; do not add a separate Admin login toggle.
+- Post-login shell routing (5-tab Student/Staff Shell vs. 4-tab Admin Shell) — see `NAVIGATION.md` §1.2, §3, and §6.
+- Personal account profile screen displaying user identity, role/department badge, activity history, submitted reports, and AquaPoints balance logs.
 
 ### Module 1: AI Smart Reporting Engine
 

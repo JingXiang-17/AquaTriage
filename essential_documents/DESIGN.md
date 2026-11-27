@@ -8,7 +8,7 @@
 - **Name:** AquaTriage
 - **Tagline / subtitle:** University of Malaya • Campus Infrastructure (logo lockup variant: "UM INFRASTRUCTURE & CONSERVATION")
 - **Purpose:** AI-driven campus infrastructure maintenance and water conservation app for University of Malaya. The user snaps a door sign and records a 5–10 s video of a fault, the AI fills in location, defect type, estimated litres/day lost and receiving department, and the user confirms. It also offers 1-tap flood spotting with early-warning alerts and an AquaPoints reward system.
-- **Users:** Three roles: **Student** (main reporter and flood spotter), **Staff** (academic/support, secondary reporter) and **Admin** (JPPHB, faculty facilities or college management who triage and resolve tickets). **Decided:** Admin is a role on a Staff account. The login keeps the Student | Staff toggle, and a Staff account with the admin role opens the Admin shell after sign-in.
+- **Users:** **Student** (main reporter and flood spotter), **Staff** (academic/support, secondary reporter) and **Admin** (allowlisted Staff with access to triage and resolve tickets for JPPHB, faculty facilities or college management).
 - **Footer credit:** "Powered by UM JPPHB • Water Conservation Platform". The PRD says the app is a standalone prototype with no live JPPHB integration, so confirm this wording is approved before release (§16).
 - **Platform:** Native Android (Java, XML layouts, Material Components), minimum Android 8.0 (API 26), portrait-first. See §13. Because of this, every "px" in this file means **dp** for layout and **sp** for text.
 - **Feel:** Clean, calm, trustworthy, institutional. Water and technology balanced with warm amber callouts. Soft gradients, generous whitespace, rounded shapes.
@@ -114,7 +114,7 @@ Text sizes and line heights are multiples of 8 (see §12.2). The type scale is *
 - Full width of card, height 48px, pill-shaped track in `color.toggleTrack` (`#C2C9CC`). Each segment is a full-height tap target.
 - Selected segment: pill filled `#548CDA` (or `#3568AD` when strict 4.5:1 AA contrast is required for small labels), white bold label.
 - Unselected segment: transparent, `#595F61` charcoal slate label, regular weight.
-- Selected role changes the email placeholder (Student: `e.g., student@siswa.um.edu.my`; Staff: use a staff UM domain placeholder).
+- Prototype Role Toggle: Switching between Student and Staff updates the email placeholder (student@siswa.um.edu.my vs. staff@um.edu.my) and acts as a prototype session mode selector—allowing evaluators to test the Student/Staff Shell or (when logging in with an admin_allowlist staff email) the Admin Shell from a single login screen.
 
 ### Text field (outlined, floating label)
 - Height 56px, radius 16px, white fill. The whole field is the tap target.
@@ -300,88 +300,70 @@ Other rules:
 - **Permissions:** ask in context, after a one-line reason: camera (capture), location (reports and flood tags), notifications (Android 13+, flood alerts). Capture location at the moment of reporting. Request background location only if a feature truly needs it.
 - **System:** support edge-to-edge and safe areas, system font scaling, and TalkBack labels.
 - **Language:** English only.
-- **Backend (no card, free tier only):** Firebase Spark plan for Auth, Firestore and FCM. Spark has no Cloud Functions, so a small server on a free host does the Gemini call (key kept server-side, never in the APK), flood risk scoring, weather ingestion, FCM sending, rate limiting and geofence checks. Free hosts may sleep when idle, so the first request can be slow against the 8 s target. Confirm that Cloud Storage is usable on Spark before relying on it for media.
-- **Gemini model:** use a current Flash or Flash-Lite model ID from Google AI Studio, stored as a config value. The PRD's "Gemini 1.5 Flash" is outdated. Free-tier prompts may be used to improve Google's products, so send only the door-sign photo and fault video.
-- **Map:** **Decided:** Google Maps SDK for Android. Its API key needs a Google Cloud billing account (payment method), which the owner will check. If billing cannot be enabled, fall back to an OpenStreetMap-based library (osmdroid or MapLibre) with the same pin and colour rules (§14.11). Keep the map behind a small wrapper class so the provider can be swapped.
 
-## 14. Screens and flows (from the PRD)
+## 14. Screens (Visual & Component Specs)
 
-All screens use the tokens, components and rules above. Layouts here are proposed; confirm them in §16.
+> Screen transitions, back-stack behavior, and role routing are defined in `NAVIGATION.md`. Functional rules and system thresholds are defined in `PRD.md`. All screens below use the tokens, components, and rules in §3–§13.
 
-### 14.1 Navigation
-- **Student / Staff:** bottom navigation with 5 tabs: **Home**, **Dashboard** (campus water stats and map), **My Reports** (including Local Dashboard), **Rewards** (AquaPoints and leaderboards), **Profile**.
-- **Admin:** separate shell with **Queue**, **Map**, **Stats**, **Profile**.
-- Role decides which shell opens after login. There is no third login toggle: a Staff account with the admin role opens the Admin shell.
+### 14.1 Home (Student / Staff)
+- **Header:** User greeting paired with a clickable AquaPoints pill chip (`#F9DBB7` fill, `#402B0E` text, `#EFAB4D` icon).
+- **Stacked alert banners (conditional):** Active flood alert banner and/or offline `Pending Sync` notice stacked directly below the header.
+- **Primary CTA:** Full-width `#0E2340` navy pill button (`56dp` height) with camera icon (`REPORT A FAULT`).
+- **Flood spotting controls:** Two side-by-side outlined `#0E2340` pill buttons (`≥ 56dp` height), each with a distinct icon (`Water Pooling` and `Drain Overflow`), paired with a confirmation `Snackbar` offering `UNDO` and `ADD PHOTO`.
+- **Recent reports:** Vertical stack of up to 3 report cards (`MaterialCardView`, `24dp` radius) displaying thumbnail, location, category, and status chip.
 
-### 14.2 Home (Student / Staff)
-- Top: greeting, AquaPoints chip (`#F9DBB7` fill, `#402B0E` text, `#EFAB4D` icon).
-- Banners when relevant, stacked: active flood alert, offline / Pending Sync notice.
-- **Report a Fault:** the one primary action. Large `#0E2340` navy pill, camera icon, full width.
-- **Report flooding:** two side-by-side outlined navy buttons, each a 1-tap action: **Water Pooling** and **Drain Overflow** (each with its own icon, at least 56dp high). Each tap submits at once with auto-GPS and shows a Snackbar with Undo, to catch accidental taps.
-- Recent reports: up to 3 cards with status chips.
-- Goal (NFR-1): first-time users finish a report in under 60 seconds. Keep the flow to capture, review, submit.
+### 14.2 Capture (CameraX)
+- **Viewport:** Full-screen camera preview—the only screen permitted to use a dark scrim (`#191B1C`) with `#FFFFFF` controls.
+- **Step 1 (Door sign):** Framing guide overlay, prompt text `"Point at the door sign"`, and `72dp` circular shutter button.
+- **Step 2 (Fault video):** `72dp` record button surrounded by an `#EFAB4D` circular progress ring and elapsed timer (`5 s` minimum, `10 s` cap).
+- **Privacy caption:** Subtle `"Photograph door signs and water fixtures only."` overlay.
+- **Inline preview:** Full-bleed preview after each capture step with outlined `Retake` and filled `#0E2340` `Use this` pill buttons.
 
-### 14.3 Capture (CameraX)
-- Full-screen camera. This is the only screen that may use a dark scrim (`#191B1C`), with white controls.
-- Step 1 of 2, **door sign**: framing guide and the text "Point at the door sign". Large shutter button (72dp).
-- Step 2 of 2, **fault video**: record button 72dp with a circular progress ring (`#EFAB4D`) and a timer. Minimum 5 s (stop is disabled before that), auto-stop at 10 s.
-- Privacy reminder: "Photograph door signs and water fixtures only."
-- Preview after each step with **Retake** and **Use this** buttons.
-- Permission rationale screens for camera and location before the system dialogs.
+### 14.3 AI Processing
+- **Progress indicator:** Centred horizontal `#548CDA` progress bar on an `#EDEFF0` track with staged status copy (`"Reading door sign…"`, `"Checking the fault…"`, `"Estimating water loss…"`), plus a `Cancel` text button.
+- **Timeout state (> 8 s):** Displays `"Taking longer than usual"` with three actions: `Keep waiting`, `Fill in manually`, and `Save for later`.
 
-### 14.4 AI processing (target 8 s)
-- Centred progress with staged text: "Reading door sign…", "Checking the fault…", "Estimating water loss…". `#548CDA` progress bar on `#EDEFF0` track, a Cancel text button.
-- After 8 s: "Taking longer than usual" with **Keep waiting**, **Fill in manually**, **Save for later**.
-- No network or server error: save to the local queue and go to the Local Report Dashboard (§14.9).
+### 14.4 Verification Form
+- **Form cards (`MaterialCardView`, `24dp` radius):**
+  1. **Location:** Exposed dropdowns (`TextInputLayout` + `MaterialAutoCompleteTextView`) for Faculty → Building → Room, tagged with an `"AI detected"` chip (`#C1D5F1` fill, `#0E2340` text) that dismisses upon manual edit.
+  2. **Fault:** Exposed dropdowns for defect category and flow class.
+  3. **Estimated water loss:** Prominent read-only metric (`"≈ 1,200 L/day"`, or `"0 L/day — Operational fault, no water loss"`).
+  4. **Receiving department:** Exposed dropdown (`JPPHB`, `Faculty Facilities`, `Kolej Kediaman`).
+  5. **Description:** Outlined multi-line `EditText` (`16dp` radius) for optional notes.
+  6. **Media:** Door-sign photo and fault video thumbnails alongside a `Retake` text link.
+- **Footer CTA:** Sticky full-width `#0E2340` pill button (`SUBMIT REPORT`).
 
-### 14.5 Verification form
-- Cards (`MaterialCardView`), each with pre-filled, editable fields:
-  1. **Location:** Faculty → Building → Room, with an "AI detected" badge (`#C1D5F1` tint, `#0E2340` text).
-  2. **Fault:** category and flow class.
-  3. **Estimated water loss:** large read-only figure, for example "≈ 1,200 L/day". Non-leaking faults show "0 L/day" with the note "Operational fault, no water loss".
-  4. **Receiving department:** JPPHB, Faculty Facilities or Kolej Kediaman.
-  5. **Description:** multi-line, optional extra details.
-  6. **Media:** photo and video thumbnails.
-- "AI suggested" badges disappear once the user edits a field.
-- Sticky bottom **SUBMIT REPORT** button (primary `#0E2340`). **Retake** is a text link.
+### 14.5 Duplicate Check Bottom Sheet
+- **Container:** Modal bottom sheet (`24dp` top corner radius) titled `"A report already exists for this location"`, displaying the existing ticket's photo thumbnail, fault summary, and status chip.
+- **Actions:** Primary `#0E2340` pill button (`ME TOO`) stacked above a secondary outlined pill button (`THIS IS A DIFFERENT ISSUE`).
 
-### 14.6 Duplicate check and "Me Too"
-- Bottom sheet: "A report already exists for this location". Shows the existing report's photo, summary and status chip.
-- Primary **ME TOO** (adds priority instead of a new ticket). Secondary outlined **THIS IS A DIFFERENT ISSUE**.
+### 14.6 Submission Success
+- **Confirmation block:** Centred `#1F7A4D` check icon, `"Report submitted"` heading, ticket reference ID, and pending reward caption (`"AquaPoints pending: you'll earn them once an admin validates your report"`).
+- **Actions:** Primary `#0E2340` pill button (`View my report`) and secondary `Done` button.
+- **Validation reward feedback:** Upon admin validation, displays credited points with a count-up animation (reduced to a simple fade when OS reduce-motion is enabled).
 
-### 14.7 Submission success
-- Check icon (`#1F7A4D`), report reference, "Report submitted".
-- **Decided:** AquaPoints are credited only after an admin validates the ticket. So show "AquaPoints pending: you'll earn them once an admin validates your report" (no points total yet).
-- When the report is validated, send an in-app (and push) notification, then show the credited points with a count-up animation that respects reduced motion.
-- Buttons: **View my report** (primary), **Done**.
+### 14.7 My Reports & Case Tracking
+- **Report list:** Vertical list of `MaterialCardView` items showing media thumbnail, room location, fault category, and status chip (§15).
+- **Detail view:** Media player/preview, vertical status timeline (`Pending → Verified → In Progress → Resolved`, plus `Reopened`), and the admin's `"After"` repair photo when resolved.
+- **Resolution verification prompt:** Two equal-weight buttons (`Yes, fixed` and `Not fixed`) so neither choice is visually suppressed.
 
-### 14.8 My Reports and case tracking
-- List of report cards: thumbnail, location, category, status chip.
-- Detail: timeline **Pending → Verified → In Progress → Resolved**, plus Reopened when it applies. Shows the admin's "after" photo when resolved.
-- "Is it fixed?" prompt: **Yes, fixed** and **Not fixed** with equal visual weight, so neither is hidden. A "Not fixed" answer shows a short thank-you and what happens next.
+### 14.8 Local Report Dashboard (Offline Queue)
+- **Offline banner:** Persistent notice (`"You're offline. Reports upload automatically when you're back online."`).
+- **Queued item rows:** Local report cards displaying a `Pending Sync` chip (§15) and an inline `Retry now` text button (`≥ 48dp` touch target).
 
-### 14.9 Local Report Dashboard (offline)
-- Banner: "You're offline. Reports upload automatically when you're back online."
-- Each queued report has a **Pending Sync** chip and a **Retry now** text button. Synced items change to their normal status.
-- Never lose data: an unsent report stays listed until it uploads (NFR-4).
+### 14.9 Flood Spotting & Alerts
+- **Geofence feedback:** Inline disabled-state helper message (`"Move closer to the spot to report it"`) when outside the `100 m` radius.
+- **Alert cards & notifications:** Always pair icon + risk level label + zone name + single-line safety advice using the risk tokens in §15 (never colour alone).
+- **Flood detail screen:** Risk level badge, safety advice card, interactive zone map (`300 m` radius), and nearby crowdsourced observation list.
 
-### 14.10 Flood spotting and alerts
-- **1-tap flood tags:** **Water Pooling** and **Drain Overflow**. Each tap tags GPS and shows a Snackbar with Undo and an optional **Add photo** action.
-- If the user is more than 100 m from the spot: "Move closer to the spot to report it" (geofence rule).
-- **Alert card / push notification:** icon + risk level text + zone name + one line of advice ("Avoid Jalan … low area"). Never colour alone.
-- Alerts are high-priority notifications with a clear title. Tapping one opens the flood detail with a map and nearby reports.
+### 14.10 Dashboard, Rewards & Profile
+- **Campus Water Dashboard:** KPI summary cards (litres lost, litres saved, active defects), line/bar trend chart (`#0E2340`, `#3568AD`, `#89AFE5`, with `#EFAB4D` target line and direct data labels), interactive map (pins differentiated by shape/icon as well as colour), and faculty/college breakdown list.
+- **Rewards:** Credited AquaPoints balance card (with `"N pending"` subtitle), redemption catalog cards, chronological points log with `Pending` (`#F9DBB7` fill, `#402B0E` text) and `Credited` (`#E1F2EA` fill, `#0E2340` text) chips, and Individual vs. Faculty/College leaderboards.
+- **Profile:** User identity card (name, UM email, role badge), activity counters, settings rows, and `Sign Out` button.
 
-### 14.11 Dashboard, rewards and profile
-- **Campus Water Dashboard:** KPI cards (litres lost, litres saved, active defects), one line or bar chart, a map with defect pins, and a faculty/college breakdown.
-- **Chart colours:** `#0E2340` navy, `#3568AD` steel blue, `#89AFE5` sky blue, and `#EFAB4D` warm amber (for key targets/thresholds), plus direct labels or patterns so charts work without colour. Map pins differ by shape or icon as well as colour.
-- **Rewards:** AquaPoints balance (credited points only, with "N pending" shown beneath), points log, redeem options (library printing credits, food vouchers, college merit points), leaderboards (individuals; faculty/college).
-- Points log entries have two states, shown as chips with an icon and text: **Pending** (`#F9DBB7` tint, `#402B0E` text) and **Credited** (`#E1F2EA` tint, `#0E2340` text).
-- **Profile:** name, role, activity history, submitted reports, sign out.
-
-### 14.12 Admin
-- **Queue:** list ranked by priority score (litres/day + Me-Too count). Each row: location, category, litres/day, Me-Too count, status chip, receiving department.
-- **Detail:** video and photos, AI estimate, status controls, department. Marking a ticket **Resolved** requires an "after" photo.
-- Denser rows are allowed. Tap targets, type scale and colours stay the same.
+### 14.11 Admin Views
+- **Queue:** Compact, scannable ticket rows (retaining `≥ 48dp` tap targets, type scale, and §15 status chips) displaying location, fault category, estimated `L/day`, `Me-Too` count badge, status chip, and receiving department.
+- **Ticket detail:** Door-sign photo and video viewer, AI water-loss readout, department selector, status controls, and mandatory `"After"` photo upload slot when marking a ticket `Resolved`.
 
 ## 15. Status, risk and priority colours
 
@@ -408,19 +390,17 @@ Status chips use a tinted fill, a small icon and a **deep navy (`#0E2340`) 12sp 
 
 ## 16. Decisions and open questions
 
-**Decided:** Flood zones are circles now, polygons later. There are two flood tags: Water Pooling and Drain Overflow. A flood tag earns AquaPoints once, when an admin validates it or 2+ nearby reports confirm it (whichever comes first), for both tag types; until then the points log shows it as Pending. Admin is a role on a Staff account (no third login toggle). AquaPoints are credited after an admin validates the ticket. No payment card, so free tiers only (no Firebase Blaze, no Cloud Functions). English only. Colour system updated to the 135° split-complementary palette (`#0E2340` blue ramp + `#EFAB4D` warm amber accent + `#EDEFF0`–`#191B1C` cool neutrals).
+**Decided:** Flood zones are circles now, polygons later. There are two flood tags: Water Pooling and Drain Overflow. A flood tag earns AquaPoints once, when an admin validates it or 2+ nearby reports confirm it (whichever comes first), for both tag types; until then the points log shows it as Pending. Admin access is granted to Staff accounts on the `admin_allowlist` (no third login toggle). AquaPoints for defect tickets are credited after an admin validates the ticket. No payment card, so free tiers only (no Firebase Blaze, no Cloud Functions). English only. Colour system updated to the 135° split-complementary palette (`#0E2340` blue ramp + `#EFAB4D` warm amber accent + `#EDEFF0`–`#191B1C` cool neutrals).
 
 **Still open:**
 
 - **Footer wording:** "Powered by UM JPPHB" implies an official partnership, but the PRD says the app is a standalone prototype. Keep it, or use "Prototype for UM water conservation"?
 - **Priority thresholds:** the PRD formula (litres/day + Me-Too count) has no High / Medium / Low cut-offs. The sum also adds two different units.
-- **Other point sources:** do Me-Too votes and repair confirmations credit instantly or after validation?
-- **Navigation:** confirm the proposed bottom tabs (§14.1).
+- **Me Too and repair-confirmation rewards:** the PRD lists these reward events but does not define when points are credited or how many points they earn.
 - **Fonts and assets:** UI font (Android default Roboto vs a brand font), exported logo files.
-- **Map billing:** the owner will check whether a Google Maps API key can be created without a card. If not, use the OpenStreetMap fallback (§13).
+- **Map billing:** the owner will check whether a Google Maps API key can be created without a card. If not, use the OpenStreetMap fallback.
 - **Campus data:** the room registry and flood zones still have to be collected (§17).
 - **Dark mode:** none specified. Assume light only.
-- **Staff login:** placeholder email domain.
 
 ## 17. Campus data to prepare
 
@@ -461,4 +441,3 @@ Low-lying spots where water pools. Used to scope alerts and to check the 100 m r
 ```
 - 5–10 zones are enough for the prototype. Find them by asking students and staff, and by checking past photos. Get the coordinates by long-pressing the spot in Google Maps.
 - The risk weights (w1, w2) and the critical threshold are tuned later with simulated rain, as in the PRD tests.
-- **Decided:** zones are circles (center + radius) for now. Polygons may come later, so keep the zone check behind one method (for example `contains(lat, lng)`) so the shape can change without touching the rest of the code. The PRD's "Spatial Risk Polygons" payload is a list of circles for now.
