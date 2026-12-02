@@ -2,4 +2,24 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="aqua_navy">#0E2340</color>
+    <color name="aqua_navy_dark">#214474</color>
+    <color name="aqua_blue_strong">#3568AD</color>
+    <color name="aqua_blue">#548CDA</color>
+    <color name="aqua_blue_soft">#89AFE5</color>
+    <color name="aqua_blue_tint">#C1D5F1</color>
+    <color name="aqua_bg">#F9FBFD</color>
+    <color name="aqua_amber">#EFAB4D</color>
+    <color name="aqua_amber_tint">#F9DBB7</color>
+    <color name="aqua_amber_mid">#BF883C</color>
+    <color name="aqua_amber_ink">#402B0E</color>
+    <color name="aqua_surface">#FFFFFF</color>
+    <color name="aqua_neutral_tint">#EDEFF0</color>
+    <color name="aqua_track">#C2C9CC</color>
+    <color name="aqua_border">#9BA3A8</color>
+    <color name="aqua_slate">#7B8285</color>
+    <color name="aqua_charcoal">#595F61</color>
+    <color name="aqua_ink">#191B1C</color>
+    <color name="aqua_error">#D93025</color>
+    <color name="aqua_success">#1F7A4D</color>
 </resources>
