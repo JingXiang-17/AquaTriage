@@ -14,7 +14,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Not started | Package placeholder only. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Not started | Package placeholder only. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Not started | Package placeholder only. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | In progress | Rewards balance card and catalog list (fake data). Temporary `M4PreviewActivity` for testing until the main shell exists. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | In progress | Rewards balance, catalog, and redeem flow with voucher dialog (fake data). | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
 
 ### Module 5: implemented

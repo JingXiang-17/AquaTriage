@@ -1,5 +1,6 @@
 package com.aquatriage.module4_gamification;
 
+import android.annotation.SuppressLint;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,13 +23,21 @@ public class RewardAdapter extends RecyclerView.Adapter<RewardAdapter.RewardView
 
     private final List<Reward> rewards;
     private final OnRedeemClickListener listener;
+    private int balance; // used to grey out rewards the user can't afford
 
-    public RewardAdapter(List<Reward> rewards, OnRedeemClickListener listener) {
+    public RewardAdapter(List<Reward> rewards, int balance, OnRedeemClickListener listener) {
         this.rewards = rewards;
+        this.balance = balance;
         this.listener = listener;
     }
 
-    // 1. Make a new empty row from m4_item_reward.xml
+    /** Call this after the balance changes so every row redraws its button. */
+    @SuppressLint("NotifyDataSetChanged")
+    public void setBalance(int newBalance) {
+        balance = newBalance;
+        notifyDataSetChanged();
+    }
+
     @NonNull
     @Override
     public RewardViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -37,23 +46,23 @@ public class RewardAdapter extends RecyclerView.Adapter<RewardAdapter.RewardView
         return new RewardViewHolder(row);
     }
 
-    // 2. Fill a row with the reward at this position
     @Override
     public void onBindViewHolder(@NonNull RewardViewHolder holder, int position) {
         Reward reward = rewards.get(position);
         holder.title.setText(reward.getTitleRes());
         holder.cost.setText(holder.itemView.getContext()
                 .getString(R.string.rewards_points_value, reward.getCost()));
+
+        boolean canAfford = reward.getCost() <= balance;
+        holder.redeemButton.setEnabled(canAfford); // disabled = grey (from the selector)
         holder.redeemButton.setOnClickListener(v -> listener.onRedeemClick(reward));
     }
 
-    // 3. Tell RecyclerView how many rows there are
     @Override
     public int getItemCount() {
         return rewards.size();
     }
 
-    /** Holds the views of one row so we only call findViewById once per row. */
     static class RewardViewHolder extends RecyclerView.ViewHolder {
         final TextView title;
         final TextView cost;

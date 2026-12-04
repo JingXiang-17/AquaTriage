@@ -57,8 +57,15 @@
     </plurals>
     <string name="rewards_catalog_title">Redeem rewards</string>
     <string name="rewards_redeem">Redeem</string>
-    <string name="rewards_redeem_selected">%1$s selected</string>
     <string name="rewards_item_printing">20-page library printing credit</string>
     <string name="rewards_item_cafe">RM2 campus cafe voucher</string>
     <string name="rewards_item_merit">Residential college merit claim</string>
+    <string name="rewards_confirm_title">Redeem this reward?</string>
+    <string name="rewards_confirm_message">%1$s for %2$d pts. Your balance will be %3$d pts.</string>
+    <string name="rewards_confirm_yes">Redeem</string>
+    <string name="rewards_confirm_cancel">Cancel</string>
+    <string name="rewards_voucher_title">Voucher ready</string>
+    <string name="rewards_voucher_instructions">Show this code at the counter. It can be used once.</string>
+    <string name="rewards_voucher_issued">Issued %1$s</string>
+    <string name="rewards_voucher_done">Done</string>
 </resources>
