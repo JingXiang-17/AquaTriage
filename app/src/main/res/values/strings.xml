@@ -47,4 +47,12 @@
         <item quantity="one">Saved locally: %1$d observation.</item>
         <item quantity="other">Saved locally: %1$d observations.</item>
     </plurals>
+    <!-- Module 4: Rewards -->
+    <string name="rewards_screen_title">Rewards</string>
+    <string name="rewards_balance_label">AquaPoints balance</string>
+    <string name="rewards_points_value">%1$d pts</string>
+    <plurals name="rewards_pending_count">
+        <item quantity="one">%1$d point pending validation</item>
+        <item quantity="other">%1$d points pending validation</item>
+    </plurals>
 </resources>
