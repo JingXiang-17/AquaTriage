@@ -55,4 +55,10 @@
         <item quantity="one">%1$d point pending validation</item>
         <item quantity="other">%1$d points pending validation</item>
     </plurals>
+    <string name="rewards_catalog_title">Redeem rewards</string>
+    <string name="rewards_redeem">Redeem</string>
+    <string name="rewards_redeem_selected">%1$s selected</string>
+    <string name="rewards_item_printing">20-page library printing credit</string>
+    <string name="rewards_item_cafe">RM2 campus cafe voucher</string>
+    <string name="rewards_item_merit">Residential college merit claim</string>
 </resources>
