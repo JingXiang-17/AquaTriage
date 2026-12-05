@@ -14,7 +14,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Not started | Package placeholder only. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Not started | Package placeholder only. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Not started | Package placeholder only. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | In progress | Rewards tab and Dashboard KPI cards + faculty/college breakdown prototyped on fake data; see below. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | In progress | Rewards, Dashboard (KPIs + faculty breakdown), and Admin Stats prototyped on fake data; see below. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
 
 ### Module 4: implemented
@@ -36,12 +36,18 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   cards (estimated water lost in L/day, water saved in L, active defects) and
   a faculty/college breakdown list sorted by water lost, with progress bars.
   Water lost and active defects are calculated from the breakdown rows.
-- Temporary `M4PreviewActivity` with a Dashboard | Rewards switcher for testing
-  Module 4 screens until the main shell exists. Run it with an Android Studio
-  run configuration that launches this activity; the app launcher is unchanged.
-- Shared-file additions only: `rewards_`, `dashboard_`, and `m4_preview_`
-  strings in `strings.xml`, `aqua_success_tint` (`#E1F2EA`, DESIGN.md §14.10)
-  in `colors.xml`, and the preview activity entry in `AndroidManifest.xml`.
+- Admin Stats screen (`AdminStatsFragment`) with water lost, water saved, and
+  a weighted average repair time, plus a department leaderboard ranked by
+  tickets resolved. Fake data for all Module 4 screens is kept in one class,
+  `M4FakeData`, to be replaced when Firestore is connected.
+- Temporary `M4PreviewActivity` with a Dashboard | Rewards | Admin switcher for
+  testing Module 4 screens until the main shells exist. Run it with an Android
+  Studio run configuration that launches this activity; the app launcher is
+  unchanged.
+- Shared-file additions only: `rewards_`, `dashboard_`, `admin_stats_`, and
+  `m4_preview_` strings in `strings.xml`, `aqua_success_tint` (`#E1F2EA`,
+  DESIGN.md §14.10) in `colors.xml`, and the preview activity entry in
+  `AndroidManifest.xml`.
 
 ### Module 4: pending
 
@@ -54,11 +60,12 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   tag, and point values for Me Too and repair confirmations (PRD lists these
   but does not define them; DESIGN.md §16 open question). Depends on Modules
   2, 3, and 5.
-- Dashboard: water trend chart and campus map. The chart library and map
-  provider are shared decisions.
-- Admin Stats tab and the shared Admin Map (with Module 5).
+- Dashboard: water trend chart (MPAndroidChart) and campus map (OpenStreetMap
+  via osmdroid), as agreed by the group.
+- Shared Admin Map (with Module 5).
 - Plug `RewardsFragment` and `CampusDashboardFragment` into the student/staff
-  shell's bottom navigation and remove `M4PreviewActivity`.
+  shell, and `AdminStatsFragment` into the admin shell; then remove
+  `M4PreviewActivity`.
 - Dialog buttons show Material purple because `themes.xml` has no
   `colorPrimary` yet (shared theme, not Module 4).
 

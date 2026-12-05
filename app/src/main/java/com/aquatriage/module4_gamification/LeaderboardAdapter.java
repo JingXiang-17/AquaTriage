@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -21,6 +22,12 @@ import java.util.List;
 public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.EntryViewHolder> {
 
     private final List<LeaderboardEntry> entries = new ArrayList<>();
+    @StringRes
+    private final int scoreFormatRes; // e.g. "%1$d pts" or "%1$d resolved"
+
+    public LeaderboardAdapter(@StringRes int scoreFormatRes) {
+        this.scoreFormatRes = scoreFormatRes;
+    }
 
     /** Swap in a new (already sorted) list, e.g. when the toggle changes. */
     @SuppressLint("NotifyDataSetChanged")
@@ -47,7 +54,7 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
         holder.rank.setText(String.valueOf(rank));
         holder.name.setText(entry.getName());
         holder.subtitle.setText(entry.getSubtitle());
-        holder.points.setText(context.getString(R.string.rewards_points_value, entry.getPoints()));
+        holder.points.setText(context.getString(scoreFormatRes, entry.getPoints()));
 
         // Top 3 get an amber badge; everyone else neutral grey (set BOTH every time)
         boolean isTopThree = rank <= 3;

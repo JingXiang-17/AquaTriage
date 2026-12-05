@@ -8,11 +8,16 @@ import androidx.fragment.app.Fragment;
 import com.aquatriage.R;
 import com.google.android.material.button.MaterialButton;
 
-/** TEMPORARY: opens Module 4 screens for testing until the main shell exists. */
+/** TEMPORARY: opens Module 4 screens for testing until the main shells exist. */
 public class M4PreviewActivity extends AppCompatActivity {
+
+    private static final int TAB_DASHBOARD = 0;
+    private static final int TAB_REWARDS = 1;
+    private static final int TAB_ADMIN = 2;
 
     private MaterialButton dashboardTab;
     private MaterialButton rewardsTab;
+    private MaterialButton adminTab;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -21,29 +26,47 @@ public class M4PreviewActivity extends AppCompatActivity {
 
         dashboardTab = findViewById(R.id.m4_preview_tab_dashboard);
         rewardsTab = findViewById(R.id.m4_preview_tab_rewards);
-        dashboardTab.setOnClickListener(v -> show(new CampusDashboardFragment(), true));
-        rewardsTab.setOnClickListener(v -> show(new RewardsFragment(), false));
+        adminTab = findViewById(R.id.m4_preview_tab_admin);
+        dashboardTab.setOnClickListener(v -> showTab(TAB_DASHBOARD));
+        rewardsTab.setOnClickListener(v -> showTab(TAB_REWARDS));
+        adminTab.setOnClickListener(v -> showTab(TAB_ADMIN));
 
         if (savedInstanceState == null) {
-            show(new CampusDashboardFragment(), true); // first launch: open Dashboard
+            showTab(TAB_DASHBOARD); // first launch
         } else {
-            // After rotation, Android restores the fragment itself; just fix the toggle
-            boolean onDashboard = getSupportFragmentManager()
-                    .findFragmentById(R.id.m4_preview_container) instanceof CampusDashboardFragment;
-            updateTabs(onDashboard);
+            updateTabs(currentTab()); // after rotation, Android restores the fragment itself
         }
     }
 
-    /** Swap the screen inside the container. */
-    private void show(Fragment fragment, boolean isDashboard) {
+    private void showTab(int tab) {
+        Fragment fragment;
+        if (tab == TAB_REWARDS) {
+            fragment = new RewardsFragment();
+        } else if (tab == TAB_ADMIN) {
+            fragment = new AdminStatsFragment();
+        } else {
+            fragment = new CampusDashboardFragment();
+        }
         getSupportFragmentManager().beginTransaction()
                 .replace(R.id.m4_preview_container, fragment)
                 .commit();
-        updateTabs(isDashboard);
+        updateTabs(tab);
     }
 
-    private void updateTabs(boolean isDashboard) {
-        dashboardTab.setSelected(isDashboard);
-        rewardsTab.setSelected(!isDashboard);
+    /** Works out which tab is showing from the fragment in the container. */
+    private int currentTab() {
+        Fragment shown = getSupportFragmentManager().findFragmentById(R.id.m4_preview_container);
+        if (shown instanceof RewardsFragment) {
+            return TAB_REWARDS;
+        } else if (shown instanceof AdminStatsFragment) {
+            return TAB_ADMIN;
+        }
+        return TAB_DASHBOARD;
+    }
+
+    private void updateTabs(int tab) {
+        dashboardTab.setSelected(tab == TAB_DASHBOARD);
+        rewardsTab.setSelected(tab == TAB_REWARDS);
+        adminTab.setSelected(tab == TAB_ADMIN);
     }
 }

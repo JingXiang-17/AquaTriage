@@ -102,4 +102,14 @@
     <string name="dashboard_breakdown_title">By faculty and college</string>
     <string name="dashboard_breakdown_caption">Sorted by estimated water lost</string>
     <string name="dashboard_breakdown_counts">%1$d resolved · %2$d active</string>
+    <!-- Module 4: Admin stats -->
+    <string name="admin_stats_title">Campus stats</string>
+    <string name="admin_stats_subtitle">Water impact and repair performance</string>
+    <string name="admin_stats_turnaround_label">Avg repair time</string>
+    <string name="admin_stats_turnaround_value">%1$.1f days</string>
+    <string name="admin_stats_leaderboard_title">Department leaderboard</string>
+    <string name="admin_stats_leaderboard_caption">Ranked by tickets resolved</string>
+    <string name="admin_stats_resolved_value">%1$,d resolved</string>
+    <string name="admin_stats_dept_subtitle">Avg repair %1$.1f days</string>
+    <string name="m4_preview_admin">Admin</string>
 </resources>

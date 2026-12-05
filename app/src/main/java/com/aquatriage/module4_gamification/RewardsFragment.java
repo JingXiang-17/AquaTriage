@@ -192,7 +192,7 @@ public class RewardsFragment extends Fragment {
     private void setUpLeaderboard(View view) {
         RecyclerView list = view.findViewById(R.id.m4_leaderboard_list);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
-        leaderboardAdapter = new LeaderboardAdapter();
+        leaderboardAdapter = new LeaderboardAdapter(R.string.rewards_points_value);
         list.setAdapter(leaderboardAdapter);
 
         studentsTab = view.findViewById(R.id.m4_leaderboard_tab_students);

@@ -43,6 +43,19 @@
             android:textColor="@color/m4_toggle_text"
             app:backgroundTint="@color/m4_toggle_bg"
             app:cornerRadius="20dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/m4_preview_tab_admin"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="0dp"
+            android:text="@string/m4_preview_admin"
+            android:textColor="@color/m4_toggle_text"
+            app:backgroundTint="@color/m4_toggle_bg"
+            app:cornerRadius="20dp" />
     </LinearLayout>
 
     <androidx.fragment.app.FragmentContainerView
