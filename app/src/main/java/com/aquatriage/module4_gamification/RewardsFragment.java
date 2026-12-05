@@ -20,13 +20,17 @@ import java.util.List;
 
 public class RewardsFragment extends Fragment {
 
-    // Fake data for now. Later this will come from Firestore.
-    private static final int FAKE_STARTING_POINTS = 350;
-    private static final int FAKE_PENDING_POINTS = 40;
+    private static final long HOUR_MILLIS = 60L * 60 * 1000;
+    private static final long DAY_MILLIS = 24 * HOUR_MILLIS;
 
-    private int creditedPoints = FAKE_STARTING_POINTS; // changes when the user redeems
+    // The points log is the single source of truth.
+    // Balance and pending totals are CALCULATED from it, never stored separately.
+    private final List<PointsTransaction> transactions = new ArrayList<>();
+
     private TextView balanceText;
+    private TextView pendingText;
     private RewardAdapter rewardAdapter;
+    private PointsLogAdapter logAdapter;
 
     public RewardsFragment() {
         super(R.layout.m4_fragment_rewards);
@@ -36,23 +40,60 @@ public class RewardsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Balance card
+        if (transactions.isEmpty()) {
+            transactions.addAll(createFakeLog()); // fake data until Firestore is connected
+        }
+
         balanceText = view.findViewById(R.id.m4_rewards_balance);
-        TextView pendingText = view.findViewById(R.id.m4_rewards_pending);
-        pendingText.setText(getResources().getQuantityString(
-                R.plurals.rewards_pending_count, FAKE_PENDING_POINTS, FAKE_PENDING_POINTS));
-        updateBalanceText();
+        pendingText = view.findViewById(R.id.m4_rewards_pending);
 
         // Rewards catalog
         RecyclerView catalogList = view.findViewById(R.id.m4_rewards_catalog);
         catalogList.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rewardAdapter = new RewardAdapter(createFakeCatalog(), creditedPoints, this::confirmRedeem);
+        rewardAdapter = new RewardAdapter(createFakeCatalog(), getCreditedBalance(), this::confirmRedeem);
         catalogList.setAdapter(rewardAdapter);
+
+        // Points log
+        RecyclerView logList = view.findViewById(R.id.m4_rewards_points_log);
+        logList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        logAdapter = new PointsLogAdapter(transactions);
+        logList.setAdapter(logAdapter);
+
+        refreshTotals();
     }
 
-    private void updateBalanceText() {
-        balanceText.setText(getString(R.string.rewards_points_value, creditedPoints));
+    // ---------- Totals (calculated from the log) ----------
+
+    private int getCreditedBalance() {
+        int total = 0;
+        for (PointsTransaction t : transactions) {
+            if (t.getStatus() == PointsTransaction.Status.CREDITED) {
+                total += t.getAmount(); // negative amounts (redemptions) subtract
+            }
+        }
+        return total;
     }
+
+    private int getPendingTotal() {
+        int total = 0;
+        for (PointsTransaction t : transactions) {
+            if (t.getStatus() == PointsTransaction.Status.PENDING) {
+                total += t.getAmount();
+            }
+        }
+        return total;
+    }
+
+    private void refreshTotals() {
+        int balance = getCreditedBalance();
+        int pending = getPendingTotal();
+        balanceText.setText(getString(R.string.rewards_points_value, balance));
+        pendingText.setText(getResources().getQuantityString(
+                R.plurals.rewards_pending_count, pending, pending));
+        rewardAdapter.setBalance(balance);
+    }
+
+    // ---------- Fake data ----------
 
     private List<Reward> createFakeCatalog() {
         List<Reward> rewards = new ArrayList<>();
@@ -62,28 +103,62 @@ public class RewardsFragment extends Fragment {
         return rewards;
     }
 
+    /** Newest first. Credited entries add up to 350; pending entries add up to 40. */
+    private List<PointsTransaction> createFakeLog() {
+        long now = System.currentTimeMillis();
+        List<PointsTransaction> log = new ArrayList<>();
+        log.add(new PointsTransaction(
+                getString(R.string.rewards_log_report_submitted, "FSKTM Bilik Kuliah 2"),
+                20, PointsTransaction.Status.PENDING, now - 2 * HOUR_MILLIS));
+        log.add(new PointsTransaction(
+                getString(R.string.rewards_log_flood_tag, "Water pooling"),
+                20, PointsTransaction.Status.PENDING, now - DAY_MILLIS));
+        log.add(new PointsTransaction(
+                getString(R.string.rewards_log_report_validated, "KK12 washroom"),
+                150, PointsTransaction.Status.CREDITED, now - 3 * DAY_MILLIS));
+        log.add(new PointsTransaction(
+                getString(R.string.rewards_log_report_validated, "KK10 water dispenser"),
+                100, PointsTransaction.Status.CREDITED, now - 5 * DAY_MILLIS));
+        log.add(new PointsTransaction(
+                getString(R.string.rewards_log_flood_tag, "Drain overflow"),
+                50, PointsTransaction.Status.CREDITED, now - 7 * DAY_MILLIS));
+        log.add(new PointsTransaction(
+                getString(R.string.rewards_log_report_validated, "FSKTM pantry sink"),
+                50, PointsTransaction.Status.CREDITED, now - 9 * DAY_MILLIS));
+        return log;
+    }
+
+    // ---------- Redeem flow ----------
+
     // Step 1: ask first, because points can't be given back
     private void confirmRedeem(Reward reward) {
         String name = getString(reward.getTitleRes());
-        int balanceAfter = creditedPoints - reward.getCost();
+        int balanceAfter = getCreditedBalance() - reward.getCost();
 
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.rewards_confirm_title)
                 .setMessage(getString(R.string.rewards_confirm_message,
                         name, reward.getCost(), balanceAfter))
-                .setNegativeButton(R.string.rewards_confirm_cancel, null) // null = just close
+                .setNegativeButton(R.string.rewards_confirm_cancel, null)
                 .setPositiveButton(R.string.rewards_confirm_yes, (dialog, which) -> redeem(reward))
                 .show();
     }
 
-    // Step 2: deduct the points and refresh the screen
+    // Step 2: record a negative transaction; the balance updates itself
     private void redeem(Reward reward) {
-        if (reward.getCost() > creditedPoints) {
+        if (reward.getCost() > getCreditedBalance()) {
             return; // safety check: never allow a negative balance
         }
-        creditedPoints -= reward.getCost();
-        updateBalanceText();
-        rewardAdapter.setBalance(creditedPoints);
+        String name = getString(reward.getTitleRes());
+        PointsTransaction redemption = new PointsTransaction(
+                getString(R.string.rewards_log_redeemed, name),
+                -reward.getCost(),
+                PointsTransaction.Status.CREDITED,
+                System.currentTimeMillis());
+
+        transactions.add(0, redemption);      // add at the top (newest first)
+        logAdapter.notifyItemInserted(0);     // tell the list: one new row at position 0
+        refreshTotals();
         showVoucher(reward);
     }
 
@@ -102,8 +177,8 @@ public class RewardsFragment extends Fragment {
 
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.rewards_voucher_title)
-                .setView(dialogView)          // use our custom layout inside the dialog
-                .setCancelable(false)         // must tap Done, so the code isn't lost by accident
+                .setView(dialogView)
+                .setCancelable(false)
                 .setPositiveButton(R.string.rewards_voucher_done, null)
                 .show();
     }

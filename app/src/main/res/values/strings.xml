@@ -68,4 +68,14 @@
     <string name="rewards_voucher_instructions">Show this code at the counter. It can be used once.</string>
     <string name="rewards_voucher_issued">Issued %1$s</string>
     <string name="rewards_voucher_done">Done</string>
+    <string name="rewards_log_title">Points log</string>
+    <string name="rewards_log_amount_earned">+%1$d pts</string>
+    <string name="rewards_log_amount_spent">−%1$d pts</string>
+    <string name="rewards_log_status_pending">Pending</string>
+    <string name="rewards_log_status_credited">Credited</string>
+    <string name="rewards_log_redeemed">Redeemed: %1$s</string>
+    <string name="rewards_log_report_submitted">Report submitted: %1$s</string>
+    <string name="rewards_log_report_validated">Report validated: %1$s</string>
+    <string name="rewards_log_flood_tag">Flood tag: %1$s</string>
+    <string name="rewards_log_just_now">Just now</string>
 </resources>
