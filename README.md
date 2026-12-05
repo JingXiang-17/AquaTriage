@@ -14,7 +14,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Not started | Package placeholder only. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Not started | Package placeholder only. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Not started | Package placeholder only. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | In progress | Rewards tab and Dashboard KPI cards prototyped on fake data; see below. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | In progress | Rewards tab and Dashboard KPI cards + faculty/college breakdown prototyped on fake data; see below. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
 
 ### Module 4: implemented
@@ -33,7 +33,9 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 - Leaderboards with a Students | Faculty / College toggle, sorted by points.
   The top three are badged and the current user's row is highlighted.
 - Campus Water Dashboard screen (`CampusDashboardFragment`) with three KPI
-  cards: estimated water lost (L/day), water saved (L), and active defects.
+  cards (estimated water lost in L/day, water saved in L, active defects) and
+  a faculty/college breakdown list sorted by water lost, with progress bars.
+  Water lost and active defects are calculated from the breakdown rows.
 - Temporary `M4PreviewActivity` with a Dashboard | Rewards switcher for testing
   Module 4 screens until the main shell exists. Run it with an Android Studio
   run configuration that launches this activity; the app launcher is unchanged.
@@ -52,8 +54,8 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   tag, and point values for Me Too and repair confirmations (PRD lists these
   but does not define them; DESIGN.md §16 open question). Depends on Modules
   2, 3, and 5.
-- Dashboard: faculty/college breakdown, water trend chart, and campus map. The
-  chart library and map provider are shared decisions.
+- Dashboard: water trend chart and campus map. The chart library and map
+  provider are shared decisions.
 - Admin Stats tab and the shared Admin Map (with Module 5).
 - Plug `RewardsFragment` and `CampusDashboardFragment` into the student/staff
   shell's bottom navigation and remove `M4PreviewActivity`.

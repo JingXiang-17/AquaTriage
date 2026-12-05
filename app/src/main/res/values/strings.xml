@@ -99,4 +99,7 @@
     <!-- Module 4: temporary preview toggle -->
     <string name="m4_preview_dashboard">Dashboard</string>
     <string name="m4_preview_rewards">Rewards</string>
+    <string name="dashboard_breakdown_title">By faculty and college</string>
+    <string name="dashboard_breakdown_caption">Sorted by estimated water lost</string>
+    <string name="dashboard_breakdown_counts">%1$d resolved · %2$d active</string>
 </resources>
