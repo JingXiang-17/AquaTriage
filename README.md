@@ -14,8 +14,51 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Not started | Package placeholder only. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Not started | Package placeholder only. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Not started | Package placeholder only. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | In progress | Rewards tab complete on fake data: balance, catalog, redeem flow with voucher dialog, points log, leaderboards (Students / Faculty-College). | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | In progress | Rewards tab and Dashboard KPI cards prototyped on fake data; see below. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
+
+### Module 4: implemented
+
+- Rewards screen (`RewardsFragment`) with XML layouts for the screen, reward
+  row, points-log row, leaderboard row, and voucher dialog.
+- AquaPoints balance card showing the credited balance and the pending total.
+  Both totals are calculated from the points log, not stored separately.
+- Rewards catalog (RecyclerView) with the three NAVIGATION.md §3.1 rewards.
+  Rewards the user cannot afford are disabled and greyed out.
+- Redeem flow: confirmation dialog, a negative credited transaction added to
+  the points log, and a voucher dialog with a single-use style code
+  (`AQUA-XXXX`) and issue timestamp.
+- Points log, newest first, with Pending / Credited chips using the
+  DESIGN.md §14.10 colours.
+- Leaderboards with a Students | Faculty / College toggle, sorted by points.
+  The top three are badged and the current user's row is highlighted.
+- Campus Water Dashboard screen (`CampusDashboardFragment`) with three KPI
+  cards: estimated water lost (L/day), water saved (L), and active defects.
+- Temporary `M4PreviewActivity` with a Dashboard | Rewards switcher for testing
+  Module 4 screens until the main shell exists. Run it with an Android Studio
+  run configuration that launches this activity; the app launcher is unchanged.
+- Shared-file additions only: `rewards_`, `dashboard_`, and `m4_preview_`
+  strings in `strings.xml`, `aqua_success_tint` (`#E1F2EA`, DESIGN.md §14.10)
+  in `colors.xml`, and the preview activity entry in `AndroidManifest.xml`.
+
+### Module 4: pending
+
+- All data is fake and resets when the app restarts or the preview switches
+  screens. Connect Firestore for transactions, rewards, leaderboards, and
+  dashboard totals once Firebase is set up (depends on the base module).
+- Voucher codes are not checked for uniqueness and redemptions are not saved;
+  this needs the backend/Firestore.
+- Automatic crediting of AquaPoints when an admin validates a report or flood
+  tag, and point values for Me Too and repair confirmations (PRD lists these
+  but does not define them; DESIGN.md §16 open question). Depends on Modules
+  2, 3, and 5.
+- Dashboard: faculty/college breakdown, water trend chart, and campus map. The
+  chart library and map provider are shared decisions.
+- Admin Stats tab and the shared Admin Map (with Module 5).
+- Plug `RewardsFragment` and `CampusDashboardFragment` into the student/staff
+  shell's bottom navigation and remove `M4PreviewActivity`.
+- Dialog buttons show Material purple because `themes.xml` has no
+  `colorPrimary` yet (shared theme, not Module 4).
 
 ### Module 5: implemented
 

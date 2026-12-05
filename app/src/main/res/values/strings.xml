@@ -86,4 +86,17 @@
         <item quantity="one">%1$d contributor</item>
         <item quantity="other">%1$d contributors</item>
     </plurals>
+    <!-- Module 4: Dashboard -->
+    <string name="dashboard_screen_title">Campus water</string>
+    <string name="dashboard_screen_subtitle">Impact of reports across UM</string>
+    <string name="dashboard_kpi_lost_label">Estimated water lost</string>
+    <string name="dashboard_kpi_lost_value">%1$,d L/day</string>
+    <string name="dashboard_kpi_lost_caption">From all active leak reports</string>
+    <string name="dashboard_kpi_saved_label">Water saved</string>
+    <string name="dashboard_kpi_saved_value">%1$,d L</string>
+    <string name="dashboard_kpi_active_label">Active defects</string>
+    <string name="dashboard_kpi_active_value">%1$,d</string>
+    <!-- Module 4: temporary preview toggle -->
+    <string name="m4_preview_dashboard">Dashboard</string>
+    <string name="m4_preview_rewards">Rewards</string>
 </resources>
