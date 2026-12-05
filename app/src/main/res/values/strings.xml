@@ -50,7 +50,7 @@
     <!-- Module 4: Rewards -->
     <string name="rewards_screen_title">Rewards</string>
     <string name="rewards_balance_label">AquaPoints balance</string>
-    <string name="rewards_points_value">%1$d pts</string>
+    <string name="rewards_points_value">%1$,d pts</string>
     <plurals name="rewards_pending_count">
         <item quantity="one">%1$d point pending validation</item>
         <item quantity="other">%1$d points pending validation</item>
@@ -78,4 +78,12 @@
     <string name="rewards_log_report_validated">Report validated: %1$s</string>
     <string name="rewards_log_flood_tag">Flood tag: %1$s</string>
     <string name="rewards_log_just_now">Just now</string>
+    <string name="rewards_leaderboard_title">Leaderboard</string>
+    <string name="rewards_leaderboard_students">Students</string>
+    <string name="rewards_leaderboard_faculty">Faculty / College</string>
+    <string name="rewards_leaderboard_you">You</string>
+    <plurals name="rewards_leaderboard_contributors">
+        <item quantity="one">%1$d contributor</item>
+        <item quantity="other">%1$d contributors</item>
+    </plurals>
 </resources>

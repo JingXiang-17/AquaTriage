@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.R;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.DateFormat;
@@ -31,6 +32,9 @@ public class RewardsFragment extends Fragment {
     private TextView pendingText;
     private RewardAdapter rewardAdapter;
     private PointsLogAdapter logAdapter;
+    private LeaderboardAdapter leaderboardAdapter;
+    private MaterialButton studentsTab;
+    private MaterialButton facultyTab;
 
     public RewardsFragment() {
         super(R.layout.m4_fragment_rewards);
@@ -60,6 +64,7 @@ public class RewardsFragment extends Fragment {
         logList.setAdapter(logAdapter);
 
         refreshTotals();
+        setUpLeaderboard(view);
     }
 
     // ---------- Totals (calculated from the log) ----------
@@ -181,5 +186,62 @@ public class RewardsFragment extends Fragment {
                 .setCancelable(false)
                 .setPositiveButton(R.string.rewards_voucher_done, null)
                 .show();
+    }
+    // ---------- Leaderboard ----------
+
+    private void setUpLeaderboard(View view) {
+        RecyclerView list = view.findViewById(R.id.m4_leaderboard_list);
+        list.setLayoutManager(new LinearLayoutManager(requireContext()));
+        leaderboardAdapter = new LeaderboardAdapter();
+        list.setAdapter(leaderboardAdapter);
+
+        studentsTab = view.findViewById(R.id.m4_leaderboard_tab_students);
+        facultyTab = view.findViewById(R.id.m4_leaderboard_tab_faculty);
+        studentsTab.setOnClickListener(v -> showLeaderboard(true));
+        facultyTab.setOnClickListener(v -> showLeaderboard(false));
+
+        showLeaderboard(true); // start on Students
+    }
+
+    private void showLeaderboard(boolean showStudents) {
+        // Selected state drives the colours in m4_toggle_bg / m4_toggle_text
+        studentsTab.setSelected(showStudents);
+        facultyTab.setSelected(!showStudents);
+
+        List<LeaderboardEntry> entries = showStudents
+                ? createFakeStudentRanking()
+                : createFakeFacultyRanking();
+
+        // Sort: highest points first (b before a = descending)
+        entries.sort((a, b) -> Integer.compare(b.getPoints(), a.getPoints()));
+        leaderboardAdapter.setEntries(entries);
+    }
+
+    /** Deliberately NOT in order, so you can see the sort working. */
+    private List<LeaderboardEntry> createFakeStudentRanking() {
+        List<LeaderboardEntry> list = new ArrayList<>();
+        list.add(new LeaderboardEntry("Priya Devi", "KK10", 290, false));
+        list.add(new LeaderboardEntry("Aina Sofea", "FSKTM", 820, false));
+        list.add(new LeaderboardEntry(getString(R.string.rewards_leaderboard_you), "FSKTM", 350, true));
+        list.add(new LeaderboardEntry("Lim Wei Jie", "KK12", 640, false));
+        list.add(new LeaderboardEntry("Chong Kai Xin", "FSKTM", 180, false));
+        list.add(new LeaderboardEntry("Muhammad Haziq", "Faculty of Engineering", 510, false));
+        return list;
+    }
+
+    private List<LeaderboardEntry> createFakeFacultyRanking() {
+        List<LeaderboardEntry> list = new ArrayList<>();
+        list.add(facultyEntry("KK10", 1210, 22, false));
+        list.add(facultyEntry("FSKTM", 2140, 38, true)); // your faculty
+        list.add(facultyEntry("Faculty of Science", 860, 17, false));
+        list.add(facultyEntry("KK12", 1980, 41, false));
+        list.add(facultyEntry("Faculty of Engineering", 1560, 29, false));
+        return list;
+    }
+
+    private LeaderboardEntry facultyEntry(String name, int points, int contributors, boolean isMine) {
+        String subtitle = getResources().getQuantityString(
+                R.plurals.rewards_leaderboard_contributors, contributors, contributors);
+        return new LeaderboardEntry(name, subtitle, points, isMine);
     }
 }
