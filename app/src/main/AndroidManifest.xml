@@ -27,6 +27,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- TEMPORARY Module 2 demo entry (second app icon). Remove once the admin shell exists. -->
+        <activity
+            android:name=".module2_priority.PriorityDemoActivity"
+            android:exported="true"
+            android:label="@string/priority_demo_launcher_label">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service
             android:name=".module5_flood.FloodWeatherJobService"
             android:exported="false"

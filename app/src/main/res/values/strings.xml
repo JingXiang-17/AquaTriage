@@ -47,4 +47,50 @@
         <item quantity="one">Saved locally: %1$d observation.</item>
         <item quantity="other">Saved locally: %1$d observations.</item>
     </plurals>
+    <!-- Module 2: Duplicate Detection & Priority Queueing -->
+    <string name="priority_demo_launcher_label">M2 Priority demo</string>
+    <string name="priority_demo_title">Duplicate check &amp; queue</string>
+    <string name="priority_demo_subtitle">Sample tickets kept in memory only. They reset when the app closes.</string>
+    <string name="priority_demo_report_existing">Report at Bilik Kuliah 2</string>
+    <string name="priority_demo_report_new">Report at Makmal 3</string>
+    <string name="priority_demo_no_duplicate">No open ticket here. Module 1 would open the verification form.</string>
+    <string name="priority_demo_different_issue">Module 1 would open the verification form for a new ticket.</string>
+    <string name="priority_demo_row_tapped">Ticket %1$s tapped. Ticket detail belongs to Module 3.</string>
+    <string name="priority_load_failed">Could not load tickets: %1$s</string>
+    <string name="priority_queue_title">Repair queue</string>
+    <string name="priority_queue_empty">No open tickets match these filters.</string>
+    <string name="priority_filter_all_departments">All</string>
+    <string name="priority_filter_all_active">All active</string>
+    <string name="priority_department_jpphb">JPPHB</string>
+    <string name="priority_department_faculty">Faculty Facilities</string>
+    <string name="priority_department_kolej">Kolej Kediaman</string>
+    <string name="priority_status_pending">Pending</string>
+    <string name="priority_status_verified">Verified</string>
+    <string name="priority_status_in_progress">In Progress</string>
+    <string name="priority_status_resolved">Resolved</string>
+    <string name="priority_status_reopened">Reopened</string>
+    <string name="priority_level_high">↑ High priority</string>
+    <string name="priority_level_medium">→ Medium priority</string>
+    <string name="priority_level_low">↓ Low priority</string>
+    <string name="priority_litres_per_day">≈ %1$s L/day</string>
+    <string name="priority_no_water_loss">0 L/day · operational fault</string>
+    <string name="priority_score">Score %1$s</string>
+    <string name="priority_category_department">%1$s · %2$s</string>
+    <string name="priority_duplicate_title">A report already exists for this location</string>
+    <string name="priority_duplicate_subtitle">Tap Me Too to raise its priority instead of filing a duplicate.</string>
+    <string name="priority_duplicate_me_too">Me too</string>
+    <string name="priority_duplicate_different">This is a different issue</string>
+    <string name="priority_duplicate_missing">This ticket is no longer available.</string>
+    <string name="priority_me_too_recorded">Me Too recorded. You will be notified when it is fixed.</string>
+    <string name="priority_me_too_already_voted">You already tapped Me Too on this ticket.</string>
+    <string name="priority_me_too_own_report">This is your own report, so it already counts.</string>
+    <string name="priority_me_too_closed">This ticket was just resolved.</string>
+    <plurals name="priority_me_too_count">
+        <item quantity="one">%1$d Me Too</item>
+        <item quantity="other">%1$d Me Toos</item>
+    </plurals>
+    <plurals name="priority_queue_count">
+        <item quantity="one">%1$d open ticket</item>
+        <item quantity="other">%1$d open tickets</item>
+    </plurals>
 </resources>

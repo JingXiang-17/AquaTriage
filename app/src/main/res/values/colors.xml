@@ -22,4 +22,7 @@
     <color name="aqua_ink">#191B1C</color>
     <color name="aqua_error">#D93025</color>
     <color name="aqua_success">#1F7A4D</color>
+    <!-- DESIGN.md §15 status chip fills -->
+    <color name="aqua_error_tint">#FBE6E4</color>
+    <color name="aqua_success_tint">#E1F2EA</color>
 </resources>
