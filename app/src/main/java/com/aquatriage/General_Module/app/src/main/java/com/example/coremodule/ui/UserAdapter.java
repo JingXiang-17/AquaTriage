@@ -1,0 +1,78 @@
+package com.example.coremodule.ui;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.example.coremodule.R;
+import com.example.coremodule.model.User;
+import com.google.android.material.button.MaterialButton;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Shows the list of users on the admin screen. */
+public class UserAdapter extends RecyclerView.Adapter<UserAdapter.Holder> {
+    public interface Listener {
+        void onToggleRole(User user);
+    }
+
+    private final List<User> users = new ArrayList<>();
+    private final String currentUserId;
+    private final Listener listener;
+
+    public UserAdapter(String currentUserId, Listener listener) {
+        this.currentUserId = currentUserId;
+        this.listener = listener;
+    }
+
+    public void setUsers(List<User> newUsers) {
+        users.clear();
+        users.addAll(newUsers);
+        notifyDataSetChanged();
+    }
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_user, parent, false);
+        return new Holder(v);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder holder, int position) {
+        User u = users.get(position);
+        holder.name.setText(u.getFullName());
+        holder.details.setText(u.getUsername() + " \u2022 " + u.getEmail());
+        holder.role.setText(u.getRole().getLabel());
+
+        boolean isSelf = u.getId().equals(currentUserId);
+        holder.action.setVisibility(isSelf ? View.INVISIBLE : View.VISIBLE);
+        holder.action.setText(u.isAdmin() ? R.string.make_student : R.string.make_admin);
+        holder.action.setOnClickListener(v -> listener.onToggleRole(u));
+    }
+
+    @Override
+    public int getItemCount() {
+        return users.size();
+    }
+
+    static class Holder extends RecyclerView.ViewHolder {
+        final TextView name;
+        final TextView details;
+        final TextView role;
+        final MaterialButton action;
+
+        Holder(@NonNull View itemView) {
+            super(itemView);
+            name = itemView.findViewById(R.id.tv_name);
+            details = itemView.findViewById(R.id.tv_details);
+            role = itemView.findViewById(R.id.tv_role);
+            action = itemView.findViewById(R.id.btn_action);
+        }
+    }
+}

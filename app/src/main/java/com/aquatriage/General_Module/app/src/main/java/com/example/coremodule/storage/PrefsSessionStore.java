@@ -1,0 +1,33 @@
+package com.example.coremodule.storage;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.example.coremodule.auth.SessionStore;
+
+/** Remembers the logged-in user's id in SharedPreferences. */
+public class PrefsSessionStore implements SessionStore {
+    private static final String PREFS = "core_session";
+    private static final String KEY_USER_ID = "user_id";
+
+    private final SharedPreferences prefs;
+
+    public PrefsSessionStore(Context context) {
+        this.prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    @Override
+    public String getUserId() {
+        return prefs.getString(KEY_USER_ID, null);
+    }
+
+    @Override
+    public void setUserId(String userId) {
+        prefs.edit().putString(KEY_USER_ID, userId).apply();
+    }
+
+    @Override
+    public void clear() {
+        prefs.edit().remove(KEY_USER_ID).apply();
+    }
+}
