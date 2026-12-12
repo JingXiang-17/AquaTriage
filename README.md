@@ -37,8 +37,9 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   a faculty/college breakdown list sorted by water lost, with progress bars.
   Water lost and active defects are calculated from the breakdown rows.
 - Admin Stats screen (`AdminStatsFragment`) with water lost, water saved, and
-  a weighted average repair time, plus a department leaderboard ranked by
-  tickets resolved. Fake data for all Module 4 screens is kept in one class,
+  a weighted average repair time, plus a department leaderboard ranked by tickets 
+  resolved (the same three departments as Module 2: JPPHB, Faculty Facilities, Kolej 
+  Kediaman). Fake data for all Module 4 screens is kept in one class,
   `M4FakeData`, to be replaced when Firestore is connected.
 - Temporary `M4PreviewActivity` with a Dashboard | Rewards | Admin switcher for
   testing Module 4 screens until the main shells exist. Run it with an Android

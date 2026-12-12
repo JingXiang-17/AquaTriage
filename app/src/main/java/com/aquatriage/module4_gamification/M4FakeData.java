@@ -23,14 +23,15 @@ final class M4FakeData {
         return list;
     }
 
-    /** Deliberately unsorted. The signed-in admin belongs to JPPHB. */
+    /**
+     * Deliberately unsorted. Uses the same 3 receiving departments as Module 2's
+     * Department enum (JPPHB, Faculty Facilities, Kolej Kediaman). The signed-in admin belongs to JPPHB.
+     */
     static List<DepartmentStats> createDepartments() {
         List<DepartmentStats> list = new ArrayList<>();
-        list.add(new DepartmentStats("KK12 Management", 11, 3.6, false));
+        list.add(new DepartmentStats("Kolej Kediaman", 23, 2.9, false));
         list.add(new DepartmentStats("JPPHB", 34, 2.8, true));
-        list.add(new DepartmentStats("Engineering Facilities", 9, 4.1, false));
-        list.add(new DepartmentStats("FSKTM Facilities", 14, 1.9, false));
-        list.add(new DepartmentStats("KK10 Management", 12, 2.2, false));
+        list.add(new DepartmentStats("Faculty Facilities", 23, 2.8, false));
         return list;
     }
 }
