@@ -22,4 +22,25 @@
     <color name="aqua_ink">#191B1C</color>
     <color name="aqua_error">#D93025</color>
     <color name="aqua_success">#1F7A4D</color>
+
+    <!-- Module 3 DESIGN.md Tokens -->
+    <color name="m3_aqua_blue">#1E88E5</color>
+    <color name="m3_aqua_blue_strong">#1976D2</color>
+    <color name="aqua_teal">#31B2D9</color>
+    <color name="m3_aqua_bg">#F5F9FC</color>
+    <color name="m3_aqua_slate">#7A8B99</color>
+    <color name="aqua_alert">#F5A623</color>
+    <color name="banner_amber_bg">#FEF1D9</color>
+    <color name="aqua_progress_track">#E3EDF5</color>
+    <color name="aqua_divider">#E3EDF5</color>
+    <color name="aqua_on_primary">#FFFFFF</color>
+    <color name="aqua_navy_ripple">#1A0E2340</color>
+    <color name="aqua_blue_ripple">#1A1E88E5</color>
+
+    <!-- Status Chip Tints (paired with icon + #0E2340 navy 12sp bold text) -->
+    <color name="chip_pending_bg">#ECEFF2</color>
+    <color name="chip_verified_bg">#E3F0FC</color>
+    <color name="chip_in_progress_bg">#DDF3FA</color>
+    <color name="chip_resolved_bg">#E1F2EA</color>
+    <color name="chip_reopened_bg">#FBE6E4</color>
 </resources>

@@ -47,4 +47,67 @@
         <item quantity="one">Saved locally: %1$d observation.</item>
         <item quantity="other">Saved locally: %1$d observations.</item>
     </plurals>
+
+    <!-- Module 3: My Reports & Local Dashboard -->
+    <string name="my_reports_title">My Reports</string>
+    <string name="my_reports_subtitle">Track your submitted issues and offline queue</string>
+    <string name="offline_banner_message">You\'re offline. Reports upload automatically when you\'re back online.</string>
+    <string name="section_pending_sync">Pending Sync</string>
+    <string name="section_submitted_reports">Submitted Reports</string>
+    <string name="btn_retry_now">Retry now</string>
+    <string name="empty_reports_title">No reports yet</string>
+    <string name="empty_reports_subtitle">Reports you submit will appear here for live status tracking and offline fallback.</string>
+    <string name="sync_queued_msg">Queued for automatic sync</string>
+    <string name="sync_retry_enqueued">Retrying upload…</string>
+
+    <!-- Module 3: Status Labels -->
+    <string name="status_pending_sync">Pending Sync</string>
+    <string name="status_pending">Pending</string>
+    <string name="status_verified">Verified</string>
+    <string name="status_in_progress">In Progress</string>
+    <string name="status_resolved">Resolved</string>
+    <string name="status_reopened">Reopened</string>
+
+    <!-- Module 3: Report Detail & Case Tracking -->
+    <string name="report_detail_title">Case Tracking</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="reopened_banner_title">Ticket Reopened</string>
+    <string name="reopened_banner_body">Community verification reported this issue is not fixed. Returned to the active admin queue.</string>
+    <string name="section_ticket_details">Ticket Details</string>
+    <string name="label_location">Location</string>
+    <string name="label_fault_category">Fault Category</string>
+    <string name="label_water_loss">Estimated Water Loss</string>
+    <string name="label_receiving_department">Receiving Department</string>
+    <string name="label_description">Description</string>
+    <string name="label_door_sign_photo">Door Sign Photo</string>
+    <string name="btn_watch_fault_video">Watch Fault Video</string>
+    <string name="no_video_available">No fault video attached to this report.</string>
+    <string name="video_player_title">Fault Video</string>
+    <string name="btn_close">Close</string>
+
+    <!-- Module 3: Community Verification -->
+    <string name="section_after_repair">After Repair Photo</string>
+    <string name="verification_title">Is it fixed?</string>
+    <string name="verification_subtitle">Confirm whether this issue has been properly repaired so we can keep campus facilities accurate.</string>
+    <string name="btn_yes_fixed">Yes, fixed</string>
+    <string name="btn_not_fixed">Not fixed</string>
+    <string name="verification_confirmed_message">Thank you! You confirmed this issue is fixed.</string>
+    <string name="verification_not_fixed_recorded">Thank you for your feedback. If 2 users report not fixed, this ticket automatically reopens.</string>
+    <string name="verification_reopened_toast">Ticket reopened and returned to the active admin queue.</string>
+    <string name="verification_not_fixed_count_fmt">%1$d of 2 Not fixed reports</string>
+
+    <!-- Module 3: Admin Mandatory Resolution Bottom Sheet -->
+    <string name="admin_resolve_title">Resolve Ticket</string>
+    <string name="admin_resolve_subtitle">Upload or capture an after-repair photo before marking this ticket as Resolved.</string>
+    <string name="btn_take_photo">Take Photo</string>
+    <string name="btn_choose_gallery">Choose Photo</string>
+    <string name="btn_mark_as_resolved">MARK AS RESOLVED</string>
+    <string name="admin_resolve_photo_required_hint">An after-repair photo is required before you can mark this ticket as Resolved.</string>
+    <string name="admin_resolve_error_no_photo">Please attach an after-repair photo first.</string>
+    <string name="cd_door_sign_photo">Door sign photo</string>
+    <string name="cd_after_repair_photo">After repair photo</string>
+    <string name="cd_report_thumbnail">Report media thumbnail</string>
+    <string name="cd_clear_photo">Remove selected photo</string>
+    <string name="error_generic_retry">Unable to load report right now. Please try again.</string>
+    <string name="error_sign_in_required">Please sign in to submit verification.</string>
 </resources>
