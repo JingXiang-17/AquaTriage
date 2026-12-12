@@ -112,4 +112,11 @@
     <string name="admin_stats_resolved_value">%1$,d resolved</string>
     <string name="admin_stats_dept_subtitle">Avg repair %1$.1f days</string>
     <string name="m4_preview_admin">Admin</string>
+    <string name="dashboard_chart_title">Water lost trend</string>
+    <string name="dashboard_chart_caption">Average L/day each week, last 8 weeks</string>
+    <string name="dashboard_chart_series">Water lost (L/day)</string>
+    <string name="dashboard_chart_week">W%1$d</string>
+    <string name="dashboard_chart_now">Now</string>
+    <string name="dashboard_chart_target">Target %1$,d</string>
+    <string name="dashboard_chart_description">Line chart of water lost per day over 8 weeks. Now %1$,d L/day; target %2$,d L/day.</string>
 </resources>

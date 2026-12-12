@@ -14,7 +14,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Not started | Package placeholder only. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Not started | Package placeholder only. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Not started | Package placeholder only. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | In progress | Rewards, Dashboard (KPIs + faculty breakdown), and Admin Stats prototyped on fake data; see below. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | In progress | Rewards, Dashboard (KPIs, trend chart, faculty breakdown), and Admin Stats prototyped on fake data; see below. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
 
 ### Module 4: implemented
@@ -36,6 +36,10 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   cards (estimated water lost in L/day, water saved in L, active defects) and
   a faculty/college breakdown list sorted by water lost, with progress bars.
   Water lost and active defects are calculated from the breakdown rows.
+- Water lost trend chart on the Dashboard (MPAndroidChart line chart, last 8
+  weeks) with direct data labels, a dashed target line, and a screen-reader
+  description. The latest point always matches the water-lost KPI. The 3,000
+  L/day target is a prototype value.
 - Admin Stats screen (`AdminStatsFragment`) with water lost, water saved, and
   a weighted average repair time, plus a department leaderboard ranked by tickets 
   resolved (the same three departments as Module 2: JPPHB, Faculty Facilities, Kolej 
@@ -48,7 +52,9 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 - Shared-file additions only: `rewards_`, `dashboard_`, `admin_stats_`, and
   `m4_preview_` strings in `strings.xml`, `aqua_success_tint` (`#E1F2EA`,
   DESIGN.md §14.10) in `colors.xml`, and the preview activity entry in
-  `AndroidManifest.xml`.
+  `AndroidManifest.xml`. Gradle: JitPack repository (limited to `com.github.PhilJay`) in
+  `settings.gradle.kts`, and MPAndroidChart in `libs.versions.toml` and
+  `app/build.gradle.kts`.
 
 ### Module 4: pending
 
@@ -61,8 +67,9 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   tag, and point values for Me Too and repair confirmations (PRD lists these
   but does not define them; DESIGN.md §16 open question). Depends on Modules
   2, 3, and 5.
-- Dashboard: water trend chart (MPAndroidChart) and campus map (OpenStreetMap
-  via osmdroid), as agreed by the group.
+- Dashboard: campus map (OpenStreetMap via osmdroid), as agreed by the group.
+- Agree the real water-loss target with the group (the chart uses 3,000 L/day
+  as a placeholder).
 - Shared Admin Map (with Module 5).
 - Plug `RewardsFragment` and `CampusDashboardFragment` into the student/staff
   shell, and `AdminStatsFragment` into the admin shell; then remove

@@ -7,6 +7,8 @@ import java.util.List;
 final class M4FakeData {
 
     static final int LITRES_SAVED = 128400;
+    /** Prototype target only; the real target is a group/admin decision. */
+    static final int LOSS_TARGET_PER_DAY = 3000;
 
     private M4FakeData() {
         // Utility class: no objects needed
@@ -33,5 +35,10 @@ final class M4FakeData {
         list.add(new DepartmentStats("JPPHB", 34, 2.8, true));
         list.add(new DepartmentStats("Faculty Facilities", 23, 2.8, false));
         return list;
+    }
+
+    /** Average L/day for each of the last 8 weeks, oldest first. The last value is replaced by the live total. */
+    static int[] createWeeklyLossTrend() {
+        return new int[] {6200, 5900, 6400, 5600, 5300, 5050, 5200, 4860};
     }
 }
