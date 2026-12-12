@@ -5,7 +5,7 @@ public final class DepartmentStats {
 
     private final String name;
     private final int resolvedTickets;
-    private final double avgRepairDays; // double = number with decimals
+    private final double avgRepairDays; // average days from report to resolution
     private final boolean isMine;       // the signed-in admin's department
 
     public DepartmentStats(String name, int resolvedTickets, double avgRepairDays, boolean isMine) {

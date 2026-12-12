@@ -29,7 +29,7 @@
             android:textColor="@color/aqua_charcoal"
             android:textSize="16sp" />
 
-        <!-- KPI 1: big amber card (warning colour per DESIGN.md §6) -->
+        <!-- Total water lost (amber = warning, DESIGN.md §6) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -70,7 +70,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- KPI 2 + 3: two cards side by side, 50/50 -->
+        <!-- Water saved and active defects -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

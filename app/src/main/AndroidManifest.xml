@@ -31,7 +31,7 @@
             android:name=".module5_flood.FloodWeatherJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
-        <!-- TEMPORARY (Module 4): preview host until the main shell exists -->
+        <!-- Module 4: temporary preview activity; remove once the main shell exists -->
         <activity
             android:name=".module4_gamification.M4PreviewActivity"
             android:exported="true" />

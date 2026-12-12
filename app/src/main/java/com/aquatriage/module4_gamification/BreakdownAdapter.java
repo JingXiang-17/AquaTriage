@@ -17,7 +17,7 @@ import java.util.List;
 public class BreakdownAdapter extends RecyclerView.Adapter<BreakdownAdapter.BreakdownViewHolder> {
 
     private final List<FacultyBreakdown> rows;
-    private final int maxLoss; // the worst faculty's loss = a full bar
+    private final int maxLoss; // largest loss in the list, shown as a full bar
 
     public BreakdownAdapter(List<FacultyBreakdown> rows, int maxLoss) {
         this.rows = rows;
@@ -43,8 +43,8 @@ public class BreakdownAdapter extends RecyclerView.Adapter<BreakdownAdapter.Brea
         holder.counts.setText(context.getString(
                 R.string.dashboard_breakdown_counts, row.getResolvedDefects(), row.getActiveDefects()));
 
-        // Bar length = this faculty's loss compared to the worst faculty
-        holder.bar.setMax(Math.max(maxLoss, 1)); // avoid max = 0
+        // Bar length is relative to the largest loss
+        holder.bar.setMax(Math.max(maxLoss, 1)); // avoid a zero maximum
         holder.bar.setProgress(row.getLitresLostPerDay());
     }
 

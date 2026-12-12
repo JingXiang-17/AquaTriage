@@ -3,7 +3,7 @@ package com.aquatriage.module4_gamification;
 /** One entry in the AquaPoints log. */
 public final class PointsTransaction {
 
-    /** An enum is a fixed set of choices: a transaction is either PENDING or CREDITED. */
+    /** Pending = awaiting validation; Credited = counted in the balance. */
     public enum Status {
         PENDING,
         CREDITED
@@ -12,7 +12,7 @@ public final class PointsTransaction {
     private final String description;
     private final int amount;            // positive = earned, negative = spent
     private final Status status;
-    private final long timestampMillis;  // when it happened
+    private final long timestampMillis;
 
     public PointsTransaction(String description, int amount, Status status, long timestampMillis) {
         this.description = description;

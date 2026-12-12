@@ -1,6 +1,6 @@
 package com.aquatriage.module4_gamification;
 
-/** A flood risk zone drawn as a circle on the campus map (DESIGN.md §16: circles now, polygons later). */
+/** A circular flood risk zone on the campus map (DESIGN.md §16: circles now, polygons later). */
 public final class FloodZoneCircle {
 
     /** Risk levels from DESIGN.md §15. */

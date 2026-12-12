@@ -2,7 +2,7 @@ package com.aquatriage.module4_gamification;
 
 import java.util.List;
 
-/** Campus-wide numbers for the dashboard. Later these come from Firestore. */
+/** Campus-wide totals shown on the Dashboard and Admin Stats screens. */
 public final class CampusStats {
 
     private final int litresLostPerDay;

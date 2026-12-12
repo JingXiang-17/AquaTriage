@@ -54,7 +54,7 @@ public class RewardAdapter extends RecyclerView.Adapter<RewardAdapter.RewardView
                 .getString(R.string.rewards_points_value, reward.getCost()));
 
         boolean canAfford = reward.getCost() <= balance;
-        holder.redeemButton.setEnabled(canAfford); // disabled = grey (from the selector)
+        holder.redeemButton.setEnabled(canAfford); // disabled state uses the grey colour selector
         holder.redeemButton.setOnClickListener(v -> listener.onRedeemClick(reward));
     }
 

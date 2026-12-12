@@ -8,7 +8,7 @@ import androidx.fragment.app.Fragment;
 import com.aquatriage.R;
 import com.google.android.material.button.MaterialButton;
 
-/** TEMPORARY: opens Module 4 screens for testing until the main shells exist. */
+/** Temporary host for testing Module 4 screens. Remove once the main app shells exist. */
 public class M4PreviewActivity extends AppCompatActivity {
 
     private static final int TAB_DASHBOARD = 0;
@@ -32,9 +32,9 @@ public class M4PreviewActivity extends AppCompatActivity {
         adminTab.setOnClickListener(v -> showTab(TAB_ADMIN));
 
         if (savedInstanceState == null) {
-            showTab(TAB_DASHBOARD); // first launch
+            showTab(TAB_DASHBOARD);
         } else {
-            updateTabs(currentTab()); // after rotation, Android restores the fragment itself
+            updateTabs(currentTab()); // fragment is restored automatically; only sync the tabs
         }
     }
 

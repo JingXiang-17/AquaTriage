@@ -38,7 +38,7 @@ public class PointsLogAdapter extends RecyclerView.Adapter<PointsLogAdapter.LogV
         Context context = holder.itemView.getContext();
 
         holder.description.setText(t.getDescription());
-        // Turns a timestamp into friendly text like "2 hours ago" or "Just now"
+        // Relative time, e.g. "Just now" or "2 hours ago"
         long age = System.currentTimeMillis() - t.getTimestampMillis();
         if (age < DateUtils.MINUTE_IN_MILLIS) {
             holder.time.setText(R.string.rewards_log_just_now);
@@ -46,7 +46,7 @@ public class PointsLogAdapter extends RecyclerView.Adapter<PointsLogAdapter.LogV
             holder.time.setText(DateUtils.getRelativeTimeSpanString(t.getTimestampMillis()));
         }
 
-        // Amount: green "+20 pts" for earned, navy "−200 pts" for spent
+        // Earned amounts in green, spent amounts in navy
         if (t.getAmount() >= 0) {
             holder.amount.setText(context.getString(R.string.rewards_log_amount_earned, t.getAmount()));
             holder.amount.setTextColor(ContextCompat.getColor(context, R.color.aqua_success));

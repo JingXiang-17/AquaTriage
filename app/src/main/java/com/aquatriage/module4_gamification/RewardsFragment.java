@@ -24,8 +24,7 @@ public class RewardsFragment extends Fragment {
     private static final long HOUR_MILLIS = 60L * 60 * 1000;
     private static final long DAY_MILLIS = 24 * HOUR_MILLIS;
 
-    // The points log is the single source of truth.
-    // Balance and pending totals are CALCULATED from it, never stored separately.
+    // Single source of truth: balance and pending totals are calculated from this log.
     private final List<PointsTransaction> transactions = new ArrayList<>();
 
     private TextView balanceText;
@@ -67,7 +66,7 @@ public class RewardsFragment extends Fragment {
         setUpLeaderboard(view);
     }
 
-    // ---------- Totals (calculated from the log) ----------
+    // ---------- Totals ----------
 
     private int getCreditedBalance() {
         int total = 0;
@@ -135,7 +134,7 @@ public class RewardsFragment extends Fragment {
 
     // ---------- Redeem flow ----------
 
-    // Step 1: ask first, because points can't be given back
+    /** Asks for confirmation, since redeemed points cannot be refunded. */
     private void confirmRedeem(Reward reward) {
         String name = getString(reward.getTitleRes());
         int balanceAfter = getCreditedBalance() - reward.getCost();
@@ -149,10 +148,10 @@ public class RewardsFragment extends Fragment {
                 .show();
     }
 
-    // Step 2: record a negative transaction; the balance updates itself
+    /** Records the redemption as a negative transaction and refreshes the totals. */
     private void redeem(Reward reward) {
         if (reward.getCost() > getCreditedBalance()) {
-            return; // safety check: never allow a negative balance
+            return; // never allow a negative balance
         }
         String name = getString(reward.getTitleRes());
         PointsTransaction redemption = new PointsTransaction(
@@ -161,13 +160,13 @@ public class RewardsFragment extends Fragment {
                 PointsTransaction.Status.CREDITED,
                 System.currentTimeMillis());
 
-        transactions.add(0, redemption);      // add at the top (newest first)
-        logAdapter.notifyItemInserted(0);     // tell the list: one new row at position 0
+        transactions.add(0, redemption); // newest first
+        logAdapter.notifyItemInserted(0);
         refreshTotals();
         showVoucher(reward);
     }
 
-    // Step 3: show the single-use voucher code
+    /** Shows the single-use voucher code and its issue time. */
     private void showVoucher(Reward reward) {
         View dialogView = getLayoutInflater().inflate(R.layout.m4_dialog_voucher, null);
         TextView codeText = dialogView.findViewById(R.id.m4_voucher_code);
@@ -200,11 +199,11 @@ public class RewardsFragment extends Fragment {
         studentsTab.setOnClickListener(v -> showLeaderboard(true));
         facultyTab.setOnClickListener(v -> showLeaderboard(false));
 
-        showLeaderboard(true); // start on Students
+        showLeaderboard(true); // default: Students
     }
 
     private void showLeaderboard(boolean showStudents) {
-        // Selected state drives the colours in m4_toggle_bg / m4_toggle_text
+        // Selected state drives the toggle colours (m4_toggle_bg / m4_toggle_text)
         studentsTab.setSelected(showStudents);
         facultyTab.setSelected(!showStudents);
 
@@ -212,12 +211,12 @@ public class RewardsFragment extends Fragment {
                 ? createFakeStudentRanking()
                 : createFakeFacultyRanking();
 
-        // Sort: highest points first (b before a = descending)
+        // Highest points first
         entries.sort((a, b) -> Integer.compare(b.getPoints(), a.getPoints()));
         leaderboardAdapter.setEntries(entries);
     }
 
-    /** Deliberately NOT in order, so you can see the sort working. */
+    /** Unsorted fake data; showLeaderboard() sorts it. */
     private List<LeaderboardEntry> createFakeStudentRanking() {
         List<LeaderboardEntry> list = new ArrayList<>();
         list.add(new LeaderboardEntry("Priya Devi", "KK10", 290, false));
@@ -232,7 +231,7 @@ public class RewardsFragment extends Fragment {
     private List<LeaderboardEntry> createFakeFacultyRanking() {
         List<LeaderboardEntry> list = new ArrayList<>();
         list.add(facultyEntry("KK10", 1210, 22, false));
-        list.add(facultyEntry("FSKTM", 2140, 38, true)); // your faculty
+        list.add(facultyEntry("FSKTM", 2140, 38, true)); // current user's faculty
         list.add(facultyEntry("Faculty of Science", 860, 17, false));
         list.add(facultyEntry("KK12", 1980, 41, false));
         list.add(facultyEntry("Faculty of Engineering", 1560, 29, false));

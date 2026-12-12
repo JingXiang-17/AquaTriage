@@ -1,17 +1,17 @@
 package com.aquatriage.module4_gamification;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
-import android.content.Context;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-import androidx.core.graphics.ColorUtils;
 
 import com.aquatriage.R;
 import com.github.mikephil.charting.charts.LineChart;
@@ -24,38 +24,41 @@ import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 import com.github.mikephil.charting.formatter.ValueFormatter;
 
-import java.text.NumberFormat;
-import java.util.ArrayList;
-import java.util.List;
-
 import org.osmdroid.config.Configuration;
+import org.osmdroid.config.IConfigurationProvider;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.events.MapEventsReceiver;
+import org.osmdroid.views.overlay.MapEventsOverlay;
+import org.osmdroid.views.overlay.infowindow.InfoWindow;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.CopyrightOverlay;
 import org.osmdroid.views.overlay.Marker;
 import org.osmdroid.views.overlay.Polygon;
 
 import java.io.File;
+import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.List;
 
+/** Campus Water Dashboard tab (NAVIGATION.md §3.1). */
 public class CampusDashboardFragment extends Fragment {
 
-    private MapView mapView; // kept as a field so the lifecycle methods can reach it
+    private MapView mapView;
 
     public CampusDashboardFragment() {
         super(R.layout.m4_fragment_dashboard);
     }
 
-    // onCreate runs BEFORE the layout is inflated. osmdroid must be configured
-    // before the MapView in the XML is created, so this can't go in onViewCreated.
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // osmdroid must be configured before the MapView in the layout is inflated.
         Context appContext = requireContext().getApplicationContext();
-        Configuration config = Configuration.getInstance();
-        config.setUserAgentValue(appContext.getPackageName()); // required by the OpenStreetMap tile policy
+        IConfigurationProvider config = Configuration.getInstance();
+        config.setUserAgentValue(appContext.getPackageName()); // required by the OSM tile usage policy
         File cacheDir = new File(appContext.getCacheDir(), "osmdroid");
-        config.setOsmdroidBasePath(cacheDir);                  // app's private cache: no storage permission needed
+        config.setOsmdroidBasePath(cacheDir);                  // private cache, no storage permission needed
         config.setOsmdroidTileCache(new File(cacheDir, "tiles"));
     }
 
@@ -64,10 +67,9 @@ public class CampusDashboardFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         List<FacultyBreakdown> breakdown = M4FakeData.createBreakdown();
-        // Worst first (same comparator idea as the leaderboard)
-        breakdown.sort((a, b) -> Integer.compare(b.getLitresLostPerDay(), a.getLitresLostPerDay()));
+        breakdown.sort((a, b) -> Integer.compare(b.getLitresLostPerDay(), a.getLitresLostPerDay())); // highest loss first
 
-        // KPI cards: totals calculated from the breakdown (one source of truth)
+        // KPI totals are calculated from the breakdown so the cards and list always match
         CampusStats stats = CampusStats.fromBreakdown(breakdown, M4FakeData.LITRES_SAVED);
         TextView lostValue = view.findViewById(R.id.m4_dashboard_lost_value);
         TextView savedValue = view.findViewById(R.id.m4_dashboard_saved_value);
@@ -76,69 +78,62 @@ public class CampusDashboardFragment extends Fragment {
         savedValue.setText(getString(R.string.dashboard_kpi_saved_value, stats.getLitresSaved()));
         activeValue.setText(getString(R.string.dashboard_kpi_active_value, stats.getActiveDefects()));
 
-        // Trend chart
         setUpTrendChart(view, stats.getLitresLostPerDay());
-        // Campus map
         setUpCampusMap(view);
 
-        // Breakdown list
-        int maxLoss = breakdown.isEmpty() ? 0 : breakdown.get(0).getLitresLostPerDay(); // sorted, so first = worst
+        // Faculty / college breakdown
+        int maxLoss = breakdown.isEmpty() ? 0 : breakdown.get(0).getLitresLostPerDay();
         RecyclerView list = view.findViewById(R.id.m4_dashboard_breakdown);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(new BreakdownAdapter(breakdown, maxLoss));
     }
 
+    // ---------- Trend chart ----------
+
     private void setUpTrendChart(View view, int currentLoss) {
         LineChart chart = view.findViewById(R.id.m4_dashboard_trend_chart);
 
         int[] weekly = M4FakeData.createWeeklyLossTrend();
-        weekly[weekly.length - 1] = currentLoss; // "Now" always matches the KPI card
+        weekly[weekly.length - 1] = currentLoss; // latest point matches the KPI card
 
-        // 1. Turn the numbers into chart points (x = week index, y = litres)
         List<Entry> points = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         for (int i = 0; i < weekly.length; i++) {
             points.add(new Entry(i, weekly[i]));
             boolean isLast = i == weekly.length - 1;
             labels.add(isLast ? getString(R.string.dashboard_chart_now)
-                    : getString(R.string.dashboard_chart_week, i + 1));
+                              : getString(R.string.dashboard_chart_week, i + 1));
         }
 
-        // Colours from DESIGN.md tokens (never raw hex in Java either)
         int navy = ContextCompat.getColor(requireContext(), R.color.aqua_navy);
         int charcoal = ContextCompat.getColor(requireContext(), R.color.aqua_charcoal);
         int gridGrey = ContextCompat.getColor(requireContext(), R.color.aqua_neutral_tint);
         int amber = ContextCompat.getColor(requireContext(), R.color.aqua_amber);
         int amberInk = ContextCompat.getColor(requireContext(), R.color.aqua_amber_ink);
 
-        // 2. Style the line
         LineDataSet line = new LineDataSet(points, getString(R.string.dashboard_chart_series));
         line.setColor(navy);
         line.setLineWidth(2.5f);
         line.setCircleColor(navy);
         line.setCircleRadius(4f);
         line.setDrawCircleHole(false);
-        line.setValueTextColor(navy);   // direct data labels on each point
+        line.setValueTextColor(navy); // direct data labels (DESIGN.md §14.10)
         line.setValueTextSize(10f);
-        // ValueFormatter is an abstract CLASS, not an interface, so it can't be a lambda.
-        // We use an "anonymous class" instead: a one-off subclass written inline.
         line.setValueFormatter(new ValueFormatter() {
             @Override
             public String getFormattedValue(float value) {
-                return NumberFormat.getIntegerInstance().format((int) value); // 4860 -> "4,860"
+                return NumberFormat.getIntegerInstance().format((int) value); // e.g. 4,860
             }
         });
         chart.setData(new LineData(line));
 
-        // 3. X axis: week labels along the bottom
         XAxis xAxis = chart.getXAxis();
         xAxis.setPosition(XAxis.XAxisPosition.BOTTOM);
         xAxis.setDrawGridLines(false);
-        xAxis.setGranularity(1f); // one label per week, no in-between labels
+        xAxis.setGranularity(1f); // one label per week
         xAxis.setTextColor(charcoal);
         xAxis.setValueFormatter(new IndexAxisValueFormatter(labels));
 
-        // 4. Y axis: litres, starting at 0, with the dashed amber target line
         YAxis yAxis = chart.getAxisLeft();
         yAxis.setAxisMinimum(0f);
         yAxis.setTextColor(charcoal);
@@ -151,45 +146,44 @@ public class CampusDashboardFragment extends Fragment {
         target.setTextColor(amberInk);
         target.setTextSize(10f);
         yAxis.addLimitLine(target);
-        chart.getAxisRight().setEnabled(false); // only one Y axis
+        chart.getAxisRight().setEnabled(false);
 
-        // 5. General look
         chart.getDescription().setEnabled(false);
-        chart.getLegend().setEnabled(false);   // the card title already says what the line is
-        chart.setTouchEnabled(false);          // static chart; avoids fighting the page scroll
+        chart.getLegend().setEnabled(false);
+        chart.setTouchEnabled(false); // static chart, so it doesn't interfere with page scrolling
         chart.setExtraOffsets(8f, 16f, 8f, 8f);
-
-        // 6. Accessibility: a screen reader can't "see" a chart, so describe it in words
         chart.setContentDescription(getString(R.string.dashboard_chart_description,
-                currentLoss, M4FakeData.LOSS_TARGET_PER_DAY));
-
-        chart.invalidate(); // draw it
+                currentLoss, M4FakeData.LOSS_TARGET_PER_DAY)); // read by screen readers
+        chart.invalidate();
     }
+
+    // ---------- Campus map ----------
 
     private void setUpCampusMap(View view) {
         mapView = view.findViewById(R.id.m4_dashboard_map);
-        mapView.setTileSource(TileSourceFactory.MAPNIK); // standard OpenStreetMap tiles
-        mapView.setMultiTouchControls(true);             // pinch to zoom
+        mapView.setTileSource(TileSourceFactory.MAPNIK);
+        mapView.setMultiTouchControls(true);
         mapView.getController().setZoom(15.5);
         mapView.getController().setCenter(new GeoPoint(M4FakeData.CAMPUS_LAT, M4FakeData.CAMPUS_LNG));
 
-        // The page scrolls vertically; without this, dragging the map would scroll the page instead.
+        // Let the map handle drags instead of the scrolling page
         mapView.setOnTouchListener((v, event) -> {
             v.getParent().requestDisallowInterceptTouchEvent(true);
-            return false; // false = let the map handle the touch as normal
+            return false;
         });
 
-        // 1. Flood zones first, so pins are drawn on top of them
+        // Flood zones are added first so defect pins are drawn on top
         List<FloodZoneCircle> zones = M4FakeData.createFloodZones();
         for (FloodZoneCircle zone : zones) {
             Polygon circle = new Polygon(mapView);
             circle.setPoints(Polygon.pointsAsCircle(
                     new GeoPoint(zone.getLatitude(), zone.getLongitude()), zone.getRadiusMetres()));
 
+            // Risk colours from DESIGN.md §15
             int fill;
             int outline;
             int riskLabel;
-            switch (zone.getRisk()) {            // switch on an enum: one branch per risk level
+            switch (zone.getRisk()) {
                 case CRITICAL:
                     fill = R.color.aqua_error;
                     outline = R.color.aqua_error;
@@ -200,49 +194,69 @@ public class CampusDashboardFragment extends Fragment {
                     outline = R.color.aqua_amber_mid;
                     riskLabel = R.string.dashboard_risk_elevated;
                     break;
-                default: // LOW
+                default:
                     fill = R.color.aqua_blue_tint;
                     outline = R.color.aqua_blue_strong;
                     riskLabel = R.string.dashboard_risk_low;
                     break;
             }
-            // Semi-transparent fill (alpha 110 of 255) so the streets underneath stay visible
             circle.getFillPaint().setColor(ColorUtils.setAlphaComponent(
-                    ContextCompat.getColor(requireContext(), fill), 110));
+                    ContextCompat.getColor(requireContext(), fill), 110)); // semi-transparent
             circle.getOutlinePaint().setColor(ContextCompat.getColor(requireContext(), outline));
             circle.getOutlinePaint().setStrokeWidth(4f);
-            // Label = text, not just colour (DESIGN.md §14.9: never colour alone)
             circle.setTitle(getString(R.string.dashboard_map_zone_title,
-                    zone.getName(), getString(riskLabel)));
+                    zone.getName(), getString(riskLabel))); // text label, not colour alone (DESIGN.md §14.9)
+            circle.setOnClickListener((polygon, map, tapPoint) -> {
+                InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
+                polygon.setInfoWindowLocation(tapPoint);
+                polygon.showInfoWindow();
+                return true;
+            });
             mapView.getOverlays().add(circle);
         }
 
-        // 2. Defect pins: tap one to see its name and estimated loss
         List<MapDefect> defects = M4FakeData.createMapDefects();
         for (MapDefect defect : defects) {
             Marker pin = new Marker(mapView);
             pin.setPosition(new GeoPoint(defect.getLatitude(), defect.getLongitude()));
-            pin.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM); // pin tip sits on the spot
+            pin.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
             pin.setTitle(defect.getLabel());
             pin.setSnippet(getString(R.string.dashboard_kpi_lost_value, defect.getLitresPerDay()));
+            pin.setOnMarkerClickListener((marker, map) -> {
+                InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
+                marker.showInfoWindow();
+                return true;
+            });
             mapView.getOverlays().add(pin);
         }
 
-        // 3. OpenStreetMap's licence requires showing "© OpenStreetMap contributors"
-        mapView.getOverlays().add(new CopyrightOverlay(requireContext()));
+        // Tapping empty map space closes any open bubble
+        MapEventsOverlay tapOverlay = new MapEventsOverlay(new MapEventsReceiver() {
+            @Override
+            public boolean singleTapConfirmedHelper(GeoPoint p) {
+                InfoWindow.closeAllInfoWindowsOn(mapView);
+                return true;
+            }
 
+            @Override
+            public boolean longPressHelper(GeoPoint p) {
+                return false;
+            }
+        });
+        mapView.getOverlays().add(0, tapOverlay); // bottom layer, so pins and zones get taps first
+        mapView.getOverlays().add(new CopyrightOverlay(requireContext())); // required OSM attribution
         mapView.setContentDescription(getString(R.string.dashboard_map_description,
                 defects.size(), zones.size()));
         mapView.invalidate();
     }
 
-    // ---------- Lifecycle: the map must be told when the screen pauses and resumes ----------
+    // ---------- Map lifecycle ----------
 
     @Override
     public void onResume() {
         super.onResume();
         if (mapView != null) {
-            mapView.onResume(); // restart tile loading
+            mapView.onResume();
         }
     }
 
@@ -250,7 +264,7 @@ public class CampusDashboardFragment extends Fragment {
     public void onPause() {
         super.onPause();
         if (mapView != null) {
-            mapView.onPause(); // stop tile loading in the background (saves battery and data)
+            mapView.onPause();
         }
     }
 
@@ -258,8 +272,8 @@ public class CampusDashboardFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         if (mapView != null) {
-            mapView.onDetach(); // release the map's resources
-            mapView = null;     // the view is gone, so don't keep a reference to it
+            mapView.onDetach();
+            mapView = null; // avoid holding a reference to a destroyed view
         }
     }
 }

@@ -23,7 +23,7 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
 
     private final List<LeaderboardEntry> entries = new ArrayList<>();
     @StringRes
-    private final int scoreFormatRes; // e.g. "%1$d pts" or "%1$d resolved"
+    private final int scoreFormatRes; // format for the score column, e.g. "%1$d pts"
 
     public LeaderboardAdapter(@StringRes int scoreFormatRes) {
         this.scoreFormatRes = scoreFormatRes;
@@ -49,14 +49,14 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
         LeaderboardEntry entry = entries.get(position);
         Context context = holder.itemView.getContext();
-        int rank = position + 1; // list is sorted, so position 0 = rank 1
+        int rank = position + 1; // list is pre-sorted
 
         holder.rank.setText(String.valueOf(rank));
         holder.name.setText(entry.getName());
         holder.subtitle.setText(entry.getSubtitle());
         holder.points.setText(context.getString(scoreFormatRes, entry.getPoints()));
 
-        // Top 3 get an amber badge; everyone else neutral grey (set BOTH every time)
+        // Top three get an amber rank badge
         boolean isTopThree = rank <= 3;
         holder.rank.setBackgroundTintList(ColorStateList.valueOf(ContextCompat.getColor(context,
                 isTopThree ? R.color.aqua_amber_tint : R.color.aqua_neutral_tint)));
@@ -82,7 +82,7 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
 
         EntryViewHolder(@NonNull View itemView) {
             super(itemView);
-            card = (MaterialCardView) itemView; // the row's root view IS the card
+            card = (MaterialCardView) itemView; // the row's root view is the card
             rank = itemView.findViewById(R.id.m4_leaderboard_rank);
             name = itemView.findViewById(R.id.m4_leaderboard_name);
             subtitle = itemView.findViewById(R.id.m4_leaderboard_subtitle);

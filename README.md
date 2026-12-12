@@ -14,75 +14,40 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Not started | Package placeholder only. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Not started | Package placeholder only. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Not started | Package placeholder only. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | In progress | Rewards, Dashboard (KPIs, trend chart, campus map, faculty breakdown), and Admin Stats prototyped on fake data; see below. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | Prototype (fake data) | Rewards, Dashboard, and Admin Stats screens; see below. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
 
 ### Module 4: implemented
 
-- Rewards screen (`RewardsFragment`) with XML layouts for the screen, reward
-  row, points-log row, leaderboard row, and voucher dialog.
-- AquaPoints balance card showing the credited balance and the pending total.
-  Both totals are calculated from the points log, not stored separately.
-- Rewards catalog (RecyclerView) with the three NAVIGATION.md §3.1 rewards.
-  Rewards the user cannot afford are disabled and greyed out.
-- Redeem flow: confirmation dialog, a negative credited transaction added to
-  the points log, and a voucher dialog with a single-use style code
-  (`AQUA-XXXX`) and issue timestamp.
-- Points log, newest first, with Pending / Credited chips using the
-  DESIGN.md §14.10 colours.
-- Leaderboards with a Students | Faculty / College toggle, sorted by points.
-  The top three are badged and the current user's row is highlighted.
-- Campus Water Dashboard screen (`CampusDashboardFragment`) with three KPI
-  cards (estimated water lost in L/day, water saved in L, active defects) and
-  a faculty/college breakdown list sorted by water lost, with progress bars.
-  Water lost and active defects are calculated from the breakdown rows.
-- Water lost trend chart on the Dashboard (MPAndroidChart line chart, last 8
-  weeks) with direct data labels, a dashed target line, and a screen-reader
-  description. The latest point always matches the water-lost KPI. The 3,000
-  L/day target is a prototype value.
-- Campus map on the Dashboard (OpenStreetMap via osmdroid, no API key) with
-  active defect pins (tap for estimated L/day) and 300 m flood risk circles
-  coloured and labelled Low / Elevated / Critical (DESIGN.md §15). Includes the
-  required OpenStreetMap attribution and map lifecycle handling. All map
-  coordinates are rough placeholders near UM, not verified locations.
-- Admin Stats screen (`AdminStatsFragment`) with water lost, water saved, and
-  a weighted average repair time, plus a department leaderboard ranked by tickets 
-  resolved (the same three departments as Module 2: JPPHB, Faculty Facilities, Kolej 
-  Kediaman). Fake data for all Module 4 screens is kept in one class,
-  `M4FakeData`, to be replaced when Firestore is connected.
-- Temporary `M4PreviewActivity` with a Dashboard | Rewards | Admin switcher for
-  testing Module 4 screens until the main shells exist. Run it with an Android
-  Studio run configuration that launches this activity; the app launcher is
-  unchanged.
-- Shared-file additions only: `rewards_`, `dashboard_`, `admin_stats_`, and
-  `m4_preview_` strings in `strings.xml`, `aqua_success_tint` (`#E1F2EA`,
-  DESIGN.md §14.10) in `colors.xml`, and the preview activity entry in
-  `AndroidManifest.xml`.   Gradle: JitPack repository (limited to `com.github.PhilJay`) in
-  `settings.gradle.kts`, and MPAndroidChart and osmdroid in
-  `libs.versions.toml` and `app/build.gradle.kts`.
+- **Rewards** (`RewardsFragment`): AquaPoints balance and pending total
+  (calculated from the points log), rewards catalog, redeem flow with voucher
+  code, points log with Pending / Credited chips, and Students / Faculty
+  leaderboards.
+- **Dashboard** (`CampusDashboardFragment`): KPI cards, 8-week water-loss trend
+  chart (MPAndroidChart), campus map with defect pins and flood risk zones
+  (OpenStreetMap via osmdroid), and faculty/college breakdown.
+- **Admin Stats** (`AdminStatsFragment`): water lost, water saved, average
+  repair time, and department leaderboard (same departments as Module 2).
+- All fake data is in `M4FakeData`. `M4PreviewActivity` is a temporary screen
+  for testing until the shells exist.
+- Shared files (additions only): M4 strings, `aqua_success_tint` colour,
+  preview activity in the manifest, and the MPAndroidChart (JitPack) and
+  osmdroid Gradle dependencies.
+- To test: in Android Studio, *Run → Edit Configurations → + → Android App*,
+  set *Launch* to *Specified Activity* → `M4PreviewActivity`, then run.
 
 ### Module 4: pending
 
-- All data is fake and resets when the app restarts or the preview switches
-  screens. Connect Firestore for transactions, rewards, leaderboards, and
-  dashboard totals once Firebase is set up (depends on the base module).
-- Voucher codes are not checked for uniqueness and redemptions are not saved;
-  this needs the backend/Firestore.
-- Automatic crediting of AquaPoints when an admin validates a report or flood
-  tag, and point values for Me Too and repair confirmations (PRD lists these
-  but does not define them; DESIGN.md §16 open question). Depends on Modules
-  2, 3, and 5.
-- Replace placeholder map coordinates with the verified location registry and
-  flood zones (DESIGN.md §17). Tapping a flood zone should open Module 5's
-  `FloodAlertDetailActivity` once it exists.
-- Agree the real water-loss target with the group (the chart uses 3,000 L/day
-  as a placeholder).
-- Shared Admin Map (with Module 5).
-- Plug `RewardsFragment` and `CampusDashboardFragment` into the student/staff
-  shell, and `AdminStatsFragment` into the admin shell; then remove
-  `M4PreviewActivity`.
-- Dialog buttons show Material purple because `themes.xml` has no
-  `colorPrimary` yet (shared theme, not Module 4).
+- Replace fake data with Firestore (needs Firebase from the General module).
+- Save redemptions and check voucher codes are unique (needs backend).
+- Auto-credit points when reports or flood tags are validated; agree point
+  values with Modules 2, 3, and 5.
+- Replace placeholder map coordinates and the 3,000 L/day chart target with
+  real values.
+- Admin Map (shared with Module 5).
+- Plug the three screens into the shells and remove `M4PreviewActivity`. The
+  shell should keep tab state when switching tabs.
+- Dialogs show purple until `themes.xml` sets `colorPrimary` (shared theme).
 
 ### Module 5: implemented
 

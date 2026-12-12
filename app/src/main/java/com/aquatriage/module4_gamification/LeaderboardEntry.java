@@ -6,7 +6,7 @@ public final class LeaderboardEntry {
     private final String name;
     private final String subtitle;       // faculty/college for students, contributor count for faculties
     private final int points;
-    private final boolean isCurrentUser; // highlights "You" or your own faculty
+    private final boolean isCurrentUser; // highlights the current user's row
 
     public LeaderboardEntry(String name, String subtitle, int points, boolean isCurrentUser) {
         this.name = name;

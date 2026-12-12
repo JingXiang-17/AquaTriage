@@ -7,8 +7,8 @@ public final class Reward {
 
     private final String id;
     @StringRes
-    private final int titleRes;  // points to a string in strings.xml
-    private final int cost;      // AquaPoints needed
+    private final int titleRes;  // string resource for the reward name
+    private final int cost;      // cost in AquaPoints
 
     public Reward(String id, @StringRes int titleRes, int cost) {
         this.id = id;

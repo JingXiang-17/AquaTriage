@@ -7,7 +7,7 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <!-- TEMPORARY switcher; the real app uses the shell's bottom navigation -->
+    <!-- Temporary tab switcher; replaced by the shell's bottom navigation -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="48dp"

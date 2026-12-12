@@ -29,7 +29,7 @@
             android:textColor="@color/aqua_charcoal"
             android:textSize="16sp" />
 
-        <!-- KPI 1: total water lost (amber = warning) -->
+        <!-- Total water lost (amber = warning) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -62,7 +62,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- KPI 2 + 3 side by side -->
+        <!-- Water saved and average repair time -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

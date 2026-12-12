@@ -1,6 +1,6 @@
 package com.aquatriage.module4_gamification;
 
-/** One active defect shown as a pin on the campus map. */
+/** An active defect shown as a pin on the campus map. */
 public final class MapDefect {
 
     private final String label;
