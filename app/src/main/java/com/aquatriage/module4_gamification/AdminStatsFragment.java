@@ -38,7 +38,7 @@ public class AdminStatsFragment extends Fragment {
         lostValue.setText(getString(R.string.dashboard_kpi_lost_value, stats.getLitresLostPerDay()));
         savedValue.setText(getString(R.string.dashboard_kpi_saved_value, stats.getLitresSaved()));
         turnaroundValue.setText(getString(R.string.admin_stats_turnaround_value,
-                calculateAverageRepairDays(departments)));
+                RepairTimeCalculator.averageRepairDays(departments)));
 
         // Department leaderboard (reuses LeaderboardEntry and LeaderboardAdapter)
         List<LeaderboardEntry> entries = new ArrayList<>();
@@ -53,16 +53,5 @@ public class AdminStatsFragment extends Fragment {
         LeaderboardAdapter adapter = new LeaderboardAdapter(R.string.admin_stats_resolved_value);
         list.setAdapter(adapter);
         adapter.setEntries(entries);
-    }
-
-    /** Average repair time weighted by tickets resolved: (sum of tickets × days) / total tickets. */
-    private double calculateAverageRepairDays(List<DepartmentStats> departments) {
-        int totalTickets = 0;
-        double totalDays = 0;
-        for (DepartmentStats d : departments) {
-            totalTickets += d.getResolvedTickets();
-            totalDays += d.getResolvedTickets() * d.getAvgRepairDays();
-        }
-        return totalTickets == 0 ? 0 : totalDays / totalTickets; // avoid division by zero
     }
 }

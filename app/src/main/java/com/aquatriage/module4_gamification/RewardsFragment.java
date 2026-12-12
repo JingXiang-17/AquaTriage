@@ -67,25 +67,11 @@ public class RewardsFragment extends Fragment {
     }
 
     // ---------- Totals ----------
-
     private int getCreditedBalance() {
-        int total = 0;
-        for (PointsTransaction t : transactions) {
-            if (t.getStatus() == PointsTransaction.Status.CREDITED) {
-                total += t.getAmount(); // negative amounts (redemptions) subtract
-            }
-        }
-        return total;
+        return PointsCalculator.creditedBalance(transactions);
     }
-
     private int getPendingTotal() {
-        int total = 0;
-        for (PointsTransaction t : transactions) {
-            if (t.getStatus() == PointsTransaction.Status.PENDING) {
-                total += t.getAmount();
-            }
-        }
-        return total;
+        return PointsCalculator.pendingTotal(transactions);
     }
 
     private void refreshTotals() {

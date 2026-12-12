@@ -28,13 +28,15 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
   (OpenStreetMap via osmdroid), and faculty/college breakdown.
 - **Admin Stats** (`AdminStatsFragment`): water lost, water saved, average
   repair time, and department leaderboard (same departments as Module 2).
+- **Unit tests** (JUnit): points totals, weighted repair time, campus totals,
+  and voucher codes, in `app/src/test/java/com/aquatriage/module4_gamification/`.
 - All fake data is in `M4FakeData`. `M4PreviewActivity` is a temporary screen
   for testing until the shells exist.
 - Shared files (additions only): M4 strings, `aqua_success_tint` colour,
   preview activity in the manifest, and the MPAndroidChart (JitPack) and
   osmdroid Gradle dependencies.
-- To test: in Android Studio, *Run → Edit Configurations → + → Android App*,
-  set *Launch* to *Specified Activity* → `M4PreviewActivity`, then run.
+- How to open the M4 screens: `Run → Edit Configurations → + → Android App`,
+  set Launch to `Specified Activity` → `M4PreviewActivity`, then run.
 
 ### Module 4: pending
 
