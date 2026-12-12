@@ -119,4 +119,11 @@
     <string name="dashboard_chart_now">Now</string>
     <string name="dashboard_chart_target">Target %1$,d</string>
     <string name="dashboard_chart_description">Line chart of water lost per day over 8 weeks. Now %1$,d L/day; target %2$,d L/day.</string>
+    <string name="dashboard_map_title">Campus map</string>
+    <string name="dashboard_map_caption">Active defects and flood risk zones (placeholder locations)</string>
+    <string name="dashboard_map_zone_title">%1$s · %2$s risk</string>
+    <string name="dashboard_risk_low">Low</string>
+    <string name="dashboard_risk_elevated">Elevated</string>
+    <string name="dashboard_risk_critical">Critical</string>
+    <string name="dashboard_map_description">Campus map showing %1$d defect pins and %2$d flood risk zones.</string>
 </resources>
