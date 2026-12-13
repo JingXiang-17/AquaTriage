@@ -17,6 +17,72 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 4 — Gamification & Impact Dashboard | Prototype (fake data) | Rewards, Dashboard, and Admin Stats screens; see below. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Partial prototype | Client-side weather, zone, observation, and score features are implemented; see below. | (start your xml files naming convension with m5_)
 
+### Module 1: implemented
+
+- Java reporting flow is under `app/src/main/java/com/aquatriage/module1_reporting/`.
+- CameraX captures a door-sign photo (`DoorSignCameraFragment`) and a fault video (`FaultVideoCameraFragment`) in the app, with preview and retake steps (`MediaPreviewFragment`).
+- GPS coordinates are collected through the location helper (`FusedLocationProviderClient`).
+- Retrofit and OkHttp (`AiApiService`, configured with 30-second timeouts) send the multipart photo, video, latitude, and longitude to the configured AI backend proxy on Render (`https://aquatriage-m1-backend-1.onrender.com/v1/report/triage`).
+- The AI processing screen (`AIProcessingFragment`) displays staged progress and an 8-second timeout prompt.
+- The verification form (`VerificationFormFragment`) presents editable report details, including location (faculty, building, room), fault category, flow class, receiving department, and description; estimated water loss is displayed as read-only.
+- If AI analysis returns data, the form is pre-filled. If analysis fails, the user can continue to the form with AI details unavailable.
+- Firebase Auth, Storage, and Firestore code handles the reporter identity, media uploads, and report document submission.
+- A success screen (`SubmissionSuccessFragment`) displays the report reference and `Pending` status.
+- Offline reports are saved locally with Room. The analysis screen exposes fallback actions when offline.
+- The app build completed successfully with `app:assembleDebug`.
+
+### Module 1: pending
+
+- **First: connect the reporting flow to the base app’s student and staff shells.** The authentication and app shells are still placeholders.
+- Connect duplicate detection and the “Me Too / This is a different issue” flow to Module 2.
+- Replace the Module 1 local pending-report storage with Module 3’s shared Room queue, Local Report Dashboard, and background sync.
+- Connect the report reference to Module 3’s case-tracking screens.
+- Confirm the backend proxy endpoint and response format work with the live service. The Android client calls the proxy (`https://aquatriage-m1-backend-1.onrender.com/v1/report/triage`); Hugging Face Qwen2.5-VL and Google Gemini (`gemini-3.5-flash-lite`) processing are available on the backend.
+- Add and verify the University of Malaya location registry used for OCR matching.
+- Connect report data to Module 4’s AquaPoints and impact dashboard.
+- Runtime-test final `SUBMIT REPORT` persistence in Firestore and Storage on a connected emulator or device.
+
+### APIs and libraries used by Module 1
+
+- **CameraX:** in-app photo and video capture.
+- **Google Play Services Location:** `FusedLocationProviderClient` for coordinates.
+- **Retrofit and OkHttp:** multipart request to the AI backend proxy.
+- **Hugging Face Qwen2.5-VL and Google Gemini (`gemini-3.5-flash-lite`):** called by the Render FastAPI backend proxy for fault analysis and door-sign OCR; the Android client does not call these APIs directly.
+- **Firebase Auth, Storage, and Firestore:** reporter identity, media storage, and report persistence.
+- **Room:** local storage for pending reports.
+
+## Shared files and contribution notes
+
+Each feature should keep its screens and logic in its own package under
+`app/src/main/java/com/aquatriage/` (for example, `module1_reporting`). Keep
+feature-specific layouts in `app/src/main/res/layout/` and name them with a
+feature prefix, such as `m1_fragment_verification_form.xml` or
+`m1_fragment_door_sign_camera.xml`.
+
+These resources/configuration are shared by the whole app:
+
+| Shared file/location | How to use it |
+|---|---|
+| `app/src/main/res/values/strings.xml` | **Add user-facing text for every module here**, not as hard-coded text in Java or layouts. Use unique feature prefixes (`report_`, `flood_`, `tracking_`, etc.); use `<plurals>` for count-dependent text. |
+| `app/src/main/res/values/colors.xml` | Shared design tokens from `DESIGN.md`. Reference tokens; do not introduce module-specific raw hex colours. |
+| `app/src/main/res/values/themes.xml` | App-wide Material theme and shared styles. Coordinate changes that affect all screens. |
+| `app/src/main/AndroidManifest.xml` | Shared app entry point, activities, services, and permissions. Add only what your feature needs and request runtime permissions in context. |
+| `app/build.gradle.kts` and `gradle/libs.versions.toml` | Shared dependencies and versions. Coordinate additions; avoid duplicate dependency declarations. |
+| `app/src/main/java/com/aquatriage/core/` | Place code here only when it is genuinely shared by multiple features. Avoid depending on another module's internal implementation. |
+
+The manifest currently launches `ReportingActivity` directly for testing because
+the app shells and authentication are still placeholders. When the base
+navigation is implemented, route users through the appropriate shell instead.
+
+## Build and tests
+
+Run the app from Android Studio, or build and run the unit tests on Windows:
+
+```powershell
+.\gradlew.bat testDebugUnitTest assembleDebug
+```
+Module 1 unit tests are under app/src/test/java/com/aquatriage/module1_reporting/.
+
 ### Module 4: implemented
 
 - **Rewards** (`RewardsFragment`): AquaPoints balance and pending total
@@ -107,5 +173,6 @@ Run the app from Android Studio, or build and run the unit tests on Windows:
 ```powershell
 .\gradlew.bat testDebugUnitTest assembleDebug
 ```
+
 
 Module 5 unit tests are under `app/src/test/java/com/aquatriage/module5_flood/`.
