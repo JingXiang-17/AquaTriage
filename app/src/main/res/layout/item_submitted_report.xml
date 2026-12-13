@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.AquaTriage.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/space_16"
+    android:clickable="true"
+    android:focusable="true"
+    app:rippleColor="@color/aqua_navy_ripple">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="@dimen/space_16">
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="@dimen/thumbnail_size"
+            android:layout_height="@dimen/thumbnail_size"
+            app:cardBackgroundColor="@color/aqua_progress_track"
+            app:cardCornerRadius="@dimen/radius_banner"
+            app:cardElevation="@dimen/elevation_none"
+            app:strokeWidth="@dimen/stroke_width_none">
+
+            <ImageView
+                android:id="@+id/ivReportThumbnail"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/cd_report_thumbnail"
+                android:scaleType="centerCrop"
+                tools:src="@drawable/ic_water_drop" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_16"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvReportLocation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="@color/aqua_navy"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold"
+                tools:text="FSKTM â€¢ Block A â€¢ Toilet L2" />
+
+            <TextView
+                android:id="@+id/tvReportCategory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/aqua_navy"
+                android:textSize="@dimen/text_body"
+                tools:text="Running Toilet" />
+
+            <TextView
+                android:id="@+id/tvReportWaterLoss"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_4"
+                android:textColor="@color/m3_aqua_slate"
+                android:textSize="@dimen/text_caption"
+                tools:text="â‰ˆ 1,200 L/day" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipReportStatus"
+                style="@style/Widget.AquaTriage.StatusChip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_8"
+                tools:text="In Progress" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>

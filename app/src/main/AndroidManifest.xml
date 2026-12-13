@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -27,6 +31,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".module3_tracking.ui.tracking.ReportDetailActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
             android:name=".module5_flood.FloodModuleActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
@@ -34,5 +41,14 @@
             android:name=".module5_flood.FloodWeatherJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/m3_file_paths" />
+        </provider>
     </application>
 </manifest>
