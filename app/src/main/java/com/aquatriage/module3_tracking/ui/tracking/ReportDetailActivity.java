@@ -1,0 +1,400 @@
+package com.aquatriage.module3_tracking.ui.tracking;
+
+import android.app.Dialog;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.MediaController;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.VideoView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import com.bumptech.glide.Glide;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.aquatriage.R;
+import com.aquatriage.module3_tracking.data.repository.CaseTrackingRepository;
+import com.aquatriage.module3_tracking.model.DefectReport;
+import com.aquatriage.module3_tracking.model.TicketStatus;
+import com.aquatriage.module3_tracking.ui.common.StatusChipHelper;
+
+/**
+ * Report Detail & Case Tracking Screen.
+ * Shows live ticket status, 4-step progress timeline, full defect details,
+ * admin after-repair photo, and closed-loop community verification ("Is it fixed?") (FR-6).
+ */
+public class ReportDetailActivity extends AppCompatActivity {
+
+    public static final String EXTRA_REPORT_ID = "extra_report_id";
+
+    private String reportId;
+    private CaseTrackingRepository repository;
+    @Nullable
+    private ListenerRegistration detailRegistration;
+    @Nullable
+    private DefectReport currentReport;
+    private boolean verificationSubmitting = false;
+
+    private ProgressBar progressLoading;
+    private Chip chipDetailStatus;
+    private View bannerReopened;
+
+    private View[] stepNodes;
+    private View[] stepTracks;
+    private TextView[] stepLabels;
+
+    private TextView tvDetailLocation;
+    private TextView tvDetailFault;
+    private TextView tvDetailWaterLoss;
+    private TextView tvDetailDepartment;
+    private TextView tvDetailDescription;
+    private ImageView ivDoorSignPhoto;
+    private MaterialButton btnWatchFaultVideo;
+
+    private View sectionResolvedVerification;
+    private ImageView ivAfterRepairPhoto;
+    private TextView tvNotFixedProgress;
+    private TextView tvVerificationFeedback;
+    private View layoutVerificationButtons;
+    private MaterialButton btnYesFixed;
+    private MaterialButton btnNotFixed;
+
+    @NonNull
+    public static Intent createIntent(@NonNull Context context, @NonNull String reportId) {
+        Intent intent = new Intent(context, ReportDetailActivity.class);
+        intent.putExtra(EXTRA_REPORT_ID, reportId);
+        return intent;
+    }
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_report_detail);
+
+        reportId = getIntent().getStringExtra(EXTRA_REPORT_ID);
+        repository = CaseTrackingRepository.getInstance(this);
+
+        bindViews();
+        setupListeners();
+
+        if (TextUtils.isEmpty(reportId)) {
+            Snackbar.make(findViewById(android.R.id.content), R.string.error_generic_retry, Snackbar.LENGTH_LONG)
+                    .show();
+            finish();
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!TextUtils.isEmpty(reportId)) {
+            progressLoading.setVisibility(View.VISIBLE);
+            detailRegistration = repository.observeReportDetail(
+                    reportId,
+                    new CaseTrackingRepository.ReportDetailListener() {
+                        @Override
+                        public void onReportUpdated(@Nullable DefectReport report) {
+                            progressLoading.setVisibility(View.GONE);
+                            if (report != null) {
+                                currentReport = report;
+                                renderReport(report);
+                            }
+                        }
+
+                        @Override
+                        public void onError(@NonNull Exception e) {
+                            progressLoading.setVisibility(View.GONE);
+                            Snackbar.make(
+                                    findViewById(android.R.id.content),
+                                    e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic_retry),
+                                    Snackbar.LENGTH_LONG
+                            ).show();
+                        }
+                    }
+            );
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (detailRegistration != null) {
+            detailRegistration.remove();
+            detailRegistration = null;
+        }
+    }
+
+    private void bindViews() {
+        ImageButton btnBack = findViewById(R.id.btnBack);
+        btnBack.setOnClickListener(v -> finish());
+
+        progressLoading = findViewById(R.id.progressLoading);
+        chipDetailStatus = findViewById(R.id.chipDetailStatus);
+        bannerReopened = findViewById(R.id.bannerReopened);
+
+        stepNodes = new View[]{
+                findViewById(R.id.stepNode1),
+                findViewById(R.id.stepNode2),
+                findViewById(R.id.stepNode3),
+                findViewById(R.id.stepNode4)
+        };
+        stepTracks = new View[]{
+                findViewById(R.id.stepTrack1),
+                findViewById(R.id.stepTrack2),
+                findViewById(R.id.stepTrack3)
+        };
+        stepLabels = new TextView[]{
+                findViewById(R.id.stepLabel1),
+                findViewById(R.id.stepLabel2),
+                findViewById(R.id.stepLabel3),
+                findViewById(R.id.stepLabel4)
+        };
+
+        tvDetailLocation = findViewById(R.id.tvDetailLocation);
+        tvDetailFault = findViewById(R.id.tvDetailFault);
+        tvDetailWaterLoss = findViewById(R.id.tvDetailWaterLoss);
+        tvDetailDepartment = findViewById(R.id.tvDetailDepartment);
+        tvDetailDescription = findViewById(R.id.tvDetailDescription);
+        ivDoorSignPhoto = findViewById(R.id.ivDoorSignPhoto);
+        btnWatchFaultVideo = findViewById(R.id.btnWatchFaultVideo);
+
+        sectionResolvedVerification = findViewById(R.id.sectionResolvedVerification);
+        ivAfterRepairPhoto = findViewById(R.id.ivAfterRepairPhoto);
+        tvNotFixedProgress = findViewById(R.id.tvNotFixedProgress);
+        tvVerificationFeedback = findViewById(R.id.tvVerificationFeedback);
+        layoutVerificationButtons = findViewById(R.id.layoutVerificationButtons);
+        btnYesFixed = findViewById(R.id.btnYesFixed);
+        btnNotFixed = findViewById(R.id.btnNotFixed);
+    }
+
+    private void setupListeners() {
+        btnWatchFaultVideo.setOnClickListener(v -> openFaultVideoPlayer());
+        btnYesFixed.setOnClickListener(v -> submitVerification(true));
+        btnNotFixed.setOnClickListener(v -> submitVerification(false));
+    }
+
+    private void renderReport(@NonNull DefectReport report) {
+        TicketStatus status = report.getTicketStatus();
+        StatusChipHelper.bind(chipDetailStatus, status);
+        bannerReopened.setVisibility(status == TicketStatus.REOPENED ? View.VISIBLE : View.GONE);
+
+        renderTimeline(status);
+
+        tvDetailLocation.setText(report.getDisplayLocation());
+
+        StringBuilder faultText = new StringBuilder();
+        if (!TextUtils.isEmpty(report.getFaultCategory())) {
+            faultText.append(report.getFaultCategory());
+        } else {
+            faultText.append("-");
+        }
+        if (!TextUtils.isEmpty(report.getFlowClass())) {
+            faultText.append(" â€¢ ").append(report.getFlowClass());
+        }
+        tvDetailFault.setText(faultText.toString());
+
+        tvDetailWaterLoss.setText(report.getFormattedWaterLoss());
+        tvDetailDepartment.setText(!TextUtils.isEmpty(report.getReceivingDepartment())
+                ? report.getReceivingDepartment()
+                : "-");
+        tvDetailDescription.setText(!TextUtils.isEmpty(report.getDescription())
+                ? report.getDescription()
+                : "-");
+
+        if (!TextUtils.isEmpty(report.getDoorSignPhotoUrl())) {
+            Glide.with(this)
+                    .load(report.getDoorSignPhotoUrl())
+                    .placeholder(R.drawable.bg_thumbnail_placeholder)
+                    .error(R.drawable.ic_camera)
+                    .centerCrop()
+                    .into(ivDoorSignPhoto);
+        } else {
+            ivDoorSignPhoto.setImageResource(R.drawable.ic_camera);
+        }
+
+        boolean hasVideo = !TextUtils.isEmpty(report.getFaultVideoUrl());
+        btnWatchFaultVideo.setEnabled(hasVideo);
+
+        if (status == TicketStatus.RESOLVED) {
+            sectionResolvedVerification.setVisibility(View.VISIBLE);
+            if (!TextUtils.isEmpty(report.getAfterRepairPhotoUrl())) {
+                Glide.with(this)
+                        .load(report.getAfterRepairPhotoUrl())
+                        .placeholder(R.drawable.bg_thumbnail_placeholder)
+                        .error(R.drawable.ic_photo_library)
+                        .centerCrop()
+                        .into(ivAfterRepairPhoto);
+            }
+            renderCommunityVerificationState(report);
+        } else {
+            sectionResolvedVerification.setVisibility(View.GONE);
+        }
+    }
+
+    private void renderTimeline(@NonNull TicketStatus status) {
+        int activeStep = status.getTimelineStepIndex();
+        boolean isReopened = status == TicketStatus.REOPENED;
+
+        int activeTrackColor = ContextCompat.getColor(this, R.color.aqua_teal);
+        int inactiveTrackColor = ContextCompat.getColor(this, R.color.aqua_progress_track);
+        int navyColor = ContextCompat.getColor(this, R.color.aqua_navy);
+        int slateColor = ContextCompat.getColor(this, R.color.m3_aqua_slate);
+
+        for (int i = 0; i < stepNodes.length; i++) {
+            int stepNumber = i + 1;
+            if (isReopened && i == 0) {
+                stepNodes[i].setBackgroundResource(R.drawable.bg_timeline_node_reopened);
+                stepLabels[i].setTextColor(navyColor);
+                stepLabels[i].setTypeface(null, android.graphics.Typeface.BOLD);
+            } else if (!isReopened && stepNumber <= activeStep) {
+                stepNodes[i].setBackgroundResource(R.drawable.bg_timeline_node_active);
+                stepLabels[i].setTextColor(navyColor);
+                stepLabels[i].setTypeface(null, android.graphics.Typeface.BOLD);
+            } else {
+                stepNodes[i].setBackgroundResource(R.drawable.bg_timeline_node_inactive);
+                stepLabels[i].setTextColor(slateColor);
+                stepLabels[i].setTypeface(null, android.graphics.Typeface.NORMAL);
+            }
+        }
+
+        for (int i = 0; i < stepTracks.length; i++) {
+            int trackStep = i + 1;
+            boolean isTrackActive = !isReopened && trackStep < activeStep;
+            stepTracks[i].setBackgroundColor(isTrackActive ? activeTrackColor : inactiveTrackColor);
+        }
+    }
+
+    private void renderCommunityVerificationState(@NonNull DefectReport report) {
+        tvNotFixedProgress.setText(getString(
+                R.string.verification_not_fixed_count_fmt,
+                report.getNotFixedCount()
+        ));
+
+        String uid = repository.getCurrentUserUid();
+        boolean alreadyVotedNotFixed = report.hasUserVotedNotFixed(uid);
+
+        if (report.isFixedConfirmed()) {
+            tvVerificationFeedback.setText(R.string.verification_confirmed_message);
+            tvVerificationFeedback.setTextColor(ContextCompat.getColor(this, R.color.aqua_success));
+            tvVerificationFeedback.setVisibility(View.VISIBLE);
+            layoutVerificationButtons.setVisibility(View.GONE);
+        } else if (alreadyVotedNotFixed) {
+            tvVerificationFeedback.setText(R.string.verification_not_fixed_recorded);
+            tvVerificationFeedback.setTextColor(ContextCompat.getColor(this, R.color.aqua_navy));
+            tvVerificationFeedback.setVisibility(View.VISIBLE);
+            layoutVerificationButtons.setVisibility(View.GONE);
+        } else {
+            tvVerificationFeedback.setVisibility(View.GONE);
+            layoutVerificationButtons.setVisibility(View.VISIBLE);
+            btnYesFixed.setEnabled(!verificationSubmitting);
+            btnNotFixed.setEnabled(!verificationSubmitting);
+        }
+    }
+
+    private void submitVerification(boolean isFixed) {
+        if (verificationSubmitting || currentReport == null) {
+            return;
+        }
+        String uid = repository.getCurrentUserUid();
+        if (TextUtils.isEmpty(uid)) {
+            Snackbar.make(findViewById(android.R.id.content), R.string.error_sign_in_required, Snackbar.LENGTH_LONG)
+                    .show();
+            return;
+        }
+
+        verificationSubmitting = true;
+        btnYesFixed.setEnabled(false);
+        btnNotFixed.setEnabled(false);
+
+        repository.submitCommunityVerification(
+                currentReport.getReportId(),
+                uid,
+                isFixed,
+                new CaseTrackingRepository.VerificationCallback() {
+                    @Override
+                    public void onComplete(@NonNull CaseTrackingRepository.VerificationResult result) {
+                        verificationSubmitting = false;
+                        int messageRes;
+                        if (result.isFixedConfirmed()) {
+                            messageRes = R.string.verification_confirmed_message;
+                        } else if (result.isReopened()) {
+                            messageRes = R.string.verification_reopened_toast;
+                        } else {
+                            messageRes = R.string.verification_not_fixed_recorded;
+                        }
+                        Snackbar.make(findViewById(android.R.id.content), messageRes, Snackbar.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception e) {
+                        verificationSubmitting = false;
+                        if (currentReport != null) {
+                            renderCommunityVerificationState(currentReport);
+                        }
+                        Snackbar.make(
+                                findViewById(android.R.id.content),
+                                e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic_retry),
+                                Snackbar.LENGTH_LONG
+                        ).show();
+                    }
+                }
+        );
+    }
+
+    private void openFaultVideoPlayer() {
+        if (currentReport == null || TextUtils.isEmpty(currentReport.getFaultVideoUrl())) {
+            Snackbar.make(findViewById(android.R.id.content), R.string.no_video_available, Snackbar.LENGTH_SHORT)
+                    .show();
+            return;
+        }
+
+        Dialog dialog = new Dialog(this);
+        dialog.setContentView(R.layout.dialog_video_player);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setLayout(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
+
+        VideoView videoView = dialog.findViewById(R.id.videoViewFault);
+        ProgressBar progressVideo = dialog.findViewById(R.id.progressVideoLoading);
+        MaterialButton btnClose = dialog.findViewById(R.id.btnCloseVideo);
+
+        MediaController controller = new MediaController(this);
+        controller.setAnchorView(videoView);
+        videoView.setMediaController(controller);
+        videoView.setVideoURI(Uri.parse(currentReport.getFaultVideoUrl()));
+        videoView.setOnPreparedListener(mp -> {
+            progressVideo.setVisibility(View.GONE);
+            videoView.start();
+        });
+        videoView.setOnErrorListener((mp, what, extra) -> {
+            progressVideo.setVisibility(View.GONE);
+            dialog.dismiss();
+            Snackbar.make(findViewById(android.R.id.content), R.string.error_generic_retry, Snackbar.LENGTH_LONG)
+                    .show();
+            return true;
+        });
+
+        btnClose.setOnClickListener(v -> {
+            videoView.stopPlayback();
+            dialog.dismiss();
+        });
+        dialog.setOnDismissListener(d -> videoView.stopPlayback());
+        dialog.show();
+    }
+}

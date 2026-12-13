@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="um_faculties">
+        <item>Faculty of Computer Science and Information Technology (FSKTM)</item>
+        <item>Faculty of Engineering</item>
+        <item>Kolej Kediaman 10</item>
+        <item>Kolej Kediaman 12</item>
+    </string-array>
+    <string-array name="fault_categories">
+        <item>Pipe burst</item><item>Dripping tap</item><item>Running toilet</item>
+        <item>Broken dispenser</item><item>Other</item>
+    </string-array>
+    <string-array name="flow_classes">
+        <item>Slow drip</item><item>Fast drip</item><item>Steady stream</item>
+        <item>Running toilet</item><item>Not applicable</item>
+    </string-array>
+    <string-array name="receiving_departments">
+        <item>JPPHB</item><item>Faculty Facilities</item><item>Kolej Kediaman</item>
+    </string-array>
+</resources>

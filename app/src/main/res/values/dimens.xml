@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 8dp Grid Spacing Scale -->
+    <dimen name="space_4">4dp</dimen>
+    <dimen name="space_8">8dp</dimen>
+    <dimen name="space_16">16dp</dimen>
+    <dimen name="space_24">24dp</dimen>
+    <dimen name="space_32">32dp</dimen>
+    <dimen name="space_48">48dp</dimen>
+    <dimen name="space_56">56dp</dimen>
+
+    <!-- Screen Padding -->
+    <dimen name="screen_padding_horizontal">24dp</dimen>
+
+    <!-- Radii -->
+    <dimen name="radius_card">24dp</dimen>
+    <dimen name="radius_banner">16dp</dimen>
+    <dimen name="radius_input">16dp</dimen>
+    <dimen name="radius_pill">28dp</dimen>
+    <dimen name="radius_chip">16dp</dimen>
+
+    <!-- Component Heights & Touch Targets -->
+    <dimen name="button_height">56dp</dimen>
+    <dimen name="min_touch_target">48dp</dimen>
+    <dimen name="chip_min_height">32dp</dimen>
+    <dimen name="icon_size_sm">16dp</dimen>
+    <dimen name="icon_size_md">24dp</dimen>
+    <dimen name="thumbnail_size">72dp</dimen>
+    <dimen name="media_preview_height">192dp</dimen>
+    <dimen name="timeline_node_size">24dp</dimen>
+    <dimen name="timeline_track_height">4dp</dimen>
+
+    <!-- Strokes & Elevations -->
+    <dimen name="stroke_width_none">0dp</dimen>
+    <dimen name="stroke_width_thin">1dp</dimen>
+    <dimen name="stroke_width_focus">2dp</dimen>
+    <dimen name="elevation_none">0dp</dimen>
+    <dimen name="elevation_card">2dp</dimen>
+    <dimen name="elevation_button">4dp</dimen>
+
+    <!-- Strict Type Scale (12sp, 16sp, 24sp, 32sp) -->
+    <dimen name="text_caption">12sp</dimen>
+    <dimen name="text_body">16sp</dimen>
+    <dimen name="text_section">24sp</dimen>
+    <dimen name="text_title">32sp</dimen>
+</resources>
