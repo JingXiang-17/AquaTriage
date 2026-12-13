@@ -3,11 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.CAMERA" />
 
     <uses-feature
         android:name="android.hardware.camera"
@@ -23,12 +23,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AquaTriage">
         <activity
-            android:name=".module5_flood.FloodModuleActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:name=".module1_reporting.ReportingActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
@@ -36,6 +34,9 @@
             android:name=".module3_tracking.ui.tracking.ReportDetailActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />
+            android:name=".module5_flood.FloodModuleActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".module5_flood.FloodWeatherJobService"
             android:exported="false"
