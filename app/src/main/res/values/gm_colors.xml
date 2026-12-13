@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gm_primary">#2563EB</color>
+    <color name="gm_primary_dark">#1E40AF</color>
+    <color name="gm_background">#F3F4F6</color>
+    <color name="gm_surface">#FFFFFF</color>
+    <color name="gm_text">#111827</color>
+    <color name="gm_muted">#6B7280</color>
+    <color name="gm_border">#D1D5DB</color>
+    <color name="gm_error">#DC2626</color>
+    <color name="gm_success">#16A34A</color>
+    <color name="gm_white">#FFFFFF</color>
+</resources>

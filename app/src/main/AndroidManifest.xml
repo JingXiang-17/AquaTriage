@@ -14,6 +14,7 @@
         android:required="false" />
 
     <application
+        android:name=".General_Module.CoreApp"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -22,6 +23,32 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.AquaTriage">
+
+        <!-- General_Module: core auth & shell entry (launcher) -->
+        <activity
+            android:name=".General_Module.ui.LoginActivity"
+            android:exported="true"
+            android:theme="@style/Theme.GmCoreModule"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".General_Module.ui.SignupActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GmCoreModule"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".General_Module.ui.ResetPasswordActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GmCoreModule"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".General_Module.ui.MainActivity"
+            android:exported="false" />
+
         <activity
             android:name=".module1_reporting.ReportingActivity"
             android:exported="true">
@@ -41,10 +68,29 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Module 4: temporary preview activity; remove once the main shell exists -->
+        <activity
+            android:name=".module4_gamification.M4PreviewActivity"
+            android:exported="true" />
+        <activity
+            android:name=".module3_tracking.ui.tracking.ReportDetailActivity"
+            android:exported="false" />
+        <activity
+            android:name=".module5_flood.FloodModuleActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".module5_flood.FloodWeatherJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/m3_file_paths" />
+        </provider>
     </application>
 </manifest>
-        </activity>

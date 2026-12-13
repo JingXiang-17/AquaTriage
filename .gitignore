@@ -37,3 +37,10 @@ replay_pid*
 # Node Server
 server/node_modules/
 server/.env
+
+# SKILLS / AGENTS
+.agents/
+AGENTS.md
+
+oracleJdk-27/
+skills-lock.json

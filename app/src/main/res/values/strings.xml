@@ -172,7 +172,6 @@
     <string name="dashboard_risk_elevated">Elevated</string>
     <string name="dashboard_risk_critical">Critical</string>
     <string name="dashboard_map_description">Campus map showing %1$d defect pins and %2$d flood risk zones.</string>
-</resources>
 
     <!-- Module 3: My Reports & Local Dashboard -->
     <string name="my_reports_title">My Reports</string>

@@ -76,11 +76,11 @@ public class VerificationFormFragment extends Fragment {
 
     private void bind(View root, int id, String value) {
         TextInputLayout wrapper = root.findViewById(id);
-        if (wrapper.getEditText() != null && value != null) wrapper.getEditText().setText(value);
+        if (wrapper != null && wrapper.getEditText() != null && value != null) wrapper.getEditText().setText(value);
     }
     private void dropdown(View root, int id, int values) {
         TextInputLayout wrapper = root.findViewById(id);
-        if (wrapper.getEditText() instanceof MaterialAutoCompleteTextView) {
+        if (wrapper != null && wrapper.getEditText() instanceof MaterialAutoCompleteTextView) {
             MaterialAutoCompleteTextView input = (MaterialAutoCompleteTextView) wrapper.getEditText();
             input.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_dropdown_item_1line,
                     getResources().getStringArray(values)));
@@ -88,8 +88,8 @@ public class VerificationFormFragment extends Fragment {
     }
     private void trackEdits(View card, Chip chip, int... fields) {
         for (int id : fields) {
-            TextInputLayout wrapper = card.findViewById(id);
-            if (wrapper.getEditText() != null) wrapper.getEditText().addTextChangedListener(new TextWatcher() {
+            TextInputLayout wrapper = card == null ? null : card.findViewById(id);
+            if (wrapper != null && wrapper.getEditText() != null) wrapper.getEditText().addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) { chip.setVisibility(View.GONE); }
                 @Override public void afterTextChanged(Editable s) { }
@@ -99,7 +99,7 @@ public class VerificationFormFragment extends Fragment {
 
     private String value(View root, int id) {
         TextInputLayout wrapper = root.findViewById(id);
-        return wrapper.getEditText() == null || wrapper.getEditText().getText() == null
+        return wrapper == null || wrapper.getEditText() == null || wrapper.getEditText().getText() == null
                 ? "" : wrapper.getEditText().getText().toString().trim();
     }
 

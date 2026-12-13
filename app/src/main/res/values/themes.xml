@@ -66,7 +66,6 @@
         <item name="chipIconSize">@dimen/icon_size_sm</item>
         <item name="ensureMinTouchTargetSize">false</item>
     </style>
-</resources>
     <style name="Module1Card" parent="Widget.MaterialComponents.CardView">
         <item name="cardCornerRadius">24dp</item><item name="cardElevation">2dp</item>
         <item name="cardUseCompatPadding">true</item>

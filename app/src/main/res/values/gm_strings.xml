@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gm_app_name">Core Module</string>
+
+    <!-- Shared -->
+    <string name="gm_username">Username</string>
+    <string name="gm_email">Email</string>
+    <string name="gm_password">Password</string>
+    <string name="gm_full_name">Full name</string>
+    <string name="gm_confirm_password">Confirm password</string>
+    <string name="gm_new_password">New password</string>
+    <string name="gm_confirm_new_password">Confirm new password</string>
+    <string name="gm_current_password">Current password</string>
+
+    <!-- Login -->
+    <string name="gm_login_title">Welcome back</string>
+    <string name="gm_login_subtitle">Log in to continue</string>
+    <string name="gm_log_in">Log in</string>
+    <string name="gm_create_account_link">Create an account</string>
+    <string name="gm_forgot_password">Forgot password?</string>
+
+    <!-- Signup -->
+    <string name="gm_signup_title">Create account</string>
+    <string name="gm_signup_subtitle">Sign up as a student</string>
+    <string name="gm_password_rules">Password (8+ characters, letters and numbers)</string>
+    <string name="gm_create_account_button">Create account</string>
+    <string name="gm_have_account">Already have an account? Log in</string>
+
+    <!-- Reset password -->
+    <string name="gm_reset_title">Reset password</string>
+    <string name="gm_reset_subtitle">Enter your username and the email on your account</string>
+    <string name="gm_reset_button">Reset password</string>
+    <string name="gm_back_to_login">Back to log in</string>
+    <string name="gm_password_updated">Password updated. You can log in now.</string>
+
+    <!-- Navigation -->
+    <string name="gm_nav_home">Home</string>
+    <string name="gm_nav_profile">Profile</string>
+    <string name="gm_nav_admin">Admin</string>
+    <string name="gm_log_out">Log out</string>
+
+    <!-- Module descriptions -->
+    <string name="gm_home_desc">Your dashboard</string>
+    <string name="gm_profile_desc">Edit your details and password</string>
+    <string name="gm_admin_desc">Manage users and roles</string>
+
+    <!-- Home -->
+    <string name="gm_hello_user">Hello, %1$s!</string>
+    <string name="gm_signed_in_admin">You are signed in as an administrator.</string>
+    <string name="gm_signed_in_student">You are signed in as a student.</string>
+    <string name="gm_your_modules">Your modules</string>
+
+    <!-- Profile -->
+    <string name="gm_profile_title">My profile</string>
+    <string name="gm_role">Role</string>
+    <string name="gm_save_changes">Save changes</string>
+    <string name="gm_profile_saved">Profile saved.</string>
+    <string name="gm_change_password">Change password</string>
+    <string name="gm_update_password">Update password</string>
+    <string name="gm_password_updated_short">Password updated.</string>
+
+    <!-- Admin -->
+    <string name="gm_manage_users">Manage users</string>
+    <string name="gm_make_admin">Make admin</string>
+    <string name="gm_make_student">Make student</string>
+    <string name="gm_role_changed">%1$s is now %2$s.</string>
+</resources>

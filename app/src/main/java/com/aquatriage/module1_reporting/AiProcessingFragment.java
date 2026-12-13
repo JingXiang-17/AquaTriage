@@ -35,6 +35,10 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class AiProcessingFragment extends Fragment {
+    private static final java.util.concurrent.ExecutorService PENDING_DB_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static volatile PendingDb pendingDb;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Call<AiDetectionResult> call;
     private boolean triageInFlight;
@@ -173,8 +177,13 @@ public class AiProcessingFragment extends Fragment {
         item.photoPath = path(flow.getPhotoUri()); item.videoPath = path(flow.getVideoUri());
         item.latitude = flow.getLocation() == null ? 0 : flow.getLocation().getLatitude();
         item.longitude = flow.getLocation() == null ? 0 : flow.getLocation().getLongitude();
-        new Thread(() -> Room.databaseBuilder(requireContext().getApplicationContext(), PendingDb.class, "module1-pending-reports.db")
-                .build().pendingDao().insert(item)).start();
+        PENDING_DB_EXECUTOR.execute(() -> {
+            try {
+                pendingDatabase(requireContext().getApplicationContext()).pendingDao().insert(item);
+            } catch (RuntimeException error) {
+                android.util.Log.e("AquaTriage-M1", "Could not save the pending report locally.", error);
+            }
+        });
     }
     private String path(Uri uri) { return uri == null ? "" : uri.getPath(); }
 
@@ -196,4 +205,19 @@ public class AiProcessingFragment extends Fragment {
     @Dao public interface PendingDao { @Insert void insert(PendingReport report); }
     @Database(entities = {PendingReport.class}, version = 1, exportSchema = false)
     public abstract static class PendingDb extends RoomDatabase { public abstract PendingDao pendingDao(); }
+
+    private static PendingDb pendingDatabase(Context context) {
+        PendingDb result = pendingDb;
+        if (result == null) {
+            synchronized (AiProcessingFragment.class) {
+                result = pendingDb;
+                if (result == null) {
+                    result = Room.databaseBuilder(context.getApplicationContext(),
+                            PendingDb.class, "module1-pending-reports.db").build();
+                    pendingDb = result;
+                }
+            }
+        }
+        return result;
+    }
 }

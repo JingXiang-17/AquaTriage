@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared theme/styles: change the colors in colors.xml to restyle the whole app. -->
+    <style name="Theme.GmCoreModule" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/gm_primary</item>
+        <item name="colorOnPrimary">@color/gm_white</item>
+        <item name="colorSurface">@color/gm_surface</item>
+        <item name="android:windowBackground">@color/gm_background</item>
+        <item name="android:statusBarColor">@color/gm_primary_dark</item>
+    </style>
+
+    <style name="ThemeOverlay.Gm.Toolbar" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+
+    <style name="Text.Gm" parent="" />
+    <style name="Text.Gm.Title">
+        <item name="android:textSize">26sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/gm_text</item>
+    </style>
+
+    <style name="Text.Gm.Heading">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/gm_text</item>
+    </style>
+
+    <style name="Text.Gm.Body">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/gm_text</item>
+    </style>
+
+    <style name="Text.Gm.Muted">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/gm_muted</item>
+    </style>
+
+    <style name="Text.Gm.Message">
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

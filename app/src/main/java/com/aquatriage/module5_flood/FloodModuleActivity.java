@@ -134,14 +134,14 @@ public final class FloodModuleActivity extends AppCompatActivity {
                 .setOnClickListener(view -> {
                     try {
                         FloodZone zone = FloodZone.create(
-                                name.getText().toString(),
-                                Double.parseDouble(latitude.getText().toString().trim()),
-                                Double.parseDouble(longitude.getText().toString().trim()),
-                                Integer.parseInt(radius.getText().toString().trim()));
+                                readText(name),
+                                Double.parseDouble(readText(latitude)),
+                                Double.parseDouble(readText(longitude)),
+                                Integer.parseInt(readText(radius)));
                         store.addZone(zone);
                         renderZones();
                         dialog.dismiss();
-                    } catch (IllegalArgumentException exception) {
+                    } catch (IllegalArgumentException | NullPointerException exception) {
                         showMessage(exception.getMessage());
                     }
                 }));
@@ -420,5 +420,9 @@ public final class FloodModuleActivity extends AppCompatActivity {
 
     private void showMessage(String message) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private static String readText(TextInputEditText field) {
+        return field == null || field.getText() == null ? "" : field.getText().toString().trim();
     }
 }
