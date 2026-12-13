@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -26,17 +30,3 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".module5_flood.FloodModuleActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <service
-            android:name=".module5_flood.FloodWeatherJobService"
-            android:exported="false"
-            android:permission="android.permission.BIND_JOB_SERVICE" />
-        <!-- Module 4: temporary preview activity; remove once the main shell exists -->
-        <activity
-            android:name=".module4_gamification.M4PreviewActivity"
-            android:exported="true" />
-    </application>
-</manifest>

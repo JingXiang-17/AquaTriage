@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.AquaTriage.Card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/space_16">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/space_16">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="@dimen/thumbnail_size"
+                android:layout_height="@dimen/thumbnail_size"
+                app:cardBackgroundColor="@color/aqua_progress_track"
+                app:cardCornerRadius="@dimen/radius_banner"
+                app:cardElevation="@dimen/elevation_none"
+                app:strokeWidth="@dimen/stroke_width_none">
+
+                <ImageView
+                    android:id="@+id/ivOfflineThumbnail"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@string/cd_report_thumbnail"
+                    android:scaleType="centerCrop"
+                    tools:src="@drawable/ic_water_drop" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_16"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvOfflineLocation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="@color/aqua_navy"
+                    android:textSize="@dimen/text_body"
+                    android:textStyle="bold"
+                    tools:text="FSKTM â€¢ Block A â€¢ Bilik Kuliah 2" />
+
+                <TextView
+                    android:id="@+id/tvOfflineFault"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/aqua_navy"
+                    android:textSize="@dimen/text_body"
+                    tools:text="Pipe Burst" />
+
+                <TextView
+                    android:id="@+id/tvOfflineMeta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_4"
+                    android:textColor="@color/m3_aqua_slate"
+                    android:textSize="@dimen/text_caption"
+                    tools:text="Queued for automatic sync" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_16"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipPendingSync"
+                style="@style/Widget.AquaTriage.StatusChip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                tools:text="Pending Sync" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRetryNow"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="@dimen/min_touch_target"
+                android:minHeight="@dimen/min_touch_target"
+                android:paddingStart="@dimen/space_16"
+                android:paddingEnd="@dimen/space_16"
+                android:text="@string/btn_retry_now"
+                android:textAllCaps="false"
+                android:textColor="@color/m3_aqua_blue_strong"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold"
+                app:icon="@drawable/ic_refresh"
+                app:iconTint="@color/m3_aqua_blue_strong"
+                app:rippleColor="@color/aqua_blue_ripple" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</com.google.android.material.card.MaterialCardView>
