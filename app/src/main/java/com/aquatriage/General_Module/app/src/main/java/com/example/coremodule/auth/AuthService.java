@@ -1,0 +1,217 @@
+package com.example.coremodule.auth;
+
+import com.example.coremodule.data.UserRepository;
+import com.example.coremodule.model.Role;
+import com.example.coremodule.model.User;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+/**
+ * Login, signup, logout, password reset, profile and role management.
+ * Also holds the current session (who is logged in).
+ *
+ * Methods that touch storage or hash passwords can take a moment, so call them from a
+ * background thread (see util/Background). getCurrentUser(), isLoggedIn(), logout() and
+ * restoreSession() are cheap and fine on the main thread.
+ */
+public class AuthService {
+    public static final String DEFAULT_ADMIN_USERNAME = "admin";
+    public static final String DEFAULT_ADMIN_PASSWORD = "Admin@1234";
+
+    private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,20}$");
+    private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
+    private final UserRepository repo;
+    private final SessionStore session;
+    private volatile User currentUser;
+
+    public AuthService(UserRepository repo, SessionStore session) {
+        this.repo = Objects.requireNonNull(repo);
+        this.session = Objects.requireNonNull(session);
+    }
+
+    /** Creates a first admin account when the store is empty, so you can always log in. */
+    public synchronized void ensureDefaultAdmin() {
+        if (repo.findAll().isEmpty()) {
+            repo.save(User.create(DEFAULT_ADMIN_USERNAME, "admin@example.com", "Administrator",
+                    Role.ADMIN, PasswordHasher.hash(DEFAULT_ADMIN_PASSWORD)));
+        }
+    }
+
+    // ---------- Session ----------
+
+    public User getCurrentUser() {
+        return currentUser;
+    }
+
+    public boolean isLoggedIn() {
+        return currentUser != null;
+    }
+
+    /** Re-loads the user who was logged in before the app was closed, if any. */
+    public void restoreSession() {
+        if (currentUser != null) {
+            return;
+        }
+        String id = session.getUserId();
+        if (id == null) {
+            return;
+        }
+        User user = repo.findById(id);
+        if (user == null) {
+            session.clear();
+        } else {
+            currentUser = user;
+        }
+    }
+
+    public void logout() {
+        currentUser = null;
+        session.clear();
+    }
+
+    private void startSession(User user) {
+        currentUser = user;
+        session.setUserId(user.getId());
+    }
+
+    // ---------- Signup / Login ----------
+
+    /** Self-registration always creates a STUDENT. Logs the new user in. */
+    public synchronized User signup(String fullName, String username, String email,
+                                    String password, String confirm) throws AuthException {
+        fullName = clean(fullName);
+        username = clean(username);
+        email = clean(email);
+        if (fullName.isEmpty()) throw new AuthException("Please enter your full name.");
+        validateUsername(username);
+        validateEmail(email);
+        validateNewPassword(password, confirm);
+        if (repo.findByUsername(username) != null) throw new AuthException("That username is already taken.");
+        if (repo.findByEmail(email) != null) throw new AuthException("That email is already registered.");
+
+        User user = User.create(username, email, fullName, Role.STUDENT, PasswordHasher.hash(password));
+        repo.save(user);
+        startSession(user);
+        return user;
+    }
+
+    public User login(String username, String password) throws AuthException {
+        username = clean(username);
+        if (username.isEmpty() || password == null || password.isEmpty()) {
+            throw new AuthException("Please enter your username and password.");
+        }
+        User user = repo.findByUsername(username);
+        if (user == null || !PasswordHasher.verify(password, user.getPasswordHash())) {
+            throw new AuthException("Invalid username or password.");
+        }
+        startSession(user);
+        return user;
+    }
+
+    // ---------- Password reset / change ----------
+
+    /**
+     * Demo-friendly reset: the username and email must match an existing account.
+     * In a real deployment, replace this with an emailed one-time code or link.
+     */
+    public synchronized void resetPassword(String username, String email, String newPassword,
+                                           String confirm) throws AuthException {
+        User user = repo.findByUsername(clean(username));
+        if (user == null || !user.getEmail().equalsIgnoreCase(clean(email))) {
+            throw new AuthException("No account matches that username and email.");
+        }
+        validateNewPassword(newPassword, confirm);
+        user.setPasswordHash(PasswordHasher.hash(newPassword));
+        repo.save(user);
+    }
+
+    public synchronized void changePassword(String currentPassword, String newPassword, String confirm)
+            throws AuthException {
+        User me = requireLogin();
+        if (currentPassword == null || !PasswordHasher.verify(currentPassword, me.getPasswordHash())) {
+            throw new AuthException("Your current password is incorrect.");
+        }
+        validateNewPassword(newPassword, confirm);
+        me.setPasswordHash(PasswordHasher.hash(newPassword));
+        repo.save(me);
+    }
+
+    // ---------- Profile ----------
+
+    public synchronized void updateProfile(String fullName, String email) throws AuthException {
+        User me = requireLogin();
+        fullName = clean(fullName);
+        email = clean(email);
+        if (fullName.isEmpty()) throw new AuthException("Please enter your full name.");
+        validateEmail(email);
+        User other = repo.findByEmail(email);
+        if (other != null && !other.equals(me)) throw new AuthException("That email is already registered.");
+        me.setFullName(fullName);
+        me.setEmail(email);
+        repo.save(me);
+    }
+
+    // ---------- Admin ----------
+
+    public List<User> listUsers() throws AuthException {
+        requireAdmin();
+        return repo.findAll();
+    }
+
+    public synchronized void setRole(String username, Role newRole) throws AuthException {
+        User me = requireAdmin();
+        User target = repo.findByUsername(username);
+        if (target == null) throw new AuthException("User not found.");
+        if (target.equals(me) && newRole != Role.ADMIN) {
+            throw new AuthException("You cannot remove your own admin role.");
+        }
+        target.setRole(newRole);
+        repo.save(target);
+    }
+
+    // ---------- Helpers ----------
+
+    private User requireLogin() throws AuthException {
+        User me = currentUser;
+        if (me == null) throw new AuthException("You must be logged in.");
+        return me;
+    }
+
+    private User requireAdmin() throws AuthException {
+        User me = requireLogin();
+        if (!me.isAdmin()) throw new AuthException("Admin access required.");
+        return me;
+    }
+
+    private static String clean(String s) {
+        return s == null ? "" : s.trim();
+    }
+
+    private static void validateUsername(String username) throws AuthException {
+        if (!USERNAME.matcher(username).matches()) {
+            throw new AuthException("Username must be 3-20 characters: letters, numbers or underscore.");
+        }
+    }
+
+    private static void validateEmail(String email) throws AuthException {
+        if (!EMAIL.matcher(email).matches()) throw new AuthException("Please enter a valid email address.");
+    }
+
+    private static void validateNewPassword(String password, String confirm) throws AuthException {
+        if (password == null || password.length() < 8) {
+            throw new AuthException("Password must be at least 8 characters.");
+        }
+        boolean letter = false;
+        boolean digit = false;
+        for (int i = 0; i < password.length(); i++) {
+            char c = password.charAt(i);
+            if (Character.isLetter(c)) letter = true;
+            if (Character.isDigit(c)) digit = true;
+        }
+        if (!letter || !digit) throw new AuthException("Password must contain at least one letter and one number.");
+        if (!password.equals(confirm)) throw new AuthException("Passwords do not match.");
+    }
+}
