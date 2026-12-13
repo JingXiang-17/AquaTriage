@@ -6,4 +6,22 @@
     </style>
 
     <style name="Theme.AquaTriage" parent="Base.Theme.AquaTriage" />
+
+    <style name="Module1Card" parent="Widget.MaterialComponents.CardView">
+        <item name="cardCornerRadius">24dp</item><item name="cardElevation">2dp</item>
+        <item name="cardUseCompatPadding">true</item>
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">16dp</item>
+    </style>
+    <style name="Module1Input" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">16dp</item><item name="boxCornerRadiusTopEnd">16dp</item>
+        <item name="boxCornerRadiusBottomStart">16dp</item><item name="boxCornerRadiusBottomEnd">16dp</item>
+        <item name="boxStrokeColor">@color/m1_blue_strong</item>
+        <item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item>
+    </style>
+    <style name="Module1AiChip" parent="Widget.MaterialComponents.Chip.Action">
+        <item name="chipBackgroundColor">#DDF3FA</item><item name="android:text">@string/ai_suggested</item>
+        <item name="android:textColor">@color/aqua_navy</item><item name="android:textSize">12sp</item>
+        <item name="android:checkable">false</item><item name="android:clickable">false</item>
+    </style>
 </resources>
