@@ -3,6 +3,8 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)
     implementation(libs.material)
+    implementation(libs.mpandroidchart)
+    implementation(libs.osmdroid)
 
     // UI & Media Loading (from module3)
     implementation(libs.recyclerview)

@@ -47,6 +47,86 @@
         <item quantity="one">Saved locally: %1$d observation.</item>
         <item quantity="other">Saved locally: %1$d observations.</item>
     </plurals>
+    <!-- Module 4: Rewards -->
+    <string name="rewards_screen_title">Rewards</string>
+    <string name="rewards_balance_label">AquaPoints balance</string>
+    <string name="rewards_points_value">%1$,d pts</string>
+    <plurals name="rewards_pending_count">
+        <item quantity="one">%1$d point pending validation</item>
+        <item quantity="other">%1$d points pending validation</item>
+    </plurals>
+    <string name="rewards_catalog_title">Redeem rewards</string>
+    <string name="rewards_redeem">Redeem</string>
+    <string name="rewards_item_printing">20-page library printing credit</string>
+    <string name="rewards_item_cafe">RM2 campus cafe voucher</string>
+    <string name="rewards_item_merit">Residential college merit claim</string>
+    <string name="rewards_confirm_title">Redeem this reward?</string>
+    <string name="rewards_confirm_message">%1$s for %2$d pts. Your balance will be %3$d pts.</string>
+    <string name="rewards_confirm_yes">Redeem</string>
+    <string name="rewards_confirm_cancel">Cancel</string>
+    <string name="rewards_voucher_title">Voucher ready</string>
+    <string name="rewards_voucher_instructions">Show this code at the counter. It can be used once.</string>
+    <string name="rewards_voucher_issued">Issued %1$s</string>
+    <string name="rewards_voucher_done">Done</string>
+    <string name="rewards_log_title">Points log</string>
+    <string name="rewards_log_amount_earned">+%1$d pts</string>
+    <string name="rewards_log_amount_spent">−%1$d pts</string>
+    <string name="rewards_log_status_pending">Pending</string>
+    <string name="rewards_log_status_credited">Credited</string>
+    <string name="rewards_log_redeemed">Redeemed: %1$s</string>
+    <string name="rewards_log_report_submitted">Report submitted: %1$s</string>
+    <string name="rewards_log_report_validated">Report validated: %1$s</string>
+    <string name="rewards_log_flood_tag">Flood tag: %1$s</string>
+    <string name="rewards_log_just_now">Just now</string>
+    <string name="rewards_leaderboard_title">Leaderboard</string>
+    <string name="rewards_leaderboard_students">Students</string>
+    <string name="rewards_leaderboard_faculty">Faculty / College</string>
+    <string name="rewards_leaderboard_you">You</string>
+    <plurals name="rewards_leaderboard_contributors">
+        <item quantity="one">%1$d contributor</item>
+        <item quantity="other">%1$d contributors</item>
+    </plurals>
+    <!-- Module 4: Dashboard -->
+    <string name="dashboard_screen_title">Campus water</string>
+    <string name="dashboard_screen_subtitle">Impact of reports across UM</string>
+    <string name="dashboard_kpi_lost_label">Estimated water lost</string>
+    <string name="dashboard_kpi_lost_value">%1$,d L/day</string>
+    <string name="dashboard_kpi_lost_caption">From all active leak reports</string>
+    <string name="dashboard_kpi_saved_label">Water saved</string>
+    <string name="dashboard_kpi_saved_value">%1$,d L</string>
+    <string name="dashboard_kpi_active_label">Active defects</string>
+    <string name="dashboard_kpi_active_value">%1$,d</string>
+    <!-- Module 4: temporary preview toggle -->
+    <string name="m4_preview_dashboard">Dashboard</string>
+    <string name="m4_preview_rewards">Rewards</string>
+    <string name="dashboard_breakdown_title">By faculty and college</string>
+    <string name="dashboard_breakdown_caption">Sorted by estimated water lost</string>
+    <string name="dashboard_breakdown_counts">%1$d resolved · %2$d active</string>
+    <!-- Module 4: Admin stats -->
+    <string name="admin_stats_title">Campus stats</string>
+    <string name="admin_stats_subtitle">Water impact and repair performance</string>
+    <string name="admin_stats_turnaround_label">Avg repair time</string>
+    <string name="admin_stats_turnaround_value">%1$.1f days</string>
+    <string name="admin_stats_leaderboard_title">Department leaderboard</string>
+    <string name="admin_stats_leaderboard_caption">Ranked by tickets resolved</string>
+    <string name="admin_stats_resolved_value">%1$,d resolved</string>
+    <string name="admin_stats_dept_subtitle">Avg repair %1$.1f days</string>
+    <string name="m4_preview_admin">Admin</string>
+    <string name="dashboard_chart_title">Water lost trend</string>
+    <string name="dashboard_chart_caption">Average L/day each week, last 8 weeks</string>
+    <string name="dashboard_chart_series">Water lost (L/day)</string>
+    <string name="dashboard_chart_week">W%1$d</string>
+    <string name="dashboard_chart_now">Now</string>
+    <string name="dashboard_chart_target">Target %1$,d</string>
+    <string name="dashboard_chart_description">Line chart of water lost per day over 8 weeks. Now %1$,d L/day; target %2$,d L/day.</string>
+    <string name="dashboard_map_title">Campus map</string>
+    <string name="dashboard_map_caption">Active defects and flood risk zones (placeholder locations)</string>
+    <string name="dashboard_map_zone_title">%1$s · %2$s risk</string>
+    <string name="dashboard_risk_low">Low</string>
+    <string name="dashboard_risk_elevated">Elevated</string>
+    <string name="dashboard_risk_critical">Critical</string>
+    <string name="dashboard_map_description">Campus map showing %1$d defect pins and %2$d flood risk zones.</string>
+</resources>
 
     <!-- Module 3: My Reports & Local Dashboard -->
     <string name="my_reports_title">My Reports</string>
