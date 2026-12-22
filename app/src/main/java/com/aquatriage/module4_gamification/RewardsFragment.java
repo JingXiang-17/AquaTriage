@@ -14,9 +14,7 @@ import com.aquatriage.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.text.DateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 public class RewardsFragment extends Fragment {
@@ -26,9 +24,11 @@ public class RewardsFragment extends Fragment {
 
     // Single source of truth: balance and pending totals are calculated from this log.
     private final List<PointsTransaction> transactions = new ArrayList<>();
+    private final List<Reward> catalog = new ArrayList<>();
 
     private TextView balanceText;
     private TextView pendingText;
+    private TextView titleText;
     private RewardAdapter rewardAdapter;
     private PointsLogAdapter logAdapter;
     private LeaderboardAdapter leaderboardAdapter;
@@ -46,14 +46,18 @@ public class RewardsFragment extends Fragment {
         if (transactions.isEmpty()) {
             transactions.addAll(createFakeLog()); // fake data until Firestore is connected
         }
+        if (catalog.isEmpty()) {
+            catalog.addAll(createFakeCatalog());
+        }
 
         balanceText = view.findViewById(R.id.m4_rewards_balance);
         pendingText = view.findViewById(R.id.m4_rewards_pending);
+        titleText = view.findViewById(R.id.m4_rewards_title);
 
         // Rewards catalog
         RecyclerView catalogList = view.findViewById(R.id.m4_rewards_catalog);
         catalogList.setLayoutManager(new LinearLayoutManager(requireContext()));
-        rewardAdapter = new RewardAdapter(createFakeCatalog(), getCreditedBalance(), this::confirmRedeem);
+        rewardAdapter = new RewardAdapter(catalog, getCreditedBalance(), this::confirmUnlock);
         catalogList.setAdapter(rewardAdapter);
 
         // Points log
@@ -81,15 +85,22 @@ public class RewardsFragment extends Fragment {
         pendingText.setText(getResources().getQuantityString(
                 R.plurals.rewards_pending_count, pending, pending));
         rewardAdapter.setBalance(balance);
+
+        Reward title = TitleCalculator.currentTitle(catalog);
+        if (title == null) {
+            titleText.setText(R.string.rewards_no_title);
+        } else {
+            titleText.setText(getString(R.string.rewards_current_title, getString(title.getTitleRes())));
+        }
     }
 
     // ---------- Fake data ----------
 
     private List<Reward> createFakeCatalog() {
         List<Reward> rewards = new ArrayList<>();
-        rewards.add(new Reward("print_20", R.string.rewards_item_printing, 100));
-        rewards.add(new Reward("cafe_rm2", R.string.rewards_item_cafe, 200));
-        rewards.add(new Reward("merit_claim", R.string.rewards_item_merit, 300));
+        rewards.add(new Reward("water_watcher", R.string.rewards_title_water_watcher, 100));
+        rewards.add(new Reward("leak_hunter", R.string.rewards_title_leak_hunter, 200));
+        rewards.add(new Reward("campus_guardian", R.string.rewards_title_campus_guardian, 300));
         return rewards;
     }
 
@@ -118,10 +129,10 @@ public class RewardsFragment extends Fragment {
         return log;
     }
 
-    // ---------- Redeem flow ----------
+    // ---------- Unlock flow ----------
 
-    /** Asks for confirmation, since redeemed points cannot be refunded. */
-    private void confirmRedeem(Reward reward) {
+    /** Asks for confirmation, since spent points cannot be refunded. */
+    private void confirmUnlock(Reward reward) {
         String name = getString(reward.getTitleRes());
         int balanceAfter = getCreditedBalance() - reward.getCost();
 
@@ -130,48 +141,38 @@ public class RewardsFragment extends Fragment {
                 .setMessage(getString(R.string.rewards_confirm_message,
                         name, reward.getCost(), balanceAfter))
                 .setNegativeButton(R.string.rewards_confirm_cancel, null)
-                .setPositiveButton(R.string.rewards_confirm_yes, (dialog, which) -> redeem(reward))
+                .setPositiveButton(R.string.rewards_confirm_yes, (dialog, which) -> unlock(reward))
                 .show();
     }
 
-    /** Records the redemption as a negative transaction and refreshes the totals. */
-    private void redeem(Reward reward) {
-        if (reward.getCost() > getCreditedBalance()) {
-            return; // never allow a negative balance
+    /** Records the unlock as a negative transaction and refreshes the totals. */
+    private void unlock(Reward reward) {
+        if (reward.isUnlocked() || reward.getCost() > getCreditedBalance()) {
+            return; // never unlock twice or allow a negative balance
         }
+        reward.setUnlocked(true);
         String name = getString(reward.getTitleRes());
-        PointsTransaction redemption = new PointsTransaction(
-                getString(R.string.rewards_log_redeemed, name),
+        PointsTransaction spend = new PointsTransaction(
+                getString(R.string.rewards_log_unlocked, name),
                 -reward.getCost(),
                 PointsTransaction.Status.CREDITED,
                 System.currentTimeMillis());
 
-        transactions.add(0, redemption); // newest first
+        transactions.add(0, spend); // newest first
         logAdapter.notifyItemInserted(0);
-        refreshTotals();
-        showVoucher(reward);
+        refreshTotals(); // also redraws the catalog, so the row shows "Unlocked ✓"
+        showLeaderboard(studentsTab.isSelected()); // your row now shows the new title
+        showUnlocked(name);
     }
 
-    /** Shows the single-use voucher code and its issue time. */
-    private void showVoucher(Reward reward) {
-        View dialogView = getLayoutInflater().inflate(R.layout.m4_dialog_voucher, null);
-        TextView codeText = dialogView.findViewById(R.id.m4_voucher_code);
-        TextView rewardText = dialogView.findViewById(R.id.m4_voucher_reward);
-        TextView issuedText = dialogView.findViewById(R.id.m4_voucher_issued);
-
-        codeText.setText(VoucherCodeGenerator.newCode());
-        rewardText.setText(reward.getTitleRes());
-        String now = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                .format(new Date());
-        issuedText.setText(getString(R.string.rewards_voucher_issued, now));
-
+    private void showUnlocked(String name) {
         new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.rewards_voucher_title)
-                .setView(dialogView)
-                .setCancelable(false)
-                .setPositiveButton(R.string.rewards_voucher_done, null)
+                .setTitle(R.string.rewards_unlocked_dialog_title)
+                .setMessage(getString(R.string.rewards_unlocked_dialog_message, name))
+                .setPositiveButton(R.string.rewards_unlocked_dialog_done, null)
                 .show();
     }
+
     // ---------- Leaderboard ----------
 
     private void setUpLeaderboard(View view) {
@@ -207,11 +208,20 @@ public class RewardsFragment extends Fragment {
         List<LeaderboardEntry> list = new ArrayList<>();
         list.add(new LeaderboardEntry("Priya Devi", "KK10", 290, false));
         list.add(new LeaderboardEntry("Aina Sofea", "FSKTM", 820, false));
-        list.add(new LeaderboardEntry(getString(R.string.rewards_leaderboard_you), "FSKTM", 350, true));
+        list.add(new LeaderboardEntry(getString(R.string.rewards_leaderboard_you), mySubtitle("FSKTM"), 350, true));
         list.add(new LeaderboardEntry("Lim Wei Jie", "KK12", 640, false));
         list.add(new LeaderboardEntry("Chong Kai Xin", "FSKTM", 180, false));
         list.add(new LeaderboardEntry("Muhammad Haziq", "Faculty of Engineering", 510, false));
         return list;
+    }
+
+    /** Adds the current title after the user's faculty, e.g. "FSKTM · Leak Hunter". */
+    private String mySubtitle(String faculty) {
+        Reward title = TitleCalculator.currentTitle(catalog);
+        if (title == null) {
+            return faculty;
+        }
+        return getString(R.string.rewards_leaderboard_with_title, faculty, getString(title.getTitleRes()));
     }
 
     private List<LeaderboardEntry> createFakeFacultyRanking() {
