@@ -1,0 +1,11 @@
+{
+  "functions": [
+    {
+      "source": "server/functions",
+      "codebase": "default"
+    }
+  ],
+  "firestore": {
+    "rules": "server/firestore.rules"
+  }
+}

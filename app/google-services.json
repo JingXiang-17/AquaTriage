@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "289155360646",
+    "project_id": "aquatriage",
+    "storage_bucket": "aquatriage.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:289155360646:android:8dc63e3ac11ef50d256e07",
+        "android_client_info": {
+          "package_name": "com.aquatriage"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_TtxgtPpLz763L_SoOoJNCoIzvpRdGGw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Zone risk docs are written by Cloud Functions only; the app reads them.
+    match /floodZones/{zoneId} {
+      allow read: if true;
+      allow write: if false; // server-only via Admin SDK (bypasses rules)
+    }
+    // Dispatch log: written by Cloud Functions, readable for NFR-3 evidence.
+    match /floodAlertLog/{logId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-feature
         android:name="android.hardware.camera"
@@ -74,15 +75,34 @@
             android:exported="true" />
         <activity
             android:name=".module3_tracking.ui.tracking.ReportDetailActivity"
+            android:exported="true" />
+        <!-- Module 5: temporary preview entry (second app icon); remove once the main shell exists -->
+        <activity
+            android:name=".module5_flood.FloodDashboardActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".module5_flood.FloodMyTagsActivity"
             android:exported="false" />
         <activity
-            android:name=".module5_flood.FloodModuleActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
+            android:name=".module5_flood.FloodZoneDetailActivity"
+            android:exported="false" />
         <service
             android:name=".module5_flood.FloodWeatherJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
+            android:name=".module5_flood.FloodFcmService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

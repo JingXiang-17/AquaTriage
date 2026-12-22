@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DESIGN.md §3: app background gradient #F9FBFD with a soft #C1D5F1 icy wash -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="#F9FBFD"
+        android:endColor="#D9E4F5"
+        android:type="linear" />
+</shape>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Card surface per DESIGN.md §5: white ~90% opaque over the gradient, 24dp radius,
+     optional 1px #EDEFF0 border -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#E6FFFFFF" />
+    <corners android:radius="24dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/aqua_neutral_tint" />
+</shape>

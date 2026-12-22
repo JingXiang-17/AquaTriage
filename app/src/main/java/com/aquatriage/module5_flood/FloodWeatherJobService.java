@@ -29,17 +29,27 @@ public final class FloodWeatherJobService extends JobService {
                 FloodStore store = new FloodStore(this);
                 List<FloodZone> zones = store.getZones();
                 Map<String, Double> rainfall = new HashMap<>();
+                Map<String, FloodForecast> forecasts = new HashMap<>();
                 Map<String, String> errors = new HashMap<>();
                 OpenMeteoClient client = new OpenMeteoClient();
                 for (FloodZone zone : zones) {
                     try {
-                        rainfall.put(zone.id,
-                                client.fetchPrecipitationMmPerHour(zone.latitude, zone.longitude));
+                        OpenMeteoClient.WeatherReading reading =
+                                client.fetchWeather(zone.latitude, zone.longitude, 3);
+                        rainfall.put(zone.id, reading.currentPrecipitationMmPerHour);
+                        forecasts.put(zone.id, reading.forecast);
                     } catch (IOException exception) {
                         errors.put(zone.id, exception.getMessage());
                     }
                 }
                 store.saveWeatherResults(rainfall, errors);
+                store.saveForecasts(forecasts);
+                // FR-7/NFR-3: evaluate risk right after ingestion so a score surge
+                // dispatches the high-priority alert within seconds
+                new FloodAlertDispatcher(this, store)
+                        .dispatchCriticalAlerts(zones, forecasts);
+                new FloodServerSync().syncZoneRisk(zones, forecasts, store.getObservations(),
+                        String.valueOf(android.provider.Settings.Secure.ANDROID_ID));
             } catch (IllegalStateException exception) {
                 Log.e(TAG, "Background weather readings could not be stored.", exception);
                 retry = true;
