@@ -59,6 +59,15 @@
                     android:layout_marginTop="4dp"
                     android:textColor="@color/aqua_charcoal"
                     android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/m4_rewards_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="@color/aqua_navy"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -77,6 +86,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:nestedScrollingEnabled="false" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:text="@string/rewards_coming_soon"
+            android:textColor="@color/aqua_charcoal"
+            android:textSize="14sp"
+            android:textStyle="italic" />
 
         <TextView
             android:layout_width="match_parent"
