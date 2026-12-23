@@ -22,7 +22,7 @@ public final class ModuleRegistry {
     public List<AppModule> visibleFor(Role role) {
         List<AppModule> result = new ArrayList<>();
         for (AppModule m : modules) {
-            if (role.atLeast(m.minRole)) {
+            if (m.roles.contains(role)) {
                 result.add(m);
             }
         }

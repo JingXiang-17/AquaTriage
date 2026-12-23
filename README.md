@@ -10,12 +10,12 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 
 | Area | Status | Notes |
 |---|---|---|
-| Base app (General Module) | Working | SQLite auth, login/signup/reset, role-based shell with bottom nav, admin user management. | (start your xml files naming convension with gm_)
-| Module 1 — Smart Reporting | Working (AI backend live) | Camera capture, AI triage via Render proxy, verification form, Firestore submission, offline fallback. | (start your xml files naming convension with m1_)
-| Module 2 — Duplicate Detection & Priority | Prototype (in-memory) | Duplicate check bottom sheet, priority queue, me-too flow, admin queue. | (start your xml files naming convension with m2_)
-| Module 3 — Tracking, Resolution & Offline | Working (local data) | Report detail, My Reports, offline Room queue, background sync, admin resolve flow. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | Prototype (fake data) | Rewards, Dashboard (osmdroid map), Admin Stats screens. | (start your xml files naming convension with m4_)
-| Module 5 — Flood Prediction & Early Warning | Feature-complete prototype (live server) | Hybrid forecast+report risk engine, low-lying terrain detection, real FCM alerts via deployed Firebase Cloud Functions. | (start your xml files naming convension with m5_)
+| Base app (General Module) | Working | SQLite auth, login/signup/reset with inline validation + shake, avatar upload, role-based shell with bottom nav, admin user management. | (start your xml files naming convension with gm_)
+| Module 1 — Smart Reporting | Working (AI backend live) | Camera capture, AI triage via Render proxy, duplicate check before submission, verification form, Firestore submission, offline fallback, queue bridge. | (start your xml files naming convension with m1_)
+| Module 2 — Duplicate Detection & Priority | Working (in-memory queue) | Duplicate check wired into the reporting flow, me-too flow, admin queue tab with detail taps, tickets linked to Firestore reports. | (start your xml files naming convension with m2_)
+| Module 3 — Tracking, Resolution & Offline | Working (Firestore) | Report detail, My Reports tab, community verification, admin resolve flow (after-repair photo), offline Room queue, background sync. | (start your xml files naming convension with m3_)
+| Module 4 — Gamification & Impact Dashboard | Working (fake data) | Rewards, Dashboard (osmdroid map), Admin Stats screens — all live tabs in the shell. | (start your xml files naming convension with m4_)
+| Module 5 — Flood Prediction & Early Warning | Working (live server) | Hybrid forecast+report risk engine, student flood map with location dot + recenter, real FCM alerts via deployed Firebase Cloud Functions, 15-min background poll. | (start your xml files naming convension with m5_)
 
 ### Shared infrastructure — set up once, reused by every module
 
@@ -44,37 +44,48 @@ endpoint to the same Render service.
 - SQLite-backed authentication (`AuthService` + `SqliteUserRepository`):
   login, signup (always Student role), password reset, stay-logged-in sessions
   (`PrefsSessionStore`). A default admin is seeded (username `admin`).
-- Role model: `Student` / `Admin` with `Role.atLeast()` checks; the current
-  user is available app-wide via `CoreApp.auth().getCurrentUser()`.
-- App shell: `LoginActivity` (launcher) routes to `MainActivity` — a
-  bottom-navigation shell with Home, Profile, and an admin-only Admin tab
-  (`ModuleRegistry.visibleFor(role)` filters by module `minRole`).
+- **Login/signup/reset UX rework (done):** every field validates inline as
+  focus leaves it (`FieldValidator`) — red box via Material `errorEnabled` +
+  a specific message under the field, never a lone toast. Invalid submits
+  **shake** the offending fields (`Shake`, honours system disabled-animations).
+  AuthService errors route to the specific offending field where mappable
+  (e.g. "username taken" → the username field).
+- **Auth screens redesigned to DESIGN.md §7** (`example_login.png`): gradient
+  wash + corner waves, the real droplet logo (`essential_documents/logo.png`)
+  with wordmark + UM subtitle, white login card (radius 24, soft shadow), icon
+  fields, navy pill buttons, pinned JPPHB footer. Signup and Reset share the
+  same shell.
+- **Profile tab redesigned** (approved mockup): avatar with camera-upload
+  badge (system Photo Picker → private storage per user, letter fallback),
+  name + `@username • role` header, Full name / Username (read-only) / Email
+  fields with Save Changes, Change password as a collapsed text-tap revealing
+  the three password fields (same inline validation + shake contract), and a
+  red-outlined Log Out as the final destructive action.
+- Invisible **anonymous Firebase session** (`FirebaseSession`): signed in on
+  login/signup and every app start so modules 1/3 can tag and query "my
+  reports" — never blocks or fails the local login.
+- Role model: `Student` / `Admin`; the current user is available app-wide via
+  `CoreApp.auth().getCurrentUser()`.
+- **All five modules are wired into the shell.** `CoreApp.onCreate()` registers
+  the registry; role-based tabs per NAVIGATION.md — Student: Home / Dashboard /
+  My Reports / Rewards / Profile; Admin: Queue / Map (flood zone overview) /
+  Stats / Profile / Admin. The temporary standalone launcher icons and preview
+  activities (`PriorityDemoActivity`, `M4PreviewActivity`) are removed — one
+  app icon.
+- **Home is the hero page** (approved mockup): greeting chip ("Hello, X •
+  Student"), two-tone display headline ("Spot a Leak. Report It. Save the
+  Campus."), explainer, the hero illustration (`essential_documents/hero.png`),
+  amber REPORT A WATER LEAK CTA launching Module 1, a Flood Watch status card
+  (live risk badge + zone count from Module 5), and an expandable
+  Recent-reports section (3 latest, taps open Report Detail).
 - Admin tab includes user management (role toggles per user).
-- Module registration point for future shell wiring lives in
-  `CoreApp.onCreate()`; modules 1–5 each still have temporary standalone
-  launcher entries until they are wired into the shell.
 - Unit tests: `app/src/test/java/com/aquatriage/general_module/`.
 
 **pending:**
 
-- Wire the other modules into the shell and remove their temporary launcher
-  icons.
-- Login/signup UX rework (see next step).
-
-**next step (General Module team — login and signup UX):**
-
-- Research login/signup UX properly: study how real apps that require
-  signup/login handle their forms.
-- **Validate inline as the user moves between fields, not only on submit.**
-  Example: typing just "c" in the email field and moving to the next field must
-  be flagged immediately — currently it is only blocked at submission.
-- **Do not block submission silently.** When a field is invalid:
-  - mark that field with a **red box** (Material `errorEnabled` +
-    `boxStrokeErrorColor` on its `TextInputLayout`),
-  - show the specific **error message underneath the field** (e.g. "Enter a
-    valid email address"),
-  - a toast or generic text prompt alone is not enough.
-- Apply this to every field on the Login, Signup, and Reset Password screens.
+- Migrate the Profile avatar to Firebase Storage when accounts go multi-device
+  (currently local per device).
+- Dark theme and a bundled display font (DESIGN.md §16 open questions).
 
 ### Module 1
 
@@ -88,23 +99,19 @@ endpoint to the same Render service.
 - The verification form (`VerificationFormFragment`) presents editable report details, including location (faculty, building, room), fault category, flow class, receiving department, and description; estimated water loss is displayed as read-only.
 - If AI analysis returns data, the form is pre-filled. If analysis fails, the user can continue to the form with AI details unavailable.
 - Firebase Auth, Storage, and Firestore code handles the reporter identity, media uploads, and report document submission.
-- A success screen (`SubmissionSuccessFragment`) displays the report reference and `Pending` status.
+- A success screen (`SubmissionSuccessFragment`) displays the report reference and `Pending` status; "View My Report" opens Module 3's Report Detail, and a Me Too upvote lands on an "Upvote recorded" variant.
 - Offline reports are saved locally with Room. The analysis screen exposes fallback actions when offline.
-- The app build completed successfully with `app:assembleDebug`.
+- **Duplicate check wired in (NAVIGATION.md §4):** after AI triage returns a location, Module 2's `DuplicateCheckBottomSheet` offers Me Too / different issue before the verification form; Me Too deletes temp media and skips ticket creation.
+- **Queue bridge:** a successful submission also creates a Module 2 ticket carrying the Firestore `reportId`, so new reports appear in the admin Queue tab.
 
 
 **pending:**
-- Connect duplicate detection and the “Me Too / This is a different issue” flow to Module 2.
 - Replace the Module 1 local pending-report storage with Module 3’s shared Room queue, Local Report Dashboard, and background sync.
-- Connect the report reference to Module 3’s case-tracking screens.
+- Location-relevance ranking for the Home "Recent reports" list (currently recency only).
 - Confirm the backend proxy endpoint and response format work with the live service. The Android client calls the proxy (`https://aquatriage-m1-backend-1.onrender.com/v1/report/triage`); Hugging Face Qwen2.5-VL and Google Gemini (`gemini-3.5-flash-lite`) processing are available on the backend.
 - Add and verify the University of Malaya location registry used for OCR matching.
 - Connect report data to Module 4’s AquaPoints and impact dashboard.
 - Runtime-test final `SUBMIT REPORT` persistence in Firestore and Storage on a connected emulator or device.
-
-**next step: connect the reporting flow to the General Module's shell.**
-  Register the module in `CoreApp.onCreate()` and launch `ReportingActivity`
-  from the shell instead of its temporary launcher icon.
 
 ### APIs and libraries used by Module 1
 
@@ -130,24 +137,27 @@ endpoint to the same Render service.
 - Duplicate check (`DuplicateChecker` + `DuplicateCheckBottomSheet`): when a
   student reports, the app compares against open tickets and offers the
   "Me Too / This is a different issue" flow before opening Module 1's
-  verification form.
+  verification form. **Wired into the real reporting flow** (AI triage →
+  duplicate gate → form), not just demo screens.
 - Priority queue (`TicketPriorityQueue`, `PriorityCalculator`): tickets ranked
   by estimated water loss, department load, and me-too confirmations
   (`PriorityLevel` LOW/MEDIUM/HIGH/CRITICAL).
 - Admin queue screen (`AdminQueueFragment`): filterable, sorted ticket list
-  (`QueueFilter`, `QueueTicketAdapter`) with status chips.
+  (`QueueFilter`, `QueueTicketAdapter`) with status chips — **live as the
+  admin Queue tab**. Row taps open Module 3's Report Detail for tickets with a
+  real report; sample tickets show a read-only summary dialog.
+- **Reports → queue bridge:** Module 1 submissions create tickets via
+  `InMemoryTicketRepository.save()` carrying the Firestore `reportId`; a
+  successful admin resolve flips the linked ticket to Resolved.
 - All data lives in `InMemoryTicketRepository` with sample tickets
   (`SampleTickets`) — resets when the app closes (prototype scope).
-- Temporary standalone entry: `PriorityDemoActivity` (second launcher icon).
 - Unit tests: `DuplicateCheckerTest`, `MeTooTest`, `PriorityCalculatorTest`,
   `QueueFilterTest`, `TicketPriorityQueueTest`.
 
 
 **pending:**
-- Wire the duplicate check into Module 1's real submission flow (currently the
-  demo screens only).
 - Route me-too confirmations to Module 4's AquaPoints.
-- Plug into the shells and remove `PriorityDemoActivity`.
+- Back the repository with Firestore.
 
 **next step: back the repository with Firestore.**
   Reuse the existing `aquatriage` Firebase project — no new setup (see the
@@ -163,23 +173,20 @@ endpoint to the same Render service.
   submitted report's timeline and status (Open / In Progress / Resolved /
   Reopened) with status chips and media.
 - My Reports (`MyReportsFragment` + adapters): the reporter's submitted and
-  offline (pending-sync) reports in one list.
+  offline (pending-sync) reports in one list — **live as the My Reports tab**,
+  reachable from Home's Recent-reports section too.
+- **Admin resolve wired in:** `AdminResolveBottomSheet` opens from an admin-only
+  "Mark Resolved" button on Report Detail (after-repair photo required); the
+  linked Module 2 queue ticket is flipped to Resolved on success.
 - Offline queue: reports created without a connection are stored in a local
   Room database (`AquaTriageDatabase`, `OfflineReportDao`) and uploaded later
   by a background `WorkManager` job (`ReportSyncWorker`,
   `OfflineSyncScheduler`) — no manual refresh needed.
-- Admin resolve flow (`AdminResolveBottomSheet`): admins mark tickets
-  Resolved and must attach an after-repair photo first.
 - Unit tests: model tests under `app/src/test/java/com/aquatriage/module3_tracking/`.
 
 
 **pending:**
 - Share the Room queue with Module 1's offline fallback (currently separate).
-- Plug into the shells.
-
-**next step: wire report detail deep-links from Module 1's submission screen.**
-  `SubmissionSuccessFragment` already shows the reference; tapping it should
-  open `ReportDetailActivity`.
 
 ### Module 4
 
@@ -197,13 +204,11 @@ endpoint to the same Render service.
   repair time, and department leaderboard (same departments as Module 2).
 - **Unit tests** (JUnit): points totals, weighted repair time, campus totals,
   and current title, in `app/src/test/java/com/aquatriage/module4_gamification/`.
-- All fake data is in `M4FakeData`. `M4PreviewActivity` is a temporary screen
-  for testing until the shells exist.
+- All three screens are **live shell tabs** (Dashboard / Rewards for students,
+  Stats for admins); `M4PreviewActivity` and its launcher-era strings are
+  removed. The Dashboard also carries a Flood Watch entry button into Module 5.
 - Shared files (additions only): M4 strings, `aqua_success_tint` colour,
-  preview activity in the manifest, and the MPAndroidChart (JitPack) and
-  osmdroid Gradle dependencies.
-- How to open the M4 screens: `Run → Edit Configurations → + → Android App`,
-  set Launch to `Specified Activity` → `M4PreviewActivity`, then run.
+  and the MPAndroidChart (JitPack) and osmdroid Gradle dependencies.
 
 
 **pending:**
@@ -213,9 +218,6 @@ endpoint to the same Render service.
   values with Modules 2, 3, and 5.
 - Replace placeholder map coordinates and the 3,000 L/day chart target with
   real values.
-- Admin Map (shared with Module 5).
-- Plug the three screens into the shells and remove `M4PreviewActivity`. The
-  shell should keep tab state when switching tabs.
 - Dialogs show purple until `themes.xml` sets `colorPrimary` (shared theme).
 
 **next step: replace `M4FakeData` with Firestore queries.**
@@ -228,24 +230,33 @@ endpoint to the same Render service.
 
 **Screens** (all under `app/src/main/java/com/aquatriage/module5_flood/`, layouts prefixed `m5_`):
 
-- **`FloodDashboardActivity`** (temporary launcher entry) - one screen, two
-  role variants driven by the logged-in user (`CoreApp.auth()`), never both:
-  - *Student*: gradient-background "You are here" card (live GPS, nearest zone,
-    3-hour forecast, risk badge), two 1-tap report buttons (Water Pooling /
-    Drain Overflow), critical alert banner, recent observations, and a link to
-    My Tags.
-  - *Admin*: weather/zone stat cards, osmdroid campus map with section 15
-    risk-coloured 300 m zone circles, zone list with risk badges, add-zone
-    dialog (zone placed at the campus map centre - no typed coordinates), and
-    terrain-suggested zones.
+- **`FloodDashboardActivity`** - one screen, two role variants driven by the
+  logged-in user (`CoreApp.auth()`), never both. Reached from Home's Flood
+  Watch card, the Dashboard tab's Flood Watch button, and the admin Map tab:
+  - *Student*: "You are here" hero card (live GPS, nearest zone, 3-hour
+    forecast, risk badge), two 1-tap report buttons (Water Pooling / Drain
+    Overflow), **campus flood map visible for students too** with a
+    Google-Maps-style blue location dot, accuracy circle and a recenter
+    button (zoom resets to street level), critical alert banner, recent
+    observations, and a link to My Tags. Map taps never navigate — only the
+    cards do.
+  - *Admin*: weather/zone stat cards, the same osmdroid campus map with
+    section 15 risk-coloured 300 m zone circles, zone list with risk badges,
+    add-zone dialog (zone placed at the campus map centre - no typed
+    coordinates), and terrain-suggested zones.
+- **`FloodZonesOverviewFragment`** - the admin shell "Map" tab: zone list with
+  live risk badges plus an Open Flood Map button into the dashboard.
 - **`FloodZoneDetailActivity`** - toolbar with working up navigation, safety
   advice card, zone map with a **fixed centre pin**: drag the map to choose the
   report point (or "Use My GPS"), tag selector (Water Pooling / Drain
   Overflow), and an admin-only Validate/Clear zone control. Subscribes to the
   zone's FCM topic while open.
 - **`FloodMyTagsActivity`** (student) - AquaPoints rewards card (credited +
-  pending per FR-8), All/Pending/Credited filter chips, my-tags list, and the
-  Recent FCM Push Alerts log with dispatch latency.
+  pending per FR-8; pending chip uses the §15 amber fill, distinct from the
+  periwinkle risk badge), All/Pending/Credited filter chips, my-tags list, and
+  the Recent FCM Push Alerts log with dispatch latency.
+- **`FloodWatch`** - public read-only façade so the shell (Home Flood Watch
+  card) can read zone risk without touching Module 5 internals.
 
 **Hybrid warning engine (FR-7):**
 
@@ -301,7 +312,9 @@ forecasts/alerts persist across restarts. The reporting geofence is
 intentionally unrestricted in the demo (100 m validation removed).
 
 **Background weather:** `FloodWeatherJobService` (15-minute JobScheduler)
-refreshes weather, evaluates risk, and syncs to the server.
+refreshes weather, evaluates risk, and syncs to the server — scheduled
+idempotently in `CoreApp.onCreate()` since the shell integration, so the Home
+Flood Watch card stays fresh without opening the dashboard.
 
 - 27 unit tests across risk maths, forecast handling, low-lying selection,
   FR-8 auto-confirmation, and terrain extraction
@@ -309,9 +322,6 @@ refreshes weather, evaluates risk, and syncs to the server.
 
 
 **pending:**
-- Wire Module 5 into the General module's shell (`CoreApp.modules()`) and
-  remove the temporary launcher entry - a shell-integration decision for the
-  team.
 - Calibrate the risk weights, forecast window, and Low/Elevated/Critical
   thresholds against real rainfall events (current values are illustrative).
 - Replace the SRTM-90 m terrain shortlist with surveyed low-lying spots when
@@ -323,11 +333,6 @@ refreshes weather, evaluates risk, and syncs to the server.
   on-device; only zone risk syncs to the server).
 - Emulator FCM topic delivery is unreliable - verify push alerts on a real
   Play-Services device.
-
-**Next step (owner: whoever holds the Firebase login): run**
-  `firebase deploy --only functions` once** so the scheduled `pollZoneWeather`
-  poller goes live — alerts then fire every 15 minutes with no app open. This
-  reuses the already-deployed project; it is a deployment, not a setup.
 
 ## Shared files and contribution notes
 
@@ -348,10 +353,10 @@ These resources/configuration are shared by the whole app:
 | `app/build.gradle.kts` and `gradle/libs.versions.toml` | Shared dependencies and versions. Coordinate additions; avoid duplicate dependency declarations. |
 | `app/src/main/java/com/aquatriage/core/` | Place code here only when it is genuinely shared by multiple features. Avoid depending on another module's internal implementation. |
 
-The real launcher is the General Module's `LoginActivity` (the shell exists).
-Modules 1, 2, 4, and 5 still carry temporary standalone launcher icons for
-module-by-module testing; wire each into `CoreApp.modules()` and remove its
-launcher entry when its shell integration is finalized.
+The real launcher is the General Module's `LoginActivity` — the app installs
+with a single icon and every module is reachable from the shell. Report a
+fault (Module 1) opens from Home's CTA; the flood dashboard (Module 5) opens
+from Home's Flood Watch card, the Dashboard tab, and the admin Map tab.
 
 ## Build and tests
 

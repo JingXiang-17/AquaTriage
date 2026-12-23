@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auth card per DESIGN.md §5/§7: full white, 24dp radius, soft navy shadow -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <solid android:color="#14FFFFFF" />
+            <padding
+                android:top="1dp"
+                android:left="1dp"
+                android:right="1dp"
+                android:bottom="2dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <solid android:color="#14FFFFFF" />
+            <padding
+                android:top="2dp"
+                android:left="2dp"
+                android:right="2dp"
+                android:bottom="4dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <solid android:color="#0AFFFFFF" />
+            <padding
+                android:top="4dp"
+                android:left="4dp"
+                android:right="4dp"
+                android:bottom="8dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="24dp" />
+            <solid android:color="@color/gm_surface" />
+            <stroke
+                android:width="1dp"
+                android:color="#EDEFF0" />
+        </shape>
+    </item>
+</layer-list>

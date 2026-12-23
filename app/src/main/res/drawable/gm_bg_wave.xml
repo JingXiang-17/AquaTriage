@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Translucent corner wave on auth screens (DESIGN.md §3 wash, decorative only) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#33C1D5F1"
+        android:pathData="M0,160 C40,120 60,140 80,110 C100,80 130,100 160,60 L160,160 Z" />
+</vector>

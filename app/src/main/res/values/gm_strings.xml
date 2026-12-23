@@ -18,6 +18,16 @@
     <string name="gm_log_in">Log in</string>
     <string name="gm_create_account_link">Create an account</string>
     <string name="gm_forgot_password">Forgot password?</string>
+    <string name="gm_auth_wordmark">AquaTriage</string>
+    <string name="gm_auth_subtitle">University of Malaya • Campus Infrastructure</string>
+    <string name="gm_auth_footer">Powered by UM JPPHB • Water Conservation Platform</string>
+
+    <!-- Field validation (README: specific message under the field, never a lone toast) -->
+    <string name="gm_err_required">This field is required.</string>
+    <string name="gm_err_username">3–20 characters: letters, numbers or underscore.</string>
+    <string name="gm_err_email">Enter a valid email address.</string>
+    <string name="gm_err_password">8+ characters with letters and numbers.</string>
+    <string name="gm_err_confirm">Passwords do not match.</string>
 
     <!-- Signup -->
     <string name="gm_signup_title">Create account</string>
@@ -37,23 +47,52 @@
     <string name="gm_nav_home">Home</string>
     <string name="gm_nav_profile">Profile</string>
     <string name="gm_nav_admin">Admin</string>
+    <string name="gm_nav_dashboard">Dashboard</string>
+    <string name="gm_nav_my_reports">My Reports</string>
+    <string name="gm_nav_rewards">Rewards</string>
+    <string name="gm_nav_queue">Queue</string>
+    <string name="gm_nav_map">Map</string>
+    <string name="gm_nav_stats">Stats</string>
     <string name="gm_log_out">Log out</string>
 
     <!-- Module descriptions -->
     <string name="gm_home_desc">Your dashboard</string>
     <string name="gm_profile_desc">Edit your details and password</string>
     <string name="gm_admin_desc">Manage users and roles</string>
+    <string name="gm_dashboard_desc">Campus AquaPoints and leaderboard</string>
+    <string name="gm_my_reports_desc">Track your submitted reports</string>
+    <string name="gm_rewards_desc">Redeem points for rewards</string>
+    <string name="gm_queue_desc">Triage incoming reports</string>
+    <string name="gm_map_desc">Flood zones and campus map</string>
+    <string name="gm_stats_desc">Reporting and resolution stats</string>
 
     <!-- Home -->
     <string name="gm_hello_user">Hello, %1$s!</string>
     <string name="gm_signed_in_admin">You are signed in as an administrator.</string>
     <string name="gm_signed_in_student">You are signed in as a student.</string>
     <string name="gm_your_modules">Your modules</string>
+    <string name="gm_home_report_cta">Report a Water Leak</string>
+    <string name="gm_home_report_cta_hint">Snap a door sign &amp; record a 5–10s video of the fault</string>
+    <string name="gm_home_headline">Spot a Leak.\nReport It.\nSave the Campus.</string>
+    <string name="gm_home_explainer">AI-driven water triage for University of Malaya.\n1 tap to log, verify, and earn AquaPoints.</string>
+    <string name="gm_home_flood_watch_header">FLOOD WATCH</string>
+    <string name="gm_home_flood_title">Flood Watch &amp; Early Warning</string>
+    <string name="gm_home_flood_subtitle_fmt">%1$d active monitoring zones • Normal status</string>
+    <string name="gm_home_flood_link">View campus flood map &amp; radar</string>
+    <string name="gm_home_flood_watch">Flood Watch</string>
+    <string name="gm_home_flood_zones_fmt">%1$d active zones</string>
+    <string name="gm_home_flood_open">View flood dashboard</string>
+    <string name="gm_home_recent_reports">Recent reports</string>
+    <string name="gm_home_recent_reports_empty">No reports yet — your first report earns AquaPoints.</string>
+    <string name="gm_home_see_all_reports">See all</string>
 
     <!-- Profile -->
     <string name="gm_profile_title">My profile</string>
     <string name="gm_role">Role</string>
-    <string name="gm_save_changes">Save changes</string>
+    <string name="gm_save_changes">Save Changes</string>
+    <string name="gm_profile_upload_photo">Upload profile photo</string>
+    <string name="gm_profile_photo_saved">Profile photo updated.</string>
+    <string name="gm_profile_photo_failed">Could not load that photo. Try another.</string>
     <string name="gm_profile_saved">Profile saved.</string>
     <string name="gm_change_password">Change password</string>
     <string name="gm_update_password">Update password</string>

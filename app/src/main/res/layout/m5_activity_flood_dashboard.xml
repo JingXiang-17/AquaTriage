@@ -167,6 +167,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_16"
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:visibility="gone">
 
@@ -175,20 +177,32 @@
                     style="@style/Widget.AquaTriage.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="@dimen/button_height"
+                    android:layout_gravity="center_vertical"
                     android:layout_marginEnd="@dimen/space_8"
                     android:layout_weight="1"
+                    android:gravity="center"
+                    android:maxLines="1"
                     android:text="@string/m5_tag_water_pooling"
-                    app:icon="@drawable/ic_water_drop" />
+                    app:autoSizeMinTextSize="12sp"
+                    app:autoSizeTextType="uniform"
+                    app:icon="@drawable/ic_water_drop"
+                    app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/m5_button_drain_overflow"
                     style="@style/Widget.AquaTriage.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="@dimen/button_height"
+                    android:layout_gravity="center_vertical"
                     android:layout_marginStart="@dimen/space_8"
                     android:layout_weight="1"
+                    android:gravity="center"
+                    android:maxLines="1"
                     android:text="@string/m5_tag_drain_overflow"
-                    app:icon="@drawable/ic_warning" />
+                    app:autoSizeMinTextSize="12sp"
+                    app:autoSizeTextType="uniform"
+                    app:icon="@drawable/ic_warning"
+                    app:iconGravity="textStart" />
             </LinearLayout>
 
             <!-- ===== Critical alert banner (icon + text + colour, §14.9) ===== -->
@@ -236,6 +250,52 @@
                         android:textSize="@dimen/text_caption" />
                 </LinearLayout>
             </LinearLayout>
+
+            <!-- Admin: campus flood map -->
+            <FrameLayout
+                android:id="@+id/m5_map_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_16"
+                android:background="@drawable/m5_bg_card"
+                android:orientation="vertical"
+                android:padding="@dimen/space_16"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/m5_map_title"
+                    android:textColor="@color/aqua_ink"
+                    android:textSize="@dimen/text_body"
+                    android:textStyle="bold" />
+
+                <org.osmdroid.views.MapView
+                    android:id="@+id/m5_campus_map"
+                    android:layout_width="match_parent"
+                    android:layout_height="280dp"
+                    android:layout_marginTop="@dimen/space_8" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_8"
+                    android:text="@string/m5_map_zones_caption"
+                    android:textColor="@color/aqua_slate"
+                    android:textSize="@dimen/text_caption" />
+                <!-- Google-Maps-style: recenter on my location -->
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/m5_recenter_button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="@dimen/space_16"
+                    android:contentDescription="@string/m5_recenter_button_desc"
+                    android:src="@drawable/ic_location"
+                    app:backgroundTint="@color/aqua_surface"
+                    app:fabSize="mini"
+                    app:tint="@color/aqua_blue_strong" />
+            </FrameLayout>
 
             <!-- ===== Student: recent observations ===== -->
             <LinearLayout
@@ -379,40 +439,6 @@
                         android:textSize="@dimen/text_body"
                         android:textStyle="bold" />
                 </LinearLayout>
-            </LinearLayout>
-
-            <!-- Admin: campus flood map -->
-            <LinearLayout
-                android:id="@+id/m5_map_card"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/space_16"
-                android:background="@drawable/m5_bg_card"
-                android:orientation="vertical"
-                android:padding="@dimen/space_16"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/m5_map_title"
-                    android:textColor="@color/aqua_ink"
-                    android:textSize="@dimen/text_body"
-                    android:textStyle="bold" />
-
-                <org.osmdroid.views.MapView
-                    android:id="@+id/m5_campus_map"
-                    android:layout_width="match_parent"
-                    android:layout_height="280dp"
-                    android:layout_marginTop="@dimen/space_8" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_8"
-                    android:text="@string/m5_map_zones_caption"
-                    android:textColor="@color/aqua_slate"
-                    android:textSize="@dimen/text_caption" />
             </LinearLayout>
 
             <!-- Admin: zone list -->

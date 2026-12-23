@@ -30,4 +30,13 @@ public class PrefsSessionStore implements SessionStore {
     public void clear() {
         prefs.edit().remove(KEY_USER_ID).apply();
     }
+
+    /** Profile photo path per user (private storage); null when none. */
+    public String getAvatarPath(String userId) {
+        return prefs.getString("avatar_" + userId, null);
+    }
+
+    public void setAvatarPath(String userId, String path) {
+        prefs.edit().putString("avatar_" + userId, path).apply();
+    }
 }

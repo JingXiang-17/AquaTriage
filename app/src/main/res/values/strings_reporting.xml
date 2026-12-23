@@ -62,6 +62,11 @@
     <string name="aquapoints_pending">AquaPoints pending: you’ll earn them once an admin validates your report.</string>
     <string name="view_my_report">VIEW MY REPORT</string>
     <string name="module3_tracking_hook">Case tracking will open when Module 3 is integrated.</string>
+    <string name="upvote_recorded">Upvote recorded</string>
+    <string name="upvote_recorded_detail">Your “me too” was added to the existing report. You’ll be notified when it’s fixed.</string>
+    <string name="upvote_already_voted">You already upvoted this report — no duplicate vote was added.</string>
+    <string name="upvote_own_report">This is your own report, so no extra upvote was added.</string>
+    <string name="upvote_closed">This report is already closed.</string>
     <string name="done">DONE</string>
     <string name="submit_failed">Report could not be submitted: %1$s</string>
     <string name="ai_suggested">AI SUGGESTED</string>

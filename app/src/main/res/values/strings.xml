@@ -48,14 +48,8 @@
         <item quantity="other">Saved locally: %1$d observations.</item>
     </plurals>
     <!-- Module 2: Duplicate Detection & Priority Queueing -->
-    <string name="priority_demo_launcher_label">M2 Priority demo</string>
-    <string name="priority_demo_title">Duplicate check &amp; queue</string>
-    <string name="priority_demo_subtitle">Sample tickets kept in memory only. They reset when the app closes.</string>
-    <string name="priority_demo_report_existing">Report at Bilik Kuliah 2</string>
-    <string name="priority_demo_report_new">Report at Makmal 3</string>
-    <string name="priority_demo_no_duplicate">No open ticket here. Module 1 would open the verification form.</string>
-    <string name="priority_demo_different_issue">Module 1 would open the verification form for a new ticket.</string>
-    <string name="priority_demo_row_tapped">Ticket %1$s tapped. Ticket detail belongs to Module 3.</string>
+    <string name="m2_queue_row_tapped">Ticket %1$s tapped. Ticket detail belongs to Module 3.</string>
+    <string name="m2_dialog_ticket_id">Sample ticket %1$s — no linked report yet.</string>
     <string name="priority_load_failed">Could not load tickets: %1$s</string>
     <string name="priority_queue_title">Repair queue</string>
     <string name="priority_queue_empty">No open tickets match these filters.</string>
@@ -146,9 +140,6 @@
     <string name="dashboard_kpi_saved_value">%1$,d L</string>
     <string name="dashboard_kpi_active_label">Active defects</string>
     <string name="dashboard_kpi_active_value">%1$,d</string>
-    <!-- Module 4: temporary preview toggle -->
-    <string name="m4_preview_dashboard">Dashboard</string>
-    <string name="m4_preview_rewards">Rewards</string>
     <string name="dashboard_breakdown_title">By faculty and college</string>
     <string name="dashboard_breakdown_caption">Sorted by estimated water lost</string>
     <string name="dashboard_breakdown_counts">%1$d resolved · %2$d active</string>
@@ -161,7 +152,6 @@
     <string name="admin_stats_leaderboard_caption">Ranked by tickets resolved</string>
     <string name="admin_stats_resolved_value">%1$,d resolved</string>
     <string name="admin_stats_dept_subtitle">Avg repair %1$.1f days</string>
-    <string name="m4_preview_admin">Admin</string>
     <string name="dashboard_chart_title">Water lost trend</string>
     <string name="dashboard_chart_caption">Average L/day each week, last 8 weeks</string>
     <string name="dashboard_chart_series">Water lost (L/day)</string>
@@ -210,6 +200,7 @@
     <string name="label_description">Description</string>
     <string name="label_door_sign_photo">Door Sign Photo</string>
     <string name="btn_watch_fault_video">Watch Fault Video</string>
+    <string name="btn_admin_resolve">Mark Resolved (after-repair photo)</string>
     <string name="no_video_available">No fault video attached to this report.</string>
     <string name="video_player_title">Fault Video</string>
     <string name="btn_close">Close</string>
@@ -266,16 +257,18 @@
     <string name="m5_stat_weather_value">%1$.0f mm/hr</string>
     <string name="m5_stat_weather_waiting">Waiting…</string>
     <string name="m5_here_forecast">Next 3 h: %1$.0f mm (%2$d%% chance)</string>
-    <string name="m5_suggest_dialog_title">Report at the low-lying area?</string>
-    <string name="m5_suggest_dialog_message">You are near %1$s (%2$.0f m), a known low-lying area where rain accumulates — reports there are flagged at higher risk. But your nearest zone is %3$s. Where is the flooding?</string>
-    <string name="m5_suggest_dialog_low_lying">Low-lying area</string>
-    <string name="m5_suggest_dialog_nearest">Nearest zone</string>
-    <string name="m5_low_lying_reported">Reported at low-lying %1$s — higher risk flag applied.</string>
+    <string name="m5_suggest_dialog_title">Where is the flooding?</string>
+    <string name="m5_suggest_dialog_message">You are near %1$s (%2$.0f m away), a low-lying area. Your nearest zone is %3$s.</string>
+    <string name="m5_suggest_dialog_low_lying">%1$s</string>
+    <string name="m5_suggest_dialog_nearest">%1$s</string>
+    <string name="m5_low_lying_reported">Reported at %1$s — marked as a low-lying area.</string>
     <string name="m5_low_lying_chip">Low-lying</string>
     <string name="m5_stat_zones_label">Active Zones</string>
     <string name="m5_stat_zones_value">%1$d Monitored</string>
     <string name="m5_map_title">Campus Flood Map</string>
     <string name="m5_map_zones_caption">300 m radius zones</string>
+    <string name="m5_map_my_location">My current location</string>
+    <string name="m5_recenter_button_desc">Recenter map on my location</string>
     <string name="m5_map_zone_title">%1$s · %2$s risk</string>
     <string name="m5_map_description">Campus flood map with %1$d risk zones and %2$d crowdsourced tags</string>
     <string name="m5_map_marker_confirmed">Confirmed · reported %1$d m from zone</string>
@@ -283,6 +276,8 @@
     <string name="m5_zone_section_title">Flood Zones</string>
     <string name="m5_zone_empty">No flood zones yet. Add one to start monitoring.</string>
     <string name="m5_add_zone">Add flood zone</string>
+    <string name="m5_zone_overview_open_map">Open Flood Map</string>
+    <string name="m5_zone_overview_subtitle">Tap a zone to view risk detail and recent tags</string>
     <string name="m5_zone_card_name">Zone</string>
     <string name="m5_zone_card_details">%1$d m zone • %2$d nearby tags • %3$.0f mm/hr</string>
     <string name="m5_zone_card_advice">Safety advice for this zone.</string>
@@ -356,8 +351,8 @@
     <string name="m5_detail_clear_cancel">Cancel</string>
     <string name="m5_detail_clear_confirm">Clear</string>
     <string name="m5_detail_clear_done">Active alert cleared.</string>
-    <string name="m5_tag_saved_pending">Tag saved. Points pending until admin validation or 2+ nearby confirmations.</string>
-    <string name="m5_tag_saved_confirmed">Tag confirmed by nearby reports. +%1$d AquaPoints credited.</string>
+    <string name="m5_tag_saved_pending">Reported at %1$s. Points pending.</string>
+    <string name="m5_tag_saved_confirmed">Reported at %1$s. Confirmed — +%2$d points.</string>
     <string name="m5_location_permission_denied">Location permission is required to validate a flood tag.</string>
     <string name="m5_location_failed">Could not get your location. Check location settings and try again.</string>
     <string name="m5_location_checking">Getting your location…</string>

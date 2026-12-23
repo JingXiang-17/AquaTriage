@@ -29,6 +29,7 @@ import com.aquatriage.R;
 import com.aquatriage.module3_tracking.data.repository.CaseTrackingRepository;
 import com.aquatriage.module3_tracking.model.DefectReport;
 import com.aquatriage.module3_tracking.model.TicketStatus;
+import com.aquatriage.module3_tracking.ui.admin.AdminResolveBottomSheet;
 import com.aquatriage.module3_tracking.ui.common.StatusChipHelper;
 
 /**
@@ -71,6 +72,7 @@ public class ReportDetailActivity extends AppCompatActivity {
     private View layoutVerificationButtons;
     private MaterialButton btnYesFixed;
     private MaterialButton btnNotFixed;
+    private MaterialButton btnAdminResolve;
 
     @NonNull
     public static Intent createIntent(@NonNull Context context, @NonNull String reportId) {
@@ -178,18 +180,71 @@ public class ReportDetailActivity extends AppCompatActivity {
         layoutVerificationButtons = findViewById(R.id.layoutVerificationButtons);
         btnYesFixed = findViewById(R.id.btnYesFixed);
         btnNotFixed = findViewById(R.id.btnNotFixed);
+        btnAdminResolve = findViewById(R.id.btnAdminResolve);
     }
 
     private void setupListeners() {
         btnWatchFaultVideo.setOnClickListener(v -> openFaultVideoPlayer());
         btnYesFixed.setOnClickListener(v -> submitVerification(true));
         btnNotFixed.setOnClickListener(v -> submitVerification(false));
+        btnAdminResolve.setOnClickListener(v -> openAdminResolveSheet());
+    }
+
+    private boolean isCurrentUserAdmin() {
+        com.aquatriage.General_Module.model.User user =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        return user != null && user.isAdmin();
+    }
+
+    /** FR-6 admin closure loop: after-repair photo, then Firestore resolve. */
+    private void openAdminResolveSheet() {
+        AdminResolveBottomSheet sheet = AdminResolveBottomSheet.newInstance(reportId);
+        sheet.setOnTicketResolvedListener(resolvedReportId ->
+                syncQueueTicketResolved(resolvedReportId));
+        sheet.show(getSupportFragmentManager(), "admin_resolve");
+    }
+
+    /**
+     * Mirrors the resolve into module 2's queue ticket (matched by reportId) so
+     * the admin Queue reflects it on the next refresh. Best-effort only.
+     */
+    private void syncQueueTicketResolved(String resolvedReportId) {
+        try {
+            com.aquatriage.module2_priority.TicketRepositoryProvider.get()
+                    .getActiveTickets(new com.aquatriage.module2_priority.TicketRepository
+                            .Callback<java.util.List<com.aquatriage.module2_priority.Ticket>>() {
+                        @Override
+                        public void onSuccess(java.util.List<com.aquatriage.module2_priority.Ticket> tickets) {
+                            for (com.aquatriage.module2_priority.Ticket ticket : tickets) {
+                                if (resolvedReportId.equals(ticket.getReportId())) {
+                                    com.aquatriage.module2_priority.InMemoryTicketRepository repo =
+                                            (com.aquatriage.module2_priority.InMemoryTicketRepository)
+                                                    com.aquatriage.module2_priority.TicketRepositoryProvider.get();
+                                    repo.save(ticket.withStatus(
+                                            com.aquatriage.module2_priority.TicketStatus.RESOLVED));
+                                    break;
+                                }
+                            }
+                        }
+
+                        @Override
+                        public void onError(Exception error) {
+                            android.util.Log.w("AquaTriage-M3", "Queue sync failed.", error);
+                        }
+                    });
+        } catch (Exception error) {
+            android.util.Log.w("AquaTriage-M3", "Queue sync failed.", error);
+        }
     }
 
     private void renderReport(@NonNull DefectReport report) {
         TicketStatus status = report.getTicketStatus();
         StatusChipHelper.bind(chipDetailStatus, status);
         bannerReopened.setVisibility(status == TicketStatus.REOPENED ? View.VISIBLE : View.GONE);
+
+        btnAdminResolve.setVisibility(
+                isCurrentUserAdmin() && status != TicketStatus.RESOLVED
+                        ? View.VISIBLE : View.GONE);
 
         renderTimeline(status);
 

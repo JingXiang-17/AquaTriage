@@ -72,6 +72,7 @@ public class FloodDashboardActivity extends AppCompatActivity {
     /** Nearest zone to the user's last known GPS position. */
     private FloodZone nearestZone;
     private double nearestZoneDistance = Double.MAX_VALUE;
+    private Location lastKnownLocation;
 
     private final ActivityResultLauncher<String> locationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -169,12 +170,23 @@ public class FloodDashboardActivity extends AppCompatActivity {
         ImageButton addButton = findViewById(R.id.m5_add_zone_button);
         addButton.setOnClickListener(v -> showAddZoneDialog());
         findViewById(R.id.m5_suggest_zones_button).setOnClickListener(v -> suggestLowZones());
+        // Google-Maps-style recenter: jump to the last fix, or fetch one now
+        findViewById(R.id.m5_recenter_button).setOnClickListener(v -> {
+            Location last = lastKnownLocation;
+            if (last != null) {
+                FloodCampusMap.centerOn(mapView, last.getLatitude(), last.getLongitude());
+            } else {
+                refreshHereCard();
+            }
+        });
     }
 
     /** Hides the sections the current role must not see (one variant at a time). */
     private void applyRoleVariant() {
         ((TextView) findViewById(R.id.m5_student_header)).setText(
                 getString(isAdmin ? R.string.m5_header_admin : R.string.m5_header_student));
+        // The campus flood map is shared: admins below the stats, students under "You are here".
+        findViewById(R.id.m5_map_card).setVisibility(View.VISIBLE);
         if (isAdmin) {
             greetingView.setVisibility(View.GONE);
             pendingPointsView.setVisibility(View.GONE);
@@ -183,14 +195,12 @@ public class FloodDashboardActivity extends AppCompatActivity {
             findViewById(R.id.m5_recent_section).setVisibility(View.GONE);
             findViewById(R.id.m5_admin_header).setVisibility(View.VISIBLE);
             findViewById(R.id.m5_admin_stats).setVisibility(View.VISIBLE);
-            findViewById(R.id.m5_map_card).setVisibility(View.VISIBLE);
             findViewById(R.id.m5_admin_zones_section).setVisibility(View.VISIBLE);
             findViewById(R.id.m5_add_zone_button).setVisibility(View.VISIBLE);
             return;
         }
         findViewById(R.id.m5_admin_header).setVisibility(View.GONE);
         findViewById(R.id.m5_admin_stats).setVisibility(View.GONE);
-        findViewById(R.id.m5_map_card).setVisibility(View.GONE);
         findViewById(R.id.m5_admin_zones_section).setVisibility(View.GONE);
         findViewById(R.id.m5_add_zone_button).setVisibility(View.GONE);
         findViewById(R.id.m5_report_buttons).setVisibility(View.VISIBLE);
@@ -209,6 +219,13 @@ public class FloodDashboardActivity extends AppCompatActivity {
             renderAdminViews(zones, observations, forecasts);
         } else {
             renderStudentViews(zones, observations);
+        }
+
+        // setUp() rebuilds every overlay, so the location dot must be re-applied.
+        if (lastKnownLocation != null) {
+            FloodCampusMap.showMyLocation(mapView,
+                    lastKnownLocation.getLatitude(), lastKnownLocation.getLongitude(),
+                    lastKnownLocation.getAccuracy());
         }
     }
 
@@ -261,6 +278,9 @@ public class FloodDashboardActivity extends AppCompatActivity {
                 getString(R.string.m5_pending_points, store.getTotalPointsPending()));
         renderHereCard(observations);
         renderRecentObservations(observations, zones);
+        // Shared campus map: same zone pins and observation markers the admin sees.
+        FloodCampusMap.setUp(mapView, zones, observations, store.getForecasts(),
+                zone -> openZoneDetail(zone.id));
     }
 
     // ---------- "You are here" card ----------
@@ -332,8 +352,20 @@ public class FloodDashboardActivity extends AppCompatActivity {
             @Override
             public void onLocation(Location location) {
                 runOnUiThread(() -> {
+                    boolean firstFix = lastKnownLocation == null;
+                    lastKnownLocation = location;
                     findNearestZone(location.getLatitude(), location.getLongitude());
+                    if (firstFix) {
+                        // Show the user where they are immediately
+                        FloodCampusMap.centerOn(mapView,
+                                location.getLatitude(), location.getLongitude());
+                    }
                     render();
+                    // Persistent Google-Maps-style dot, applied LAST so it stays on
+                    // top of every overlay setUp re-added during render.
+                    FloodCampusMap.showMyLocation(mapView,
+                            location.getLatitude(), location.getLongitude(),
+                            location.getAccuracy());
                 });
             }
 
@@ -424,15 +456,14 @@ public class FloodDashboardActivity extends AppCompatActivity {
         // the zone over the threshold (FR-7 / NFR-3)
         alertDispatcher.dispatchCriticalAlerts(store.getZones(), store.getForecasts());
         render();
-        Toast.makeText(this, observation.isConfirmed()
-                        ? getString(R.string.m5_tag_saved_confirmed,
-                                FloodObservation.POINTS_PER_TAG)
-                        : getString(R.string.m5_tag_saved_pending),
-                Toast.LENGTH_LONG).show();
+        String message = observation.isConfirmed()
+                ? getString(R.string.m5_tag_saved_confirmed, zone.name,
+                        FloodObservation.POINTS_PER_TAG)
+                : getString(R.string.m5_tag_saved_pending, zone.name);
         if (zone.lowLying) {
-            Toast.makeText(this, getString(R.string.m5_low_lying_reported, zone.name),
-                    Toast.LENGTH_LONG).show();
+            message += " " + getString(R.string.m5_low_lying_reported, zone.name);
         }
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     /** Asks whether the flooding is at the low-lying spot instead of the nearest zone. */
@@ -442,9 +473,9 @@ public class FloodDashboardActivity extends AppCompatActivity {
                 .setTitle(R.string.m5_suggest_dialog_title)
                 .setMessage(getString(R.string.m5_suggest_dialog_message,
                         lowLying.name, lowLyingDistance, nearestZone.name))
-                .setPositiveButton(getString(R.string.m5_suggest_dialog_low_lying),
+                .setPositiveButton(getString(R.string.m5_suggest_dialog_low_lying, lowLying.name),
                         (dialog, which) -> saveTag(tag, latitude, longitude, lowLying))
-                .setNegativeButton(getString(R.string.m5_suggest_dialog_nearest),
+                .setNegativeButton(getString(R.string.m5_suggest_dialog_nearest, nearestZone.name),
                         (dialog, which) -> saveTag(tag, latitude, longitude, nearestZone))
                 .setNeutralButton(android.R.string.cancel, null)
                 .show();

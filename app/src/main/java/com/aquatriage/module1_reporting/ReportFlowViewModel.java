@@ -10,6 +10,7 @@ public class ReportFlowViewModel extends ViewModel {
     private Uri videoUri;
     private Location location;
     private AiDetectionResult result;
+    private String locationId = "";
     private String faculty = "";
     private String building = "";
     private String room = "";
@@ -26,6 +27,8 @@ public class ReportFlowViewModel extends ViewModel {
     public void setLocation(Location value) { location = value; }
     public AiDetectionResult getResult() { return result; }
     public void setResult(AiDetectionResult value) { result = value; }
+    public String getLocationId() { return locationId; }
+    public void setLocationId(String value) { locationId = value == null ? "" : value; }
     public String getFaculty() { return faculty; }
     public void setFaculty(String value) { faculty = value; }
     public String getBuilding() { return building; }
@@ -43,7 +46,7 @@ public class ReportFlowViewModel extends ViewModel {
 
     public void clear() {
         photoUri = null; videoUri = null; location = null; result = null;
-        faculty = ""; building = ""; room = ""; category = ""; flowClass = "";
+        locationId = ""; faculty = ""; building = ""; room = ""; category = ""; flowClass = "";
         department = ""; description = "";
     }
 }

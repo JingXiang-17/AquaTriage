@@ -385,6 +385,19 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Admin action: resolve with after-repair photo (FR-6) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAdminResolve"
+                style="@style/Widget.AquaTriage.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/button_height"
+                android:layout_marginTop="@dimen/space_16"
+                android:text="@string/btn_admin_resolve"
+                android:visibility="gone"
+                app:icon="@drawable/ic_camera"
+                app:iconGravity="textStart"
+                tools:visibility="visible" />
+
             <!-- Resolved Section: After Repair Photo + Community Verification -->
             <LinearLayout
                 android:id="@+id/sectionResolvedVerification"

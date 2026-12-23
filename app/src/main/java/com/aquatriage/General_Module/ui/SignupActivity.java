@@ -5,14 +5,19 @@ import android.os.Bundle;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.aquatriage.General_Module.CoreApp;
+import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.R;
 import com.aquatriage.General_Module.util.Background;
 import com.aquatriage.General_Module.util.UiUtil;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 public class SignupActivity extends AppCompatActivity {
     private TextInputEditText etFullName;
@@ -20,6 +25,11 @@ public class SignupActivity extends AppCompatActivity {
     private TextInputEditText etEmail;
     private TextInputEditText etPassword;
     private TextInputEditText etConfirm;
+    private TextInputLayout tilFullName;
+    private TextInputLayout tilUsername;
+    private TextInputLayout tilEmail;
+    private TextInputLayout tilPassword;
+    private TextInputLayout tilConfirm;
     private MaterialButton btnCreate;
     private TextView tvMessage;
 
@@ -33,8 +43,26 @@ public class SignupActivity extends AppCompatActivity {
         etEmail = findViewById(R.id.et_email);
         etPassword = findViewById(R.id.et_password);
         etConfirm = findViewById(R.id.et_confirm);
+        tilFullName = findViewById(R.id.til_full_name);
+        tilUsername = findViewById(R.id.til_username);
+        tilEmail = findViewById(R.id.til_email);
+        tilPassword = findViewById(R.id.til_password);
+        tilConfirm = findViewById(R.id.til_confirm);
         btnCreate = findViewById(R.id.btn_create);
         tvMessage = findViewById(R.id.tv_message);
+
+        // README: flag invalid fields inline as the user moves between them.
+        watchField(etFullName, tilFullName,
+                () -> FieldValidator.required(UiUtil.text(etFullName)));
+        watchField(etUsername, tilUsername,
+                () -> FieldValidator.username(UiUtil.text(etUsername)));
+        watchField(etEmail, tilEmail,
+                () -> FieldValidator.email(UiUtil.text(etEmail)));
+        watchField(etPassword, tilPassword,
+                () -> FieldValidator.password(UiUtil.text(etPassword)));
+        watchField(etConfirm, tilConfirm,
+                () -> FieldValidator.confirmMatch(
+                        UiUtil.text(etPassword), UiUtil.text(etConfirm)));
 
         btnCreate.setOnClickListener(v -> doSignup());
         etConfirm.setOnEditorActionListener((v, actionId, event) -> {
@@ -47,26 +75,100 @@ public class SignupActivity extends AppCompatActivity {
         findViewById(R.id.btn_back).setOnClickListener(v -> finish());
     }
 
+    private void watchField(@NonNull TextInputEditText field, @NonNull TextInputLayout layout,
+                            @NonNull Validation validation) {
+        field.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) {
+                applyError(layout, validation.errorRes());
+            }
+        });
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                if (layout.getError() != null) {
+                    applyError(layout, validation.errorRes());
+                }
+                // The confirm field depends on the password field too.
+                if (field == etPassword && tilConfirm.getError() != null) {
+                    applyError(tilConfirm, FieldValidator.confirmMatch(
+                            UiUtil.text(etPassword), UiUtil.text(etConfirm)));
+                }
+            }
+        });
+    }
+
+    private void applyError(@NonNull TextInputLayout layout, int errorRes) {
+        layout.setError(errorRes != 0 ? getString(errorRes) : null);
+    }
+
     private void doSignup() {
-        final String fullName = UiUtil.text(etFullName);
-        final String username = UiUtil.text(etUsername);
-        final String email = UiUtil.text(etEmail);
+        final String fullName = FieldValidator.trim(UiUtil.text(etFullName));
+        final String username = FieldValidator.trim(UiUtil.text(etUsername));
+        final String email = FieldValidator.trim(UiUtil.text(etEmail));
         final String password = UiUtil.text(etPassword);
         final String confirm = UiUtil.text(etConfirm);
         UiUtil.clear(tvMessage);
-        btnCreate.setEnabled(false);
 
+        boolean valid = true;
+        valid &= checkField(tilFullName, FieldValidator.required(fullName));
+        valid &= checkField(tilUsername, FieldValidator.username(username));
+        valid &= checkField(tilEmail, FieldValidator.email(email));
+        valid &= checkField(tilPassword, FieldValidator.password(password));
+        valid &= checkField(tilConfirm, FieldValidator.confirmMatch(password, confirm));
+        if (!valid) {
+            return;
+        }
+
+        btnCreate.setEnabled(false);
         Background.run(this, () -> CoreApp.auth().signup(fullName, username, email, password, confirm),
                 (user, error) -> {
                     btnCreate.setEnabled(true);
                     if (error != null) {
-                        UiUtil.error(tvMessage, UiUtil.messageOf(error));
+                        routeError(UiUtil.messageOf(error));
                     } else {
+                        // Invisible Firebase session for reporting; never blocks signup.
+                        FirebaseSession.ensureSignedIn(this, null);
                         Intent intent = new Intent(this, MainActivity.class);
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                         startActivity(intent);
                         finish();
                     }
                 });
+    }
+
+    private boolean checkField(@NonNull TextInputLayout layout, int errorRes) {
+        if (errorRes != 0) {
+            layout.setError(getString(errorRes));
+            Shake.shake(this, layout);
+            return false;
+        }
+        layout.setError(null);
+        return true;
+    }
+
+    /** AuthService messages map to the specific offending field where possible. */
+    private void routeError(@Nullable String message) {
+        if (message == null) {
+            return;
+        }
+        String lower = message.toLowerCase();
+        if (lower.contains("username")) {
+            tilUsername.setError(message);
+            Shake.shake(this, tilUsername);
+        } else if (lower.contains("email")) {
+            tilEmail.setError(message);
+            Shake.shake(this, tilEmail);
+        } else if (lower.contains("password")) {
+            tilPassword.setError(message);
+            Shake.shake(this, tilPassword);
+        } else {
+            UiUtil.error(tvMessage, message);
+            Shake.shake(this, tilPassword);
+        }
+    }
+
+    private interface Validation {
+        @StringRes int errorRes();
     }
 }

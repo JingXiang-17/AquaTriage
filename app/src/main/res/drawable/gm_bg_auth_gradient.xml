@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DESIGN.md §3/§7: auth background #F9FBFD with a soft #C1D5F1 wash (~25%) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="#F9FBFD"
+        android:endColor="#C4D5EC"
+        android:type="linear" />
+</shape>

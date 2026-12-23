@@ -1,15 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Shared theme/styles: change the colors in colors.xml to restyle the whole app. -->
+    <!-- DESIGN.md §3/§5/§7 tokens; auth suite shares this theme. -->
     <style name="Theme.GmCoreModule" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/gm_primary</item>
         <item name="colorOnPrimary">@color/gm_white</item>
         <item name="colorSurface">@color/gm_surface</item>
-        <item name="android:windowBackground">@color/gm_background</item>
+        <item name="colorError">@color/gm_error</item>
+        <item name="android:windowBackground">@drawable/gm_bg_auth_gradient</item>
         <item name="android:statusBarColor">@color/gm_primary_dark</item>
     </style>
 
     <style name="ThemeOverlay.Gm.Toolbar" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+
+    <!-- Auth field: 56dp, radius 16, focused #548CDA (DESIGN.md §6) -->
+    <style name="Widget.Gm.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">16dp</item>
+        <item name="boxCornerRadiusTopEnd">16dp</item>
+        <item name="boxCornerRadiusBottomStart">16dp</item>
+        <item name="boxCornerRadiusBottomEnd">16dp</item>
+        <item name="boxStrokeColor">@color/gm_focus</item>
+        <item name="hintTextColor">@color/gm_focus</item>
+        <item name="errorEnabled">true</item>
+    </style>
+
+    <!-- Auth primary button: 56dp navy pill, bold uppercase (DESIGN.md §6) -->
+    <style name="Widget.Gm.Button.Primary" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="cornerRadius">28dp</item>
+        <item name="backgroundTint">@color/gm_primary</item>
+        <item name="android:textColor">@color/gm_white</item>
+    </style>
 
     <style name="Text.Gm" parent="" />
     <style name="Text.Gm.Title">

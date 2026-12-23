@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Remapped to DESIGN.md §3 aqua tokens (same names; was an off-spec Tailwind palette) -->
 <resources>
-    <color name="gm_primary">#2563EB</color>
-    <color name="gm_primary_dark">#1E40AF</color>
-    <color name="gm_background">#F3F4F6</color>
-    <color name="gm_surface">#FFFFFF</color>
-    <color name="gm_text">#111827</color>
-    <color name="gm_muted">#6B7280</color>
-    <color name="gm_border">#D1D5DB</color>
-    <color name="gm_error">#DC2626</color>
-    <color name="gm_success">#16A34A</color>
+    <color name="gm_primary">#0E2340</color>        <!-- aqua_navy: primary action -->
+    <color name="gm_primary_dark">#214474</color>   <!-- aqua_navy_dark -->
+    <color name="gm_background">#F9FBFD</color>     <!-- aqua_bg -->
+    <color name="gm_surface">#FFFFFF</color>        <!-- aqua_surface -->
+    <color name="gm_text">#191B1C</color>           <!-- aqua_ink -->
+    <color name="gm_muted">#7B8285</color>          <!-- aqua_slate -->
+    <color name="gm_border">#9BA3A8</color>         <!-- aqua_border -->
+    <color name="gm_error">#D93025</color>          <!-- aqua_error -->
+    <color name="gm_success">#1F7A4D</color>        <!-- aqua_success -->
+    <color name="gm_focus">#548CDA</color>          <!-- aqua_blue: selection/focus -->
     <color name="gm_white">#FFFFFF</color>
 </resources>

@@ -1,5 +1,6 @@
 package com.aquatriage.module2_priority;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -11,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.R;
+import com.aquatriage.module3_tracking.ui.tracking.ReportDetailActivity;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -40,16 +42,37 @@ public final class AdminQueueFragment extends Fragment {
         countText = view.findViewById(R.id.priority_queue_count);
         emptyText = view.findViewById(R.id.priority_queue_empty);
 
-        // TODO(Module 3): open AdminTicketDetailActivity instead of showing a message.
-        adapter = new QueueTicketAdapter(ticket -> Snackbar.make(view,
-                getString(R.string.priority_demo_row_tapped, ticket.getId()),
-                Snackbar.LENGTH_SHORT).show());
+        adapter = new QueueTicketAdapter(this::openTicket);
         RecyclerView list = view.findViewById(R.id.priority_queue_list);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(adapter);
 
         departmentChips.setOnCheckedStateChangeListener((group, checkedIds) -> refresh());
         statusChips.setOnCheckedStateChangeListener((group, checkedIds) -> refresh());
+    }
+
+    /** Row tap: real reports open module 3 detail; sample tickets show a read-only summary. */
+    private void openTicket(Ticket ticket) {
+        View view = getView();
+        if (view == null) {
+            return;
+        }
+        String reportId = ticket.getReportId();
+        if (reportId != null && !reportId.isEmpty()) {
+            startActivity(ReportDetailActivity.createIntent(requireContext(), reportId));
+            return;
+        }
+        Context context = requireContext();
+        new androidx.appcompat.app.AlertDialog.Builder(context)
+                .setTitle(ticket.getLocationLabel())
+                .setMessage(android.text.TextUtils.join("\n", java.util.Arrays.asList(
+                        context.getString(R.string.m2_dialog_ticket_id, ticket.getId()),
+                        TicketDisplay.categoryAndDepartment(context, ticket),
+                        TicketDisplay.litres(context, ticket.getLitresPerDay()),
+                        TicketDisplay.meTooCount(context, ticket.getMeTooCount()),
+                        TicketDisplay.score(context, ticket))))
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     @Override

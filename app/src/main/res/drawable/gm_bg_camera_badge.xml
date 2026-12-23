@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camera upload badge: navy disc behind the white camera glyph -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <solid android:color="#B3214474" />
+    <stroke
+        android:width="2dp"
+        android:color="@color/gm_surface" />
+</shape>

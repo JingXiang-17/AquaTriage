@@ -1,6 +1,7 @@
 package com.aquatriage.module4_gamification;
 
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -14,6 +15,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.R;
+import com.aquatriage.module5_flood.FloodDashboardActivity;
 import com.github.mikephil.charting.charts.LineChart;
 import com.github.mikephil.charting.components.LimitLine;
 import com.github.mikephil.charting.components.XAxis;
@@ -80,6 +82,10 @@ public class CampusDashboardFragment extends Fragment {
 
         setUpTrendChart(view, stats.getLitresLostPerDay());
         setUpCampusMap(view);
+
+        // Flood Watch entry (module 5 add-on)
+        view.findViewById(R.id.m4_dashboard_flood_watch).setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), FloodDashboardActivity.class)));
 
         // Faculty / college breakdown
         int maxLoss = breakdown.isEmpty() ? 0 : breakdown.get(0).getLitresLostPerDay();

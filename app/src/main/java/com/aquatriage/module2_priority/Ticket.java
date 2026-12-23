@@ -1,5 +1,7 @@
 package com.aquatriage.module2_priority;
 
+import androidx.annotation.Nullable;
+
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -27,6 +29,8 @@ public final class Ticket {
     private final String reporterId;
     private final long createdAtMillis;
     private final Set<String> meTooUserIds;
+    @Nullable
+    private final String reportId;
 
     public Ticket(String id,
                   String locationId,
@@ -38,6 +42,25 @@ public final class Ticket {
                   String reporterId,
                   long createdAtMillis,
                   Collection<String> meTooUserIds) {
+        this(id, locationId, locationLabel, category, litresPerDay, department, status,
+                reporterId, createdAtMillis, meTooUserIds, null);
+    }
+
+    /**
+     * Full constructor: {@code reportId} links a ticket to the module 3 Firestore
+     * report that created it (null for demo/sample tickets with no backing report).
+     */
+    public Ticket(String id,
+                  String locationId,
+                  String locationLabel,
+                  String category,
+                  int litresPerDay,
+                  Department department,
+                  TicketStatus status,
+                  String reporterId,
+                  long createdAtMillis,
+                  Collection<String> meTooUserIds,
+                  @Nullable String reportId) {
         this.id = requireText(id, "id");
         this.locationId = requireText(locationId, "locationId");
         this.locationLabel = requireText(locationLabel, "locationLabel");
@@ -57,6 +80,7 @@ public final class Ticket {
             }
         }
         this.meTooUserIds = Collections.unmodifiableSet(voters);
+        this.reportId = reportId;
     }
 
     public String getId() {
@@ -103,6 +127,12 @@ public final class Ticket {
         return meTooUserIds.size();
     }
 
+    /** Firestore report id backing this ticket, or null for sample tickets. */
+    @Nullable
+    public String getReportId() {
+        return reportId;
+    }
+
     public boolean isActive() {
         return status.isActive();
     }
@@ -117,13 +147,13 @@ public final class Ticket {
         Set<String> voters = new LinkedHashSet<>(meTooUserIds);
         voters.add(requireText(userId, "userId"));
         return new Ticket(id, locationId, locationLabel, category, litresPerDay,
-                department, status, reporterId, createdAtMillis, voters);
+                department, status, reporterId, createdAtMillis, voters, reportId);
     }
 
     /** Returns a copy with a different status (used by Module 3 / demo data). */
     public Ticket withStatus(TicketStatus newStatus) {
         return new Ticket(id, locationId, locationLabel, category, litresPerDay,
-                department, newStatus, reporterId, createdAtMillis, meTooUserIds);
+                department, newStatus, reporterId, createdAtMillis, meTooUserIds, reportId);
     }
 
     private static String requireText(String value, String name) {

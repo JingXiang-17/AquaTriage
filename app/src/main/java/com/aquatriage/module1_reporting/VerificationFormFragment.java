@@ -14,6 +14,11 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.aquatriage.R;
+import com.aquatriage.module2_priority.Department;
+import com.aquatriage.module2_priority.InMemoryTicketRepository;
+import com.aquatriage.module2_priority.Ticket;
+import com.aquatriage.module2_priority.TicketRepositoryProvider;
+import com.aquatriage.module2_priority.TicketStatus;
 import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
@@ -115,24 +120,37 @@ public class VerificationFormFragment extends Fragment {
         submit.setEnabled(false);
         try {
             FirebaseAuth auth = FirebaseAuth.getInstance();
-            if (auth.getCurrentUser() == null) throw new IllegalStateException("Sign in before submitting this report.");
             String reportId = UUID.randomUUID().toString();
-            Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
-            FirebaseStorage storage = FirebaseStorage.getInstance();
-            com.google.firebase.storage.StorageReference ref = storage.getReference().child("reports/" + reportId);
-            com.google.android.gms.tasks.Task<?> photoTask = photo == null ? Tasks.forResult(null)
-                    : ref.child("door-sign.jpg").putFile(photo);
-            com.google.android.gms.tasks.Task<?> videoTask = video == null ? Tasks.forResult(null)
-                    : ref.child("fault-video.mp4").putFile(video);
-            Tasks.whenAllSuccess(photoTask, videoTask).addOnSuccessListener(ignored -> writeReport(reportId, auth, submit))
-                    .addOnFailureListener(error -> fail(submit, error));
+            if (auth.getCurrentUser() == null) {
+                // Session may have failed earlier (e.g. offline at login): retry once, then submit.
+                auth.signInAnonymously()
+                        .addOnSuccessListener(ignored -> beginUpload(reportId, auth, submit))
+                        .addOnFailureListener(error -> fail(submit, error));
+                return;
+            }
+            beginUpload(reportId, auth, submit);
         } catch (Exception error) { fail(submit, error); }
+    }
+
+    private void beginUpload(String reportId, FirebaseAuth auth, MaterialButton submit) {
+        Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
+        FirebaseStorage storage = FirebaseStorage.getInstance();
+        com.google.firebase.storage.StorageReference ref = storage.getReference().child("reports/" + reportId);
+        com.google.android.gms.tasks.Task<?> photoTask = photo == null ? Tasks.forResult(null)
+                : ref.child("door-sign.jpg").putFile(photo);
+        com.google.android.gms.tasks.Task<?> videoTask = video == null ? Tasks.forResult(null)
+                : ref.child("fault-video.mp4").putFile(video);
+        Tasks.whenAllSuccess(photoTask, videoTask).addOnSuccessListener(ignored -> writeReport(reportId, auth, submit))
+                .addOnFailureListener(error -> fail(submit, error));
     }
 
     private void writeReport(String reportId, FirebaseAuth auth, MaterialButton submit) {
         Map<String, Object> report = new HashMap<>();
         report.put("reportId", reportId);
         report.put("reporterId", auth.getCurrentUser().getUid());
+        // Module 3's model and My Reports query key on these two fields.
+        report.put("reporterUid", auth.getCurrentUser().getUid());
+        report.put("subscriberUids", java.util.Collections.singletonList(auth.getCurrentUser().getUid()));
         report.put("role", "student");
         report.put("faculty", flow.getFaculty());
         report.put("building", flow.getBuilding());
@@ -150,9 +168,60 @@ public class VerificationFormFragment extends Fragment {
         report.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
         FirebaseFirestore.getInstance().collection("reports").document(reportId).set(report)
                 .addOnSuccessListener(unused -> {
+                    createQueueTicket(reportId, auth);
                     deleteTemporaryMedia();
                     ((ReportingActivity) requireActivity()).show(SubmissionSuccessFragment.create(reportId), false);
                 }).addOnFailureListener(error -> fail(submit, error));
+    }
+
+    /**
+     * Bridges the submitted report into module 2's admin queue (in-memory ticket
+     * carrying the Firestore reportId). Best-effort: a queue failure must never
+     * block or fail the successful report submission.
+     */
+    private void createQueueTicket(String reportId, FirebaseAuth auth) {
+        try {
+            String locationId = flow.getLocationId();
+            if (locationId == null || locationId.trim().isEmpty()) {
+                // No AI-detected location id (manual path): derive a stable one from the form.
+                locationId = (flow.getBuilding() + "-" + flow.getRoom()).trim().toUpperCase()
+                        .replaceAll("\\s+", "-");
+            }
+            if (locationId.isEmpty()) {
+                return;
+            }
+            double litres = flow.getResult() == null ? 0d : flow.getResult().estimatedLitresPerDay;
+            String locationLabel = (flow.getBuilding() + (flow.getRoom().isEmpty() ? "" : " · " + flow.getRoom())).trim();
+            if (locationLabel.isEmpty()) {
+                locationLabel = locationId;
+            }
+            Ticket ticket = new Ticket(
+                    "T-" + reportId.substring(0, Math.min(8, reportId.length())).toUpperCase(),
+                    locationId, locationLabel,
+                    flow.getCategory().isEmpty() ? "Water leak" : flow.getCategory(),
+                    (int) Math.max(0, Math.round(litres)),
+                    departmentOf(flow.getDepartment()),
+                    TicketStatus.PENDING,
+                    auth.getCurrentUser().getUid(),
+                    System.currentTimeMillis(),
+                    null,
+                    reportId);
+            InMemoryTicketRepository queueRepository = (InMemoryTicketRepository) TicketRepositoryProvider.get();
+            queueRepository.save(ticket);
+        } catch (Exception error) {
+            android.util.Log.w("AquaTriage-M1", "Queue ticket could not be created.", error);
+        }
+    }
+
+    private static Department departmentOf(String receivingDepartment) {
+        if (receivingDepartment == null) return Department.JPPHB;
+        String normalized = receivingDepartment.trim().toUpperCase().replace(' ', '_').replace('-', '_');
+        for (Department department : Department.values()) {
+            if (normalized.contains(department.name())) {
+                return department;
+            }
+        }
+        return Department.JPPHB;
     }
 
     private void deleteTemporaryMedia() {

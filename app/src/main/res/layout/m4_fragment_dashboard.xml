@@ -29,6 +29,17 @@
             android:textColor="@color/aqua_charcoal"
             android:textSize="16sp" />
 
+        <!-- Flood Watch entry (module 5 add-on, DESIGN.md §14.9) -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/m4_dashboard_flood_watch"
+            style="@style/Widget.AquaTriage.Button.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginBottom="24dp"
+            android:text="@string/gm_home_flood_watch"
+            app:icon="@drawable/ic_location"
+            app:iconGravity="textStart" />
+
         <!-- Total water lost (amber = warning, DESIGN.md §6) -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"

@@ -22,7 +22,12 @@ import androidx.room.PrimaryKey;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
 
+import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.R;
+import com.aquatriage.module2_priority.DuplicateCheckBottomSheet;
+import com.aquatriage.module2_priority.Ticket;
+import com.aquatriage.module2_priority.TicketRepository;
+import com.aquatriage.module2_priority.TicketRepositoryProvider;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
@@ -129,7 +134,8 @@ public class AiProcessingFragment extends Fragment {
                     flow.setFlowClass(result.flowClass == null ? "" : result.flowClass);
                     flow.setDepartment(result.receivingDepartment == null ? "" : result.receivingDepartment);
                     flow.setDescription(result.description == null ? "" : result.description);
-                    ((ReportingActivity) requireActivity()).show(new VerificationFormFragment(), false);
+                    flow.setLocationId(result.locationId);
+                    continueAfterDuplicateCheck();
                 } else {
                     android.util.Log.e("AquaTriage-M1", "AI proxy returned HTTP " + response.code());
                     showVerificationFallback();
@@ -153,6 +159,86 @@ public class AiProcessingFragment extends Fragment {
     private void showVerificationFallback() {
         if (!isAdded()) return;
         Toast.makeText(requireContext(), R.string.ai_service_error, Toast.LENGTH_LONG).show();
+        ((ReportingActivity) requireActivity()).show(new VerificationFormFragment(), false);
+    }
+
+    /**
+     * NAVIGATION.md §4: after AI triage, check module 2 for an open ticket at the
+     * detected location — show the duplicate sheet if one exists, otherwise go
+     * straight to the verification form.
+     */
+    private void continueAfterDuplicateCheck() {
+        ReportFlowViewModel flow = ((ReportingActivity) requireActivity()).flow();
+        String locationId = flow.getLocationId();
+        if (locationId == null || locationId.trim().isEmpty()) {
+            showVerificationForm();
+            return;
+        }
+        TicketRepositoryProvider.get().getActiveTicketsAtLocation(locationId,
+                new TicketRepository.Callback<java.util.List<Ticket>>() {
+                    @Override public void onSuccess(java.util.List<Ticket> tickets) {
+                        if (!isAdded()) return;
+                        if (tickets != null && !tickets.isEmpty()) {
+                            showDuplicateSheet(tickets.get(0));
+                        } else {
+                            showVerificationForm();
+                        }
+                    }
+                    @Override public void onError(Exception error) {
+                        // The queue is best-effort: never trap the user in the flow.
+                        android.util.Log.e("AquaTriage-M1", "Duplicate check failed.", error);
+                        if (isAdded()) showVerificationForm();
+                    }
+                });
+    }
+
+    private void showDuplicateSheet(Ticket ticket) {
+        String userId = FirebaseSession.currentUid();
+        if (userId == null) {
+            userId = "anonymous-reporter";
+        }
+        androidx.fragment.app.FragmentManager fm = getParentFragmentManager();
+        // Same-lifecycle listener registration: the sheet reports on the activity FM.
+        // Guarded by tag so a repeated AI result never stacks two listeners.
+        if (fm.findFragmentByTag(DuplicateCheckBottomSheet.TAG) == null) {
+            fm.setFragmentResultListener(DuplicateCheckBottomSheet.RESULT_KEY, this,
+                    (requestKey, result) -> handleDuplicateResult(result));
+        }
+        DuplicateCheckBottomSheet.newInstance(ticket.getId(), userId)
+                .show(fm, DuplicateCheckBottomSheet.TAG);
+    }
+
+    private void handleDuplicateResult(Bundle result) {
+        if (!isAdded()) return;
+        String action = result.getString(DuplicateCheckBottomSheet.RESULT_ACTION);
+        if (DuplicateCheckBottomSheet.ACTION_ME_TOO.equals(action)) {
+            // Upvote recorded: the temporary media is no longer needed.
+            deleteTemporaryMedia();
+            String outcome = result.getString(DuplicateCheckBottomSheet.RESULT_OUTCOME, "");
+            ((ReportingActivity) requireActivity())
+                    .show(SubmissionSuccessFragment.createUpvoteRecorded(outcome), false);
+        } else {
+            // Different issue (or anything unexpected): continue as a new ticket.
+            showVerificationForm();
+        }
+    }
+
+    private void deleteTemporaryMedia() {
+        ReportFlowViewModel flow = ((ReportingActivity) requireActivity()).flow();
+        deleteFile(flow.getPhotoUri());
+        deleteFile(flow.getVideoUri());
+    }
+
+    private void deleteFile(Uri uri) {
+        if (uri != null && "file".equals(uri.getScheme())) {
+            File file = new File(uri.getPath());
+            if (file.isFile() && !file.delete()) {
+                android.util.Log.w("AquaTriage-M1", "Could not delete temporary media: " + file);
+            }
+        }
+    }
+
+    private void showVerificationForm() {
         ((ReportingActivity) requireActivity()).show(new VerificationFormFragment(), false);
     }
 

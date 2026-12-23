@@ -52,6 +52,15 @@ final class FloodCampusMap {
         void onZoneTapped(FloodZone zone);
     }
 
+    /**
+     * Recentres the map on the given position (recenter button behaviour).
+     * Always resets the zoom to the street level, like Google Maps' recenter.
+     */
+    static void centerOn(MapView mapView, double latitude, double longitude) {
+        mapView.getController().animateTo(
+                new GeoPoint(latitude, longitude), 16.5, null);
+    }
+
     static void setUp(MapView mapView, List<FloodZone> zones,
                       List<FloodObservation> observations,
                       Map<String, FloodForecast> forecasts, ZoneTapListener listener) {
@@ -71,7 +80,7 @@ final class FloodCampusMap {
             FloodForecast forecast = forecasts.get(zone.id);
             FloodRiskCalculator.RiskLevel level = FloodRiskCalculator.zoneRiskLevel(
                     zone, forecast, observations);
-            addZoneCircle(mapView, context, zone, level, listener);
+            addZoneCircle(mapView, context, zone, level, null); // map taps never navigate
         }
 
         for (FloodObservation observation : observations) {
@@ -155,6 +164,106 @@ final class FloodCampusMap {
         if (mapView != null) {
             mapView.onDetach();
         }
+    }
+
+    /**
+     * Shows / moves the persistent "my location" dot (Google Maps style: blue dot
+     * with white ring + accuracy circle). Call whenever a GPS fix arrives; the
+     * marker instance is reused so the dot stays on the map until removed.
+     */
+    static void showMyLocation(MapView mapView, double latitude, double longitude,
+                               float accuracyMeters) {
+        Context context = mapView.getContext();
+        GeoPoint position = new GeoPoint(latitude, longitude);
+
+        // Reuse the existing dot marker if present
+        Marker dot = findMyLocationMarker(mapView);
+        if (dot == null) {
+            dot = new Marker(mapView);
+            dot.setId(MY_LOCATION_MARKER_ID);
+            mapView.getOverlays().add(dot);
+        }
+
+        int blue = ContextCompat.getColor(context, R.color.m3_aqua_blue_strong);
+        int white = ContextCompat.getColor(context, R.color.white);
+
+        // Blue dot with white ring, drawn into a Bitmap so the marker icon has a
+        // real intrinsic size (osmdroid cannot draw plain ShapeDrawables).
+        int sizePx = (int) (24 * context.getResources().getDisplayMetrics().density);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(blue);
+        canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx * 0.35f, fill);
+        android.graphics.Paint ring = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        ring.setColor(white);
+        ring.setStyle(android.graphics.Paint.Style.STROKE);
+        ring.setStrokeWidth(sizePx * 0.09f);
+        canvas.drawCircle(sizePx / 2f, sizePx / 2f, sizePx * 0.42f, ring);
+        android.graphics.drawable.BitmapDrawable icon =
+                new android.graphics.drawable.BitmapDrawable(context.getResources(), bitmap);
+        icon.setBounds(0, 0, sizePx, sizePx);
+        dot.setIcon(icon);
+        dot.setPanToView(false);
+        dot.setPosition(position);
+        dot.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER);
+        dot.setEnabled(true);
+        dot.setDraggable(false);
+
+        // Accuracy circle in translucent blue
+        Polygon accuracy = findAccuracyCircle(mapView);
+        if (accuracy == null) {
+            accuracy = new Polygon(mapView);
+            accuracy.setId(MY_LOCATION_ACCURACY_ID);
+            accuracy.getFillPaint().setColor(ColorUtils.setAlphaComponent(blue, 60));
+            accuracy.getOutlinePaint().setColor(ColorUtils.setAlphaComponent(blue, 160));
+            accuracy.getOutlinePaint().setStrokeWidth(2f);
+            accuracy.getOutlinePaint().setPathEffect(null); // solid, unlike zone circles
+            mapView.getOverlays().add(accuracy);
+        }
+        if (accuracyMeters > 0f) {
+            accuracy.setPoints(Polygon.pointsAsCircle(position, accuracyMeters));
+            accuracy.setVisible(true);
+        } else {
+            accuracy.setVisible(false);
+        }
+
+        mapView.invalidate();
+    }
+
+    /** Removes the "my location" dot and its accuracy circle (e.g. on role change). */
+    static void clearMyLocation(MapView mapView) {
+        mapView.getOverlays().removeIf(overlay ->
+                overlay instanceof org.osmdroid.views.overlay.OverlayWithIW
+                        && (MY_LOCATION_MARKER_ID.equals(
+                                ((org.osmdroid.views.overlay.OverlayWithIW) overlay).getId())
+                        || MY_LOCATION_ACCURACY_ID.equals(
+                                ((org.osmdroid.views.overlay.OverlayWithIW) overlay).getId())));
+        mapView.invalidate();
+    }
+
+    private static final String MY_LOCATION_MARKER_ID = "m5_my_location_marker";
+    private static final String MY_LOCATION_ACCURACY_ID = "m5_my_location_accuracy";
+
+    private static Marker findMyLocationMarker(MapView mapView) {
+        for (org.osmdroid.views.overlay.Overlay overlay : mapView.getOverlays()) {
+            if (overlay instanceof Marker && MY_LOCATION_MARKER_ID.equals(
+                    ((Marker) overlay).getId())) {
+                return (Marker) overlay;
+            }
+        }
+        return null;
+    }
+
+    private static Polygon findAccuracyCircle(MapView mapView) {
+        for (org.osmdroid.views.overlay.Overlay overlay : mapView.getOverlays()) {
+            if (overlay instanceof Polygon && MY_LOCATION_ACCURACY_ID.equals(
+                    ((Polygon) overlay).getId())) {
+                return (Polygon) overlay;
+            }
+        }
+        return null;
     }
 
     // ---------- Overlays ----------

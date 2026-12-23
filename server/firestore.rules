@@ -11,5 +11,12 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false;
     }
+    // Defect reports (module 1 writes, module 3 reads): any signed-in client,
+    // matching the anonymous-session prototype. Community "me too" votes and
+    // admin status changes also come through client updates.
+    match /reports/{reportId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
   }
 }
