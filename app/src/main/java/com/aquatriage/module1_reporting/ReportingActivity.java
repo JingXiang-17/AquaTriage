@@ -49,6 +49,8 @@ public class ReportingActivity extends AppCompatActivity {
     public void show(Fragment fragment, boolean addToBackStack, Bundle args) {
         if (args != null) fragment.setArguments(args);
         com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.reporting_toolbar);
+        toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+        toolbar.setNavigationContentDescription(R.string.report_cancel);
         toolbar.setNavigationOnClickListener(v -> finish());
         toolbar.setVisibility(
                 fragment instanceof DoorSignCameraFragment || fragment instanceof FaultVideoCameraFragment

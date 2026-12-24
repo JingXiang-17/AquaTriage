@@ -108,15 +108,37 @@ public class VerificationFormFragment extends Fragment {
                 ? "" : wrapper.getEditText().getText().toString().trim();
     }
 
+    private boolean validateRequiredFields(View root) {
+        int[] requiredInputs = {
+                R.id.faculty_input, R.id.building_input, R.id.room_input, R.id.category_input
+        };
+        TextInputLayout firstInvalid = null;
+        for (int id : requiredInputs) {
+            TextInputLayout input = root.findViewById(id);
+            boolean valid = input != null && input.getEditText() != null
+                    && input.getEditText().getText() != null
+                    && !input.getEditText().getText().toString().trim().isEmpty();
+            if (input != null) input.setError(valid ? null : getString(R.string.report_required_field));
+            if (!valid && firstInvalid == null) firstInvalid = input;
+        }
+        if (firstInvalid != null) {
+            if (firstInvalid.getEditText() != null) firstInvalid.getEditText().requestFocus();
+            return false;
+        }
+        return true;
+    }
+
     private void submit() {
-        flow.setFaculty(value(requireView(), R.id.faculty_input));
-        flow.setBuilding(value(requireView(), R.id.building_input));
-        flow.setRoom(value(requireView(), R.id.room_input));
-        flow.setCategory(value(requireView(), R.id.category_input));
-        flow.setFlowClass(value(requireView(), R.id.flow_input));
-        flow.setDepartment(value(requireView(), R.id.department_input));
-        flow.setDescription(value(requireView(), R.id.description_input));
-        MaterialButton submit = requireView().findViewById(R.id.submit_report_button);
+        View root = getView();
+        if (root == null || !validateRequiredFields(root)) return;
+        flow.setFaculty(value(root, R.id.faculty_input));
+        flow.setBuilding(value(root, R.id.building_input));
+        flow.setRoom(value(root, R.id.room_input));
+        flow.setCategory(value(root, R.id.category_input));
+        flow.setFlowClass(value(root, R.id.flow_input));
+        flow.setDepartment(value(root, R.id.department_input));
+        flow.setDescription(value(root, R.id.description_input));
+        MaterialButton submit = root.findViewById(R.id.submit_report_button);
         submit.setEnabled(false);
         try {
             FirebaseAuth auth = FirebaseAuth.getInstance();
@@ -133,24 +155,35 @@ public class VerificationFormFragment extends Fragment {
     }
 
     private void beginUpload(String reportId, FirebaseAuth auth, MaterialButton submit) {
-        Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
-        FirebaseStorage storage = FirebaseStorage.getInstance();
-        com.google.firebase.storage.StorageReference ref = storage.getReference().child("reports/" + reportId);
-        com.google.android.gms.tasks.Task<?> photoTask = photo == null ? Tasks.forResult(null)
-                : ref.child("door-sign.jpg").putFile(photo);
-        com.google.android.gms.tasks.Task<?> videoTask = video == null ? Tasks.forResult(null)
-                : ref.child("fault-video.mp4").putFile(video);
-        Tasks.whenAllSuccess(photoTask, videoTask).addOnSuccessListener(ignored -> writeReport(reportId, auth, submit))
-                .addOnFailureListener(error -> fail(submit, error));
+        try {
+            Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
+            FirebaseStorage storage = FirebaseStorage.getInstance();
+            com.google.firebase.storage.StorageReference ref = storage.getReference().child("reports/" + reportId);
+            com.google.android.gms.tasks.Task<?> photoTask = photo == null ? Tasks.forResult(null)
+                    : ref.child("door-sign.jpg").putFile(photo);
+            com.google.android.gms.tasks.Task<?> videoTask = video == null ? Tasks.forResult(null)
+                    : ref.child("fault-video.mp4").putFile(video);
+            Tasks.whenAllSuccess(photoTask, videoTask)
+                    .addOnSuccessListener(ignored -> writeReport(reportId, auth, submit))
+                    .addOnFailureListener(error -> fail(submit, error));
+        } catch (Exception error) {
+            fail(submit, error);
+        }
     }
 
     private void writeReport(String reportId, FirebaseAuth auth, MaterialButton submit) {
+        com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
+        if (user == null) {
+            fail(submit, new IllegalStateException("Sign-in expired. Please try submitting again."));
+            return;
+        }
+        String reporterUid = user.getUid();
         Map<String, Object> report = new HashMap<>();
         report.put("reportId", reportId);
-        report.put("reporterId", auth.getCurrentUser().getUid());
+        report.put("reporterId", reporterUid);
         // Module 3's model and My Reports query key on these two fields.
-        report.put("reporterUid", auth.getCurrentUser().getUid());
-        report.put("subscriberUids", java.util.Collections.singletonList(auth.getCurrentUser().getUid()));
+        report.put("reporterUid", reporterUid);
+        report.put("subscriberUids", java.util.Collections.singletonList(reporterUid));
         report.put("role", "student");
         report.put("faculty", flow.getFaculty());
         report.put("building", flow.getBuilding());
@@ -162,15 +195,21 @@ public class VerificationFormFragment extends Fragment {
         report.put("description", flow.getDescription());
         report.put("latitude", flow.getLocation() == null ? null : flow.getLocation().getLatitude());
         report.put("longitude", flow.getLocation() == null ? null : flow.getLocation().getLongitude());
-        report.put("photoStoragePath", "reports/" + reportId + "/door-sign.jpg");
-        report.put("videoStoragePath", "reports/" + reportId + "/fault-video.mp4");
+        if (flow.getPhotoUri() != null) {
+            report.put("photoStoragePath", "reports/" + reportId + "/door-sign.jpg");
+        }
+        if (flow.getVideoUri() != null) {
+            report.put("videoStoragePath", "reports/" + reportId + "/fault-video.mp4");
+        }
         report.put("status", "Pending");
         report.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
         FirebaseFirestore.getInstance().collection("reports").document(reportId).set(report)
                 .addOnSuccessListener(unused -> {
-                    createQueueTicket(reportId, auth);
+                    createQueueTicket(reportId, reporterUid);
                     deleteTemporaryMedia();
-                    ((ReportingActivity) requireActivity()).show(SubmissionSuccessFragment.create(reportId), false);
+                    if (isAdded() && getActivity() instanceof ReportingActivity) {
+                        ((ReportingActivity) getActivity()).show(SubmissionSuccessFragment.create(reportId), false);
+                    }
                 }).addOnFailureListener(error -> fail(submit, error));
     }
 
@@ -179,7 +218,7 @@ public class VerificationFormFragment extends Fragment {
      * carrying the Firestore reportId). Best-effort: a queue failure must never
      * block or fail the successful report submission.
      */
-    private void createQueueTicket(String reportId, FirebaseAuth auth) {
+    private void createQueueTicket(String reportId, String reporterUid) {
         try {
             String locationId = flow.getLocationId();
             if (locationId == null || locationId.trim().isEmpty()) {
@@ -202,7 +241,7 @@ public class VerificationFormFragment extends Fragment {
                     (int) Math.max(0, Math.round(litres)),
                     departmentOf(flow.getDepartment()),
                     TicketStatus.PENDING,
-                    auth.getCurrentUser().getUid(),
+                    reporterUid,
                     System.currentTimeMillis(),
                     null,
                     reportId);
@@ -229,7 +268,10 @@ public class VerificationFormFragment extends Fragment {
     }
     private void delete(Uri uri) { if (uri != null && "file".equals(uri.getScheme())) new File(uri.getPath()).delete(); }
     private void fail(MaterialButton button, Exception error) {
-        button.setEnabled(true);
-        Toast.makeText(requireContext(), getString(R.string.submit_failed, error.getMessage() == null ? "" : error.getMessage()), Toast.LENGTH_LONG).show();
+        if (button != null) button.setEnabled(true);
+        android.content.Context context = getContext();
+        if (!isAdded() || context == null) return;
+        String details = error == null || error.getMessage() == null ? "" : error.getMessage();
+        Toast.makeText(context, context.getString(R.string.submit_failed, details), Toast.LENGTH_LONG).show();
     }
 }

@@ -51,6 +51,8 @@
     <string name="retake_photo">RETAKE PHOTO</string>
     <string name="retake_video">RETAKE VIDEO</string>
     <string name="submit_report">SUBMIT REPORT</string>
+    <string name="report_cancel">Cancel report</string>
+    <string name="report_required_field">Please complete this field.</string>
     <string name="litres_per_day">≈ %.0f L/day</string>
     <string name="zero_water_loss">0 L/day</string>
     <string name="estimate_pending">AI estimate unavailable</string>
