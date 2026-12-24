@@ -24,10 +24,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="4dp"
             android:text="@string/dashboard_screen_subtitle"
             android:textColor="@color/aqua_charcoal"
             android:textSize="16sp" />
+
+
+        <TextView
+            android:id="@+id/m4_dashboard_source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:textColor="@color/aqua_charcoal"
+            android:textSize="13sp"
+            android:textStyle="italic" />
 
         <!-- Flood Watch entry (module 5 add-on, DESIGN.md §14.9) -->
         <com.google.android.material.button.MaterialButton

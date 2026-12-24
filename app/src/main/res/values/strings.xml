@@ -136,6 +136,12 @@
     <!-- Module 4: Dashboard -->
     <string name="dashboard_screen_title">Campus water</string>
     <string name="dashboard_screen_subtitle">Impact of reports across UM</string>
+    <string name="dashboard_source_sample">Sample data · no live reports yet</string>
+    <plurals name="dashboard_source_live">
+        <item quantity="one">Live · %d report</item>
+        <item quantity="other">Live · %d reports</item>
+    </plurals>
+    <string name="dashboard_faculty_unknown">Other</string>
     <string name="dashboard_kpi_lost_label">Estimated water lost</string>
     <string name="dashboard_kpi_lost_value">%1$,d L/day</string>
     <string name="dashboard_kpi_lost_caption">From all active leak reports</string>
@@ -163,7 +169,7 @@
     <string name="dashboard_chart_target">Target %1$,d</string>
     <string name="dashboard_chart_description">Line chart of water lost per day over 8 weeks. Now %1$,d L/day; target %2$,d L/day.</string>
     <string name="dashboard_map_title">Campus map</string>
-    <string name="dashboard_map_caption">Active defects and flood risk zones (placeholder locations)</string>
+    <string name="dashboard_map_caption">Active defects and flood risk zones</string>
     <string name="dashboard_map_zone_title">%1$s · %2$s risk</string>
     <string name="dashboard_risk_low">Low</string>
     <string name="dashboard_risk_elevated">Elevated</string>

@@ -14,8 +14,12 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.R;
 import com.aquatriage.module5_flood.FloodDashboardActivity;
+import com.aquatriage.module5_flood.FloodRiskCalculator;
+import com.aquatriage.module5_flood.FloodWatch;
+import com.aquatriage.module5_flood.FloodZone;
 import com.github.mikephil.charting.charts.LineChart;
 import com.github.mikephil.charting.components.LimitLine;
 import com.github.mikephil.charting.components.XAxis;
@@ -25,6 +29,8 @@ import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter;
 import com.github.mikephil.charting.formatter.ValueFormatter;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.config.IConfigurationProvider;
@@ -36,17 +42,23 @@ import org.osmdroid.views.overlay.infowindow.InfoWindow;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.CopyrightOverlay;
 import org.osmdroid.views.overlay.Marker;
+import org.osmdroid.views.overlay.Overlay;
 import org.osmdroid.views.overlay.Polygon;
 
 import java.io.File;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
-/** Campus Water Dashboard tab (NAVIGATION.md §3.1). */
+/**
+ * Campus Water Dashboard tab (NAVIGATION.md §3.1).
+ */
 public class CampusDashboardFragment extends Fragment {
 
     private MapView mapView;
+    private final List<Overlay> defectPins = new ArrayList<>(); // removed and redrawn when real data arrives
+    private int zoneCount;
 
     public CampusDashboardFragment() {
         super(R.layout.m4_fragment_dashboard);
@@ -68,24 +80,94 @@ public class CampusDashboardFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        List<FacultyBreakdown> breakdown = M4FakeData.createBreakdown();
+        // Flood Watch entry (module 5 add-on)
+        view.findViewById(R.id.m4_dashboard_flood_watch).setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), FloodDashboardActivity.class)));
+
+        setUpCampusMap(view);
+
+        // Sample data first, so the screen is never empty; real reports replace it when they load.
+        showData(view, M4FakeData.createBreakdown(), M4FakeData.LITRES_SAVED,
+                M4FakeData.createMapDefects(), -1);
+        loadReports();
+    }
+
+    // ---------- Real reports ----------
+
+    /**
+     * Reads every report from Module 1's "reports" collection.
+     */
+    private void loadReports() {
+        if (FirebaseSession.currentUid() == null) {
+            return; // not signed in to Firebase; keep the sample data
+        }
+        FirebaseFirestore.getInstance().collection("reports")
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    View view = getView();
+                    if (view == null || snapshot.isEmpty()) {
+                        return; // screen closed, or no reports yet: keep the sample data
+                    }
+                    List<ReportSummary> reports = new ArrayList<>();
+                    for (DocumentSnapshot report : snapshot.getDocuments()) {
+                        reports.add(toSummary(report));
+                    }
+                    showData(view,
+                            ReportStats.byFaculty(reports, getString(R.string.dashboard_faculty_unknown)),
+                            ReportStats.litresSavedPerDay(reports),
+                            ReportStats.activePins(reports),
+                            reports.size());
+                });
+    }
+
+    private ReportSummary toSummary(DocumentSnapshot report) {
+        Double litres = report.getDouble("estimatedLitresPerDay");
+        String building = report.getString("building");
+        String room = report.getString("room");
+        String place = building == null ? "" : building.trim();
+        if (room != null && !room.trim().isEmpty()) {
+            place = place.isEmpty() ? room.trim() : place + " · " + room.trim();
+        }
+        if (place.isEmpty()) {
+            place = getString(R.string.rewards_log_water_fault);
+        }
+        return new ReportSummary(
+                report.getString("faculty"),
+                place,
+                litres == null ? 0 : (int) Math.round(litres),
+                ReportStats.isResolved(report.getString("status")),
+                report.getDouble("latitude"),
+                report.getDouble("longitude"));
+    }
+
+    // ---------- Screen data ----------
+
+    /**
+     * Fills the KPI cards, chart, breakdown list and map pins.
+     * reportCount is -1 for sample data, otherwise the number of real reports.
+     */
+    private void showData(View view, List<FacultyBreakdown> breakdown, int litresSaved,
+                          List<MapDefect> pins, int reportCount) {
         breakdown.sort((a, b) -> Integer.compare(b.getLitresLostPerDay(), a.getLitresLostPerDay())); // highest loss first
 
         // KPI totals are calculated from the breakdown so the cards and list always match
-        CampusStats stats = CampusStats.fromBreakdown(breakdown, M4FakeData.LITRES_SAVED);
+        CampusStats stats = CampusStats.fromBreakdown(breakdown, litresSaved);
         TextView lostValue = view.findViewById(R.id.m4_dashboard_lost_value);
         TextView savedValue = view.findViewById(R.id.m4_dashboard_saved_value);
         TextView activeValue = view.findViewById(R.id.m4_dashboard_active_value);
         lostValue.setText(getString(R.string.dashboard_kpi_lost_value, stats.getLitresLostPerDay()));
-        savedValue.setText(getString(R.string.dashboard_kpi_saved_value, stats.getLitresSaved()));
+        savedValue.setText(getString(reportCount < 0
+                ? R.string.dashboard_kpi_saved_value
+                : R.string.dashboard_kpi_lost_value, stats.getLitresSaved())); // real data is per day
         activeValue.setText(getString(R.string.dashboard_kpi_active_value, stats.getActiveDefects()));
 
-        setUpTrendChart(view, stats.getLitresLostPerDay());
-        setUpCampusMap(view);
+        TextView source = view.findViewById(R.id.m4_dashboard_source);
+        source.setText(reportCount < 0
+                ? getString(R.string.dashboard_source_sample)
+                : getResources().getQuantityString(R.plurals.dashboard_source_live, reportCount, reportCount));
 
-        // Flood Watch entry (module 5 add-on)
-        view.findViewById(R.id.m4_dashboard_flood_watch).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), FloodDashboardActivity.class)));
+        setUpTrendChart(view, stats.getLitresLostPerDay());
+        showDefectPins(pins);
 
         // Faculty / college breakdown
         int maxLoss = breakdown.isEmpty() ? 0 : breakdown.get(0).getLitresLostPerDay();
@@ -108,7 +190,7 @@ public class CampusDashboardFragment extends Fragment {
             points.add(new Entry(i, weekly[i]));
             boolean isLast = i == weekly.length - 1;
             labels.add(isLast ? getString(R.string.dashboard_chart_now)
-                              : getString(R.string.dashboard_chart_week, i + 1));
+                    : getString(R.string.dashboard_chart_week, i + 1));
         }
 
         int navy = ContextCompat.getColor(requireContext(), R.color.aqua_navy);
@@ -141,6 +223,7 @@ public class CampusDashboardFragment extends Fragment {
         xAxis.setValueFormatter(new IndexAxisValueFormatter(labels));
 
         YAxis yAxis = chart.getAxisLeft();
+        yAxis.removeAllLimitLines(); // this method can run twice (sample, then real data)
         yAxis.setAxisMinimum(0f);
         yAxis.setTextColor(charcoal);
         yAxis.setGridColor(gridGrey);
@@ -178,18 +261,26 @@ public class CampusDashboardFragment extends Fragment {
             return false;
         });
 
-        // Flood zones are added first so defect pins are drawn on top
-        List<FloodZoneCircle> zones = M4FakeData.createFloodZones();
-        for (FloodZoneCircle zone : zones) {
+        // Real flood zones and their risk come from Module 5, drawn under the defect pins
+        FloodWatch floodWatch = new FloodWatch(requireContext());
+        List<FloodZone> zones = floodWatch.zones();
+        zoneCount = zones.size();
+        Map<String, FloodRiskCalculator.RiskLevel> risks = floodWatch.riskByZone();
+        for (FloodZone zone : zones) {
             Polygon circle = new Polygon(mapView);
             circle.setPoints(Polygon.pointsAsCircle(
-                    new GeoPoint(zone.getLatitude(), zone.getLongitude()), zone.getRadiusMetres()));
+                    new GeoPoint(zone.latitude, zone.longitude), zone.radiusMeters));
+
+            FloodRiskCalculator.RiskLevel risk = risks.get(zone.id);
+            if (risk == null) {
+                risk = FloodRiskCalculator.RiskLevel.LOW;
+            }
 
             // Risk colours from DESIGN.md §15
             int fill;
             int outline;
             int riskLabel;
-            switch (zone.getRisk()) {
+            switch (risk) {
                 case CRITICAL:
                     fill = R.color.aqua_error;
                     outline = R.color.aqua_error;
@@ -211,7 +302,7 @@ public class CampusDashboardFragment extends Fragment {
             circle.getOutlinePaint().setColor(ContextCompat.getColor(requireContext(), outline));
             circle.getOutlinePaint().setStrokeWidth(4f);
             circle.setTitle(getString(R.string.dashboard_map_zone_title,
-                    zone.getName(), getString(riskLabel))); // text label, not colour alone (DESIGN.md §14.9)
+                    zone.name, getString(riskLabel))); // text label, not colour alone (DESIGN.md §14.9)
             circle.setOnClickListener((polygon, map, tapPoint) -> {
                 InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
                 polygon.setInfoWindowLocation(tapPoint);
@@ -219,21 +310,6 @@ public class CampusDashboardFragment extends Fragment {
                 return true;
             });
             mapView.getOverlays().add(circle);
-        }
-
-        List<MapDefect> defects = M4FakeData.createMapDefects();
-        for (MapDefect defect : defects) {
-            Marker pin = new Marker(mapView);
-            pin.setPosition(new GeoPoint(defect.getLatitude(), defect.getLongitude()));
-            pin.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
-            pin.setTitle(defect.getLabel());
-            pin.setSnippet(getString(R.string.dashboard_kpi_lost_value, defect.getLitresPerDay()));
-            pin.setOnMarkerClickListener((marker, map) -> {
-                InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
-                marker.showInfoWindow();
-                return true;
-            });
-            mapView.getOverlays().add(pin);
         }
 
         // Tapping empty map space closes any open bubble
@@ -251,8 +327,35 @@ public class CampusDashboardFragment extends Fragment {
         });
         mapView.getOverlays().add(0, tapOverlay); // bottom layer, so pins and zones get taps first
         mapView.getOverlays().add(new CopyrightOverlay(requireContext())); // required OSM attribution
+        mapView.invalidate();
+    }
+
+    /**
+     * Replaces the defect pins (sample first, then real reports).
+     */
+    private void showDefectPins(List<MapDefect> defects) {
+        if (mapView == null) {
+            return;
+        }
+        InfoWindow.closeAllInfoWindowsOn(mapView);
+        mapView.getOverlays().removeAll(defectPins);
+        defectPins.clear();
+        for (MapDefect defect : defects) {
+            Marker pin = new Marker(mapView);
+            pin.setPosition(new GeoPoint(defect.getLatitude(), defect.getLongitude()));
+            pin.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+            pin.setTitle(defect.getLabel());
+            pin.setSnippet(getString(R.string.dashboard_kpi_lost_value, defect.getLitresPerDay()));
+            pin.setOnMarkerClickListener((marker, map) -> {
+                InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
+                marker.showInfoWindow();
+                return true;
+            });
+            defectPins.add(pin);
+        }
+        mapView.getOverlays().addAll(defectPins);
         mapView.setContentDescription(getString(R.string.dashboard_map_description,
-                defects.size(), zones.size()));
+                defects.size(), zoneCount));
         mapView.invalidate();
     }
 

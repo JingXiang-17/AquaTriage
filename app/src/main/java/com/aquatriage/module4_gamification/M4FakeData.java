@@ -3,7 +3,7 @@ package com.aquatriage.module4_gamification;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Fake data for all Module 4 screens. Replace with Firestore queries once Firebase is set up. */
+/** Sample data shown until real reports load, plus values the group has not agreed yet. */
 final class M4FakeData {
 
     static final int LITRES_SAVED = 128400;
@@ -52,16 +52,6 @@ final class M4FakeData {
         list.add(new MapDefect("Engineering · pantry", 3.1180, 101.6535, 380));
         list.add(new MapDefect("Science · lab sink", 3.1228, 101.6490, 260));
         list.add(new MapDefect("KK10 · water dispenser", 3.1250, 101.6600, 0)); // non-leak fault: 0 L/day
-        return list;
-    }
-
-    /** Placeholder flood zones until real low-lying spots are collected (DESIGN.md §17.2). */
-    static List<FloodZoneCircle> createFloodZones() {
-        List<FloodZoneCircle> list = new ArrayList<>();
-        list.add(new FloodZoneCircle("Jalan Lingkungan Budi stretch", 3.1200, 101.6575, 300,
-                FloodZoneCircle.Risk.ELEVATED));
-        list.add(new FloodZoneCircle("Lakeside path", 3.1240, 101.6545, 300,
-                FloodZoneCircle.Risk.LOW));
         return list;
     }
 }
