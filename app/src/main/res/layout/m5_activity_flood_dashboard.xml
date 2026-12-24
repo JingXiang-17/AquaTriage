@@ -25,19 +25,7 @@
             android:orientation="vertical"
             android:padding="@dimen/screen_padding_horizontal">
 
-            <!-- Eyebrow + greeting -->
-            <TextView
-                android:id="@+id/m5_student_header"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:letterSpacing="0.15"
-                android:text="@string/m5_header_student"
-                android:textAllCaps="true"
-                android:textColor="@color/aqua_blue_strong"
-                android:textSize="@dimen/text_caption"
-                android:textStyle="bold" />
-
+            <!-- Greeting -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -262,27 +250,34 @@
                 android:padding="@dimen/space_16"
                 android:visibility="gone">
 
-                <TextView
+                <!-- Stacked vertically so the map can't cover the title/caption -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/m5_map_title"
-                    android:textColor="@color/aqua_ink"
-                    android:textSize="@dimen/text_body"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
 
-                <org.osmdroid.views.MapView
-                    android:id="@+id/m5_campus_map"
-                    android:layout_width="match_parent"
-                    android:layout_height="280dp"
-                    android:layout_marginTop="@dimen/space_8" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/m5_map_title"
+                        android:textColor="@color/aqua_ink"
+                        android:textSize="@dimen/text_body"
+                        android:textStyle="bold" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_8"
-                    android:text="@string/m5_map_zones_caption"
-                    android:textColor="@color/aqua_slate"
-                    android:textSize="@dimen/text_caption" />
+                    <org.osmdroid.views.MapView
+                        android:id="@+id/m5_campus_map"
+                        android:layout_width="match_parent"
+                        android:layout_height="280dp"
+                        android:layout_marginTop="@dimen/space_8" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_8"
+                        android:text="@string/m5_map_zones_caption"
+                        android:textColor="@color/aqua_slate"
+                        android:textSize="@dimen/text_caption" />
+                </LinearLayout>
                 <!-- Google-Maps-style: recenter on my location -->
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
                     android:id="@+id/m5_recenter_button"
@@ -494,13 +489,12 @@
                     android:textSize="@dimen/text_caption"
                     android:visibility="gone" />
 
-                <androidx.recyclerview.widget.RecyclerView
+                <LinearLayout
                     android:id="@+id/m5_zone_list"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_8"
-                    android:nestedScrollingEnabled="false"
-                    android:overScrollMode="never" />
+                    android:orientation="vertical" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

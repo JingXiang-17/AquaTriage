@@ -88,6 +88,7 @@ final class FloodStore {
                         item.getDouble("longitude"),
                         item.getLong("createdAt"),
                         item.optDouble("reporterDistanceMeters", 0.0),
+                        item.optString("reporterId", null),
                         item.optInt("confirmations", 1),
                         FloodObservation.Status.valueOf(item.optString("status", "PENDING")),
                         item.optInt("pointsCredited", 0)));
@@ -139,7 +140,7 @@ final class FloodStore {
         return confirmed;
     }
 
-    int getTotalPointsCredited() {
+    public int getTotalPointsCredited() {
         int total = 0;
         for (FloodObservation observation : getObservations()) {
             total += observation.pointsCredited;
@@ -147,7 +148,7 @@ final class FloodStore {
         return total;
     }
 
-    int getTotalPointsPending() {
+    public int getTotalPointsPending() {
         int total = 0;
         for (FloodObservation observation : getObservations()) {
             if (observation.status == FloodObservation.Status.PENDING) {
@@ -383,16 +384,16 @@ final class FloodStore {
             // A confirmed pair inside zone-02 (2+ nearby reports, FR-8)
             observations.add(new FloodObservation("seed-obs-01", zones.get(1).id,
                     FloodObservation.TAG_WATER_POOLING, 3.12197, 101.65462,
-                    now - 18 * 60_000L, 18, 2,
+                    now - 18 * 60_000L, 18, "seed-device-1", 2,
                     FloodObservation.Status.CONFIRMED, FloodObservation.POINTS_PER_TAG));
             observations.add(new FloodObservation("seed-obs-02", zones.get(1).id,
                     FloodObservation.TAG_DRAIN_OVERFLOW, 3.12203, 101.65455,
-                    now - 16 * 60_000L, 35, 2,
+                    now - 16 * 60_000L, 35, "seed-device-2", 2,
                     FloodObservation.Status.CONFIRMED, FloodObservation.POINTS_PER_TAG));
             // A pending tag in zone-01 awaiting confirmations or admin validation
             observations.add(new FloodObservation("seed-obs-03", zones.get(0).id,
                     FloodObservation.TAG_DRAIN_OVERFLOW, 3.12062, 101.65376,
-                    now - 6 * 60_000L, 6, 1,
+                    now - 6 * 60_000L, 6, "seed-device-3", 1,
                     FloodObservation.Status.PENDING, 0));
         }
         return observations;
@@ -435,6 +436,9 @@ final class FloodStore {
             item.put("longitude", observation.longitude);
             item.put("createdAt", observation.createdAt);
             item.put("reporterDistanceMeters", observation.reporterDistanceMeters);
+            if (observation.reporterId != null) {
+                item.put("reporterId", observation.reporterId);
+            }
             item.put("confirmations", observation.confirmations);
             item.put("status", observation.status.name());
             item.put("pointsCredited", observation.pointsCredited);

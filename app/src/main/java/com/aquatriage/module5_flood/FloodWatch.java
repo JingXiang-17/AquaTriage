@@ -43,6 +43,16 @@ public final class FloodWatch {
         return highest;
     }
 
+    /** AquaPoints already credited for confirmed flood tags (FR-8, +15 each). */
+    public int creditedTagPoints() {
+        return store.getTotalPointsCredited();
+    }
+
+    /** AquaPoints pending admin validation or a second nearby confirmation. */
+    public int pendingTagPoints() {
+        return store.getTotalPointsPending();
+    }
+
     static void computeZoneRisk(FloodStore store,
                                 Map<String, FloodRiskCalculator.RiskLevel> out) {
         List<FloodZone> zones = store.getZones();

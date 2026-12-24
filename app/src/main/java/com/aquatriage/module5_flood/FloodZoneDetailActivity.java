@@ -82,10 +82,20 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         nearbyList = findViewById(R.id.m5_detail_nearby_list);
 
         MaterialToolbar toolbar = findViewById(R.id.m5_detail_toolbar);
-        setSupportActionBar(toolbar);
-        // Explicit click routing: the support-action-bar up path is unreliable in
-        // standalone preview activities, so the nav icon finishes directly.
+        // Plain toolbar (not the support action bar): installing it as the action
+        // bar hands the nav icon to the ActionBar up path, which silently swallows
+        // clicks when DISPLAY_HOME_AS_UP is off.
         toolbar.setNavigationOnClickListener(v -> finish());
+        // Same status-bar-padding treatment as the dashboard's up-button toolbar:
+        // edge-to-edge draws the toolbar under the status bar, so pad its top by
+        // the system status-bar height to make the arrow visible and tappable.
+        int statusBarHeight = 0;
+        int resourceId = getResources().getIdentifier(
+                "status_bar_height", "dimen", "android");
+        if (resourceId > 0) {
+            statusBarHeight = getResources().getDimensionPixelSize(resourceId);
+        }
+        toolbar.setPadding(0, statusBarHeight, 0, 0);
 
         confirmReportButton.setOnClickListener(v -> submitReportHere());
         useGpsButton = findViewById(R.id.m5_detail_use_gps);
@@ -286,6 +296,42 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
             Toast.makeText(this, R.string.m5_location_failed, Toast.LENGTH_LONG).show();
             return;
         }
+        // FR-8 geofence: the reporter's own GPS must be within 100 m of the spot they
+        // are tagging, so a dragged pin far from where they stand can't earn points
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, R.string.m5_location_permission_denied, Toast.LENGTH_LONG).show();
+            return;
+        }
+        LocationHelper.fetchCurrentLocation(this, new LocationHelper.Callback() {
+            @Override
+            public void onLocation(Location location) {
+                runOnUiThread(() -> {
+                    lastKnownLatitude = location.getLatitude();
+                    lastKnownLongitude = location.getLongitude();
+                    if (FloodRiskCalculator.distanceMeters(lastKnownLatitude,
+                            lastKnownLongitude, reportLatitude, reportLongitude)
+                            > FloodObservation.CONFIRM_RADIUS_METERS) {
+                        Toast.makeText(FloodZoneDetailActivity.this,
+                                R.string.m5_tag_too_far, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    saveReport();
+                });
+            }
+
+            @Override
+            public void onUnavailable(Exception error) {
+                runOnUiThread(() -> Toast.makeText(FloodZoneDetailActivity.this,
+                        R.string.m5_location_failed, Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    /** Saves the pending tag at the report point; geofence already validated. */
+    private void saveReport() {
         FloodZone zone = store.findZone(zoneId);
         if (zone == null) {
             return;
@@ -297,15 +343,32 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
                 ? FloodObservation.TAG_DRAIN_OVERFLOW : FloodObservation.TAG_WATER_POOLING;
         FloodObservation observation = FloodObservation.createPending(
                 zone, tag,
-                reportLatitude, reportLongitude, System.currentTimeMillis(), distance);
+                reportLatitude, reportLongitude, System.currentTimeMillis(), distance,
+                deviceId());
         List<FloodObservation> updated = FloodObservation.confirmNearby(
                 withObservation(observation));
         store.saveObservations(updated);
         render();
-        Toast.makeText(this, observation.isConfirmed()
+        FloodObservation saved = findObservation(updated, observation.id);
+        Toast.makeText(this, saved != null && saved.isConfirmed()
                         ? getString(R.string.m5_tag_saved_confirmed, FloodObservation.POINTS_PER_TAG)
                         : getString(R.string.m5_tag_saved_pending),
                 Toast.LENGTH_LONG).show();
+    }
+
+    /** Finds the updated copy of an observation by id in a list. */
+    private static FloodObservation findObservation(List<FloodObservation> observations,
+                                                    String id) {
+        for (FloodObservation candidate : observations) {
+            if (candidate.id.equals(id)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private String deviceId() {
+        return String.valueOf(android.provider.Settings.Secure.ANDROID_ID);
     }
 
     private List<FloodObservation> withObservation(FloodObservation observation) {
@@ -333,11 +396,5 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
                     Toast.makeText(this, R.string.m5_detail_clear_done, Toast.LENGTH_SHORT).show();
                 })
                 .show();
-    }
-
-    @Override
-    public boolean onSupportNavigateUp() {
-        finish();
-        return true;
     }
 }

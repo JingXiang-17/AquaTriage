@@ -41,10 +41,10 @@ public class FloodRiskCalculatorTest {
     public void countsObservationsInsideTheZoneRadius() {
         FloodZone zone = zone();
         FloodObservation nearby = new FloodObservation(
-                "nearby", "zone", "WATER_POOLING", 3.1390, 101.6878, 1L, 42, 1,
+                "nearby", "zone", "WATER_POOLING", 3.1390, 101.6878, 1L, 42, "test-device", 1,
                 FloodObservation.Status.PENDING, 0);
         FloodObservation distant = new FloodObservation(
-                "distant", "zone", "DRAIN_OVERFLOW", 3.1390, 101.6910, 2L, 200, 1,
+                "distant", "zone", "DRAIN_OVERFLOW", 3.1390, 101.6910, 2L, 200, "test-device", 1,
                 FloodObservation.Status.PENDING, 0);
 
         assertEquals(1, FloodRiskCalculator.countNearbyObservations(
@@ -94,7 +94,7 @@ public class FloodRiskCalculatorTest {
     public void zoneRiskLevelCombinesForecastAndTags() {
         FloodZone zone = zone();
         FloodObservation inside = new FloodObservation(
-                "inside", "zone", "WATER_POOLING", 3.1390, 101.6878, 1L, 42, 1,
+                "inside", "zone", "WATER_POOLING", 3.1390, 101.6878, 1L, 42, "test-device", 1,
                 FloodObservation.Status.PENDING, 0);
         List<FloodObservation> observations = Collections.singletonList(inside);
 

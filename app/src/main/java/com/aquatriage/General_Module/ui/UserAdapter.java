@@ -46,9 +46,19 @@ public class UserAdapter extends RecyclerView.Adapter<UserAdapter.Holder> {
     @Override
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         User u = users.get(position);
+        android.content.Context context = holder.itemView.getContext();
         holder.name.setText(u.getFullName());
         holder.details.setText(u.getUsername() + " \u2022 " + u.getEmail());
         holder.role.setText(u.getRole().getLabel());
+        // Role badge: navy pill for admins, blue tint for students (colour + label)
+        holder.role.setBackgroundResource(R.drawable.m5_bg_risk_badge);
+        if (u.isAdmin()) {
+            holder.role.getBackground().mutate().setTint(context.getColor(R.color.aqua_navy));
+            holder.role.setTextColor(context.getColor(R.color.white));
+        } else {
+            holder.role.getBackground().mutate().setTint(context.getColor(R.color.aqua_blue_tint));
+            holder.role.setTextColor(context.getColor(R.color.aqua_navy));
+        }
 
         boolean isSelf = u.getId().equals(currentUserId);
         holder.action.setVisibility(isSelf ? View.INVISIBLE : View.VISIBLE);

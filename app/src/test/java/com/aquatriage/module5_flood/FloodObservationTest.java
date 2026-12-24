@@ -12,11 +12,15 @@ import static org.junit.Assert.assertTrue;
 
 public class FloodObservationTest {
 
+    private FloodZone zone() {
+        return new FloodZone("zone", "Test zone", 3.1390, 101.6869, 300, "", false, 0.0);
+    }
+
     @Test
     public void createPendingStartsUncredited() {
-        FloodZone zone = new FloodZone("zone", "Test zone", 3.1390, 101.6869, 300, "", false, 0.0);
         FloodObservation observation = FloodObservation.createPending(
-                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0);
+                zone(), FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0,
+                "device-1");
 
         assertEquals(FloodObservation.Status.PENDING, observation.status);
         assertEquals(0, observation.pointsCredited);
@@ -25,9 +29,9 @@ public class FloodObservationTest {
 
     @Test
     public void adminValidationCreditsPoints() {
-        FloodZone zone = new FloodZone("zone", "Test zone", 3.1390, 101.6869, 300, "", false, 0.0);
         FloodObservation observation = FloodObservation.createPending(
-                zone, FloodObservation.TAG_DRAIN_OVERFLOW, 3.1390, 101.6870, 1000L, 18.0);
+                zone(), FloodObservation.TAG_DRAIN_OVERFLOW, 3.1390, 101.6870, 1000L, 18.0,
+                "device-1");
 
         FloodObservation confirmed = observation.asConfirmed(1);
 
@@ -38,12 +42,14 @@ public class FloodObservationTest {
 
     @Test
     public void twoNearbyReportsAutoConfirm() {
-        FloodZone zone = new FloodZone("zone", "Test zone", 3.1390, 101.6869, 300, "", false, 0.0);
+        FloodZone zone = zone();
         FloodObservation first = FloodObservation.createPending(
-                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0);
+                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0,
+                "device-1");
         // ~12 m away from the first report — within the 100 m confirmation radius
         FloodObservation second = FloodObservation.createPending(
-                zone, FloodObservation.TAG_DRAIN_OVERFLOW, 3.1390, 101.68715, 2000L, 30.0);
+                zone, FloodObservation.TAG_DRAIN_OVERFLOW, 3.1390, 101.68715, 2000L, 30.0,
+                "device-2");
 
         List<FloodObservation> confirmed = FloodObservation.confirmNearby(
                 Arrays.asList(first, second));
@@ -55,11 +61,48 @@ public class FloodObservationTest {
     }
 
     @Test
+    public void sameReporterNearbyDoesNotSelfConfirm() {
+        FloodZone zone = zone();
+        FloodObservation first = FloodObservation.createPending(
+                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0,
+                "device-1");
+        // Same device taps again right next to its own first tag
+        FloodObservation second = FloodObservation.createPending(
+                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.68705, 2000L, 18.0,
+                "device-1");
+
+        List<FloodObservation> result = FloodObservation.confirmNearby(
+                Arrays.asList(first, second));
+
+        for (FloodObservation observation : result) {
+            assertFalse("One person must not confirm their own tag", observation.isConfirmed());
+            assertEquals(0, observation.pointsCredited);
+        }
+    }
+
+    @Test
+    public void legacyObservationsWithoutReporterIdStillConfirm() {
+        FloodZone zone = zone();
+        FloodObservation first = FloodObservation.createPending(
+                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0, null);
+        FloodObservation second = FloodObservation.createPending(
+                zone, FloodObservation.TAG_DRAIN_OVERFLOW, 3.1390, 101.68715, 2000L, 30.0, null);
+
+        List<FloodObservation> confirmed = FloodObservation.confirmNearby(
+                Arrays.asList(first, second));
+
+        for (FloodObservation observation : confirmed) {
+            assertTrue("Legacy data keeps the old confirm-any-neighbour rule",
+                    observation.isConfirmed());
+        }
+    }
+
+    @Test
     public void isolatedReportStaysPending() {
-        FloodZone zone = new FloodZone("zone", "Test zone", 3.1390, 101.6869, 300, "", false, 0.0);
         // ~250 m away from anything else — no neighbour within 100 m
         FloodObservation isolated = FloodObservation.createPending(
-                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6905, 1000L, 18.0);
+                zone(), FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6905, 1000L, 18.0,
+                "device-1");
 
         List<FloodObservation> result = FloodObservation.confirmNearby(
                 Collections.singletonList(isolated));
@@ -70,11 +113,13 @@ public class FloodObservationTest {
 
     @Test
     public void confirmNearbyDoesNotMutateInput() {
-        FloodZone zone = new FloodZone("zone", "Test zone", 3.1390, 101.6869, 300, "", false, 0.0);
+        FloodZone zone = zone();
         FloodObservation first = FloodObservation.createPending(
-                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0);
+                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L, 18.0,
+                "device-1");
         FloodObservation second = FloodObservation.createPending(
-                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6871, 2000L, 30.0);
+                zone, FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6871, 2000L, 30.0,
+                "device-2");
         List<FloodObservation> input = Arrays.asList(first, second);
 
         FloodObservation.confirmNearby(input);

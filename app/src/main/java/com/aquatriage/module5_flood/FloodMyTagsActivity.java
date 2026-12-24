@@ -15,6 +15,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.chip.Chip;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -62,10 +63,15 @@ public class FloodMyTagsActivity extends AppCompatActivity {
         creditedChip = findViewById(R.id.m5_filter_credited);
 
         MaterialToolbar toolbar = findViewById(R.id.m5_tags_toolbar);
-        setSupportActionBar(toolbar);
-        // Explicit click routing: the support-action-bar up path is unreliable in
-        // standalone preview activities, so the nav icon finishes directly.
+        // Plain toolbar (not the support action bar): the action-bar up path
+        // silently swallows nav-icon clicks when DISPLAY_HOME_AS_UP is off.
         toolbar.setNavigationOnClickListener(v -> finish());
+        // Edge-to-edge: keep the toolbar below the status bar so the arrow is tappable.
+        View decor = findViewById(android.R.id.content);
+        androidx.core.graphics.Insets insets = androidx.core.view.ViewCompat
+                .getRootWindowInsets(decor).getInsets(
+                        androidx.core.view.WindowInsetsCompat.Type.statusBars());
+        decor.setPadding(0, insets.top, 0, 0);
 
         allChip.setOnClickListener(v -> applyFilter(FloodObservationFilter.ALL));
         pendingChip.setOnClickListener(v -> applyFilter(FloodObservationFilter.PENDING));
@@ -108,6 +114,8 @@ public class FloodMyTagsActivity extends AppCompatActivity {
                 filtered.add(observation);
             }
         }
+        // Newest first, matching Recent Observations on the dashboard
+        Collections.sort(filtered, (a, b) -> Long.compare(b.createdAt, a.createdAt));
         tagsEmptyView.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
         if (tagsList.getAdapter() == null) {
             tagsList.setLayoutManager(new LinearLayoutManager(this));
@@ -135,9 +143,4 @@ public class FloodMyTagsActivity extends AppCompatActivity {
         ((FloodAlertsAdapter) alertsList.getAdapter()).submit(alerts);
     }
 
-    @Override
-    public boolean onSupportNavigateUp() {
-        finish();
-        return true;
-    }
 }

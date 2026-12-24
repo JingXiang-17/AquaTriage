@@ -1,29 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:background="@drawable/m5_bg_gradient"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
+    <!-- Hero header, same language as the student tabs (32sp navy title) -->
     <TextView
-        style="@style/Text.Gm.Title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="0dp"
-        android:text="@string/gm_manage_users" />
+        android:paddingStart="24dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="24dp"
+        android:text="@string/gm_manage_users"
+        android:textColor="@color/aqua_navy"
+        android:textSize="@dimen/text_title"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tv_message"
-        style="@style/Text.Gm.Message"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" />
+        android:layout_marginTop="8dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:textColor="@color/aqua_charcoal"
+        android:textSize="@dimen/text_body" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/list_users"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="16dp"
+        android:clipToPadding="false"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp"
         android:layout_weight="1" />
 </LinearLayout>

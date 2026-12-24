@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Queue ticket card: white 24dp-radius surface over the gradient, matching the
+     shared admin card language. Tapping the card opens the resolve sheet. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/priority_row_card"
@@ -9,8 +11,8 @@
     android:focusable="true"
     android:minHeight="48dp"
     app:cardBackgroundColor="@color/aqua_surface"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="2dp"
+    app:cardCornerRadius="@dimen/radius_card"
+    app:cardElevation="0dp"
     app:strokeColor="@color/aqua_neutral_tint"
     app:strokeWidth="1dp">
 
@@ -18,7 +20,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="@dimen/space_16">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -32,21 +34,22 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:textColor="@color/aqua_navy"
-                android:textSize="16sp"
+                android:textSize="@dimen/text_body"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/priority_row_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="@dimen/space_8"
                 android:background="@drawable/m2_bg_chip"
                 android:paddingStart="10dp"
                 android:paddingTop="4dp"
                 android:paddingEnd="10dp"
                 android:paddingBottom="4dp"
                 android:textColor="@color/aqua_navy"
-                android:textSize="12sp" />
+                android:textSize="@dimen/text_caption"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
@@ -60,7 +63,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_16"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -83,13 +86,15 @@
                 android:paddingEnd="10dp"
                 android:paddingBottom="4dp"
                 android:textColor="@color/aqua_navy"
-                android:textSize="12sp" />
+                android:textSize="@dimen/text_caption"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_8"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
@@ -98,14 +103,15 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:textColor="@color/aqua_navy"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/priority_row_score"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/aqua_charcoal"
-                android:textSize="12sp" />
+                android:textColor="@color/aqua_slate"
+                android:textSize="@dimen/text_caption" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

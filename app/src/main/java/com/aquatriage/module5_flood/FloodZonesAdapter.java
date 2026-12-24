@@ -15,7 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** RecyclerView adapter for the admin zone cards (risk badge + Open Zone Detail). */
+/** Zone-card binder shared by the RecyclerView list and the dashboard's static list
+ * (risk badge + Open Zone Detail). */
 final class FloodZonesAdapter extends RecyclerView.Adapter<FloodZonesAdapter.Holder> {
 
     interface Listener {
@@ -40,18 +41,11 @@ final class FloodZonesAdapter extends RecyclerView.Adapter<FloodZonesAdapter.Hol
         notifyDataSetChanged();
     }
 
-    @NonNull
-    @Override
-    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext())
-                .inflate(R.layout.m5_item_flood_zone, parent, false);
-        return new Holder(view);
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull Holder holder, int position) {
-        FloodZone zone = zones.get(position);
-        View view = holder.itemView;
+    /**
+     * Binds one zone card into any inflated {@code m5_item_flood_zone} view. Used by
+     * both {@link #onBindViewHolder} and static (non-recycler) containers.
+     */
+    void bindZone(View view, FloodZone zone) {
         android.content.Context context = view.getContext();
 
         FloodForecast forecast = forecasts.get(zone.id);
@@ -93,11 +87,31 @@ final class FloodZonesAdapter extends RecyclerView.Adapter<FloodZonesAdapter.Hol
         badge.getBackground().setTint(ContextCompat.getColor(context, fill));
         badge.setTextColor(ContextCompat.getColor(context, textColor));
 
-        view.setOnClickListener(v -> {
+        View.OnClickListener openDetail = v -> {
             if (listener != null) {
                 listener.onZoneTapped(zone);
             }
-        });
+        };
+        view.setOnClickListener(openDetail);
+        // The button sits on a clickable card; without its own listener it eats
+        // the tap and nothing happens.
+        View detailButton = view.findViewById(R.id.m5_zone_open_detail);
+        if (detailButton != null) {
+            detailButton.setOnClickListener(openDetail);
+        }
+    }
+
+    @NonNull
+    @Override
+    public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.m5_item_flood_zone, parent, false);
+        return new Holder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull Holder holder, int position) {
+        bindZone(holder.itemView, zones.get(position));
     }
 
     @Override

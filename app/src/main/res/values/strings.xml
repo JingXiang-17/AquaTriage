@@ -51,7 +51,8 @@
     <string name="m2_queue_row_tapped">Ticket %1$s tapped. Ticket detail belongs to Module 3.</string>
     <string name="m2_dialog_ticket_id">Sample ticket %1$s — no linked report yet.</string>
     <string name="priority_load_failed">Could not load tickets: %1$s</string>
-    <string name="priority_queue_title">Repair queue</string>
+    <string name="priority_queue_title">Repair Queue</string>
+    <string name="priority_queue_subtitle">Triage open tickets by department and status</string>
     <string name="priority_queue_empty">No open tickets match these filters.</string>
     <string name="priority_filter_all_departments">All</string>
     <string name="priority_filter_all_active">All active</string>
@@ -316,12 +317,14 @@
     <string name="m5_alert_list_details">Dispatched in %1$.0f s • 300 m geofence alert</string>
     <string name="m5_observation_title">%1$s • %2$s</string>
     <string name="m5_observation_details_zone">%1$s • %2$d mins ago</string>
-    <string name="m5_observation_details_gps">%1$d m GPS • %2$d nearby confirmations • %3$s</string>
+    <string name="m5_observation_details_gps">%1$d m from zone • %2$d nearby confirmations • %3$s</string>
     <string name="m5_status_pending">Pending</string>
     <string name="m5_status_points_credited">+%1$d pts</string>
     <string name="m5_time_just_now">just now</string>
     <string name="m5_time_minutes_ago">%1$d mins ago</string>
     <string name="m5_detail_title">Flood Zone Detail</string>
+    <string name="m5_title_flood_watch">Flood Watch</string>
+    <string name="m5_tag_too_far">Too far from the reported spot — move within 100 m to tag it.</string>
     <string name="m5_detail_zone_missing">This flood zone is no longer available.</string>
     <string name="m5_detail_advice_title">Safety Advice</string>
     <string name="m5_detail_default_advice">Avoid the low-lying stretch until rainfall drops.</string>

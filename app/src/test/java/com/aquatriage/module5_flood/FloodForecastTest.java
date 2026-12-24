@@ -78,7 +78,7 @@ public class FloodForecastTest {
         FloodZone zone = new FloodZone("z", "Zone", 3.1390, 101.6869, 300, "", false, 0.0);
         FloodForecast forecast = forecast(new double[]{10.0}, new int[]{50});
         FloodObservation nearby = new FloodObservation("n", "z", "WATER_POOLING",
-                3.1390, 101.6878, 1L, 42, 1, FloodObservation.Status.PENDING, 0);
+                3.1390, 101.6878, 1L, 42, "test-device", 1, FloodObservation.Status.PENDING, 0);
 
         assertEquals(11.0, FloodRiskCalculator.warningScore(zone, forecast,
                 Collections.singletonList(nearby)), 0.0001);
@@ -88,7 +88,7 @@ public class FloodForecastTest {
     public void nullForecastFallsBackToReportsOnly() {
         FloodZone zone = new FloodZone("z", "Zone", 3.1390, 101.6869, 300, "", false, 0.0);
         FloodObservation nearby = new FloodObservation("n", "z", "WATER_POOLING",
-                3.1390, 101.6878, 1L, 42, 1, FloodObservation.Status.PENDING, 0);
+                3.1390, 101.6878, 1L, 42, "test-device", 1, FloodObservation.Status.PENDING, 0);
 
         assertEquals(1.0, FloodRiskCalculator.warningScore(zone, null,
                 Collections.singletonList(nearby)), 0.0001);

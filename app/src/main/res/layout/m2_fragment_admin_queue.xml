@@ -4,9 +4,10 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/aqua_bg"
+    android:background="@drawable/m5_bg_gradient"
     android:orientation="vertical"
-    android:paddingTop="16dp"
+    android:paddingTop="@dimen/space_16"
+    android:fitsSystemWindows="true"
     tools:context=".module2_priority.AdminQueueFragment">
 
     <TextView
@@ -16,8 +17,18 @@
         android:paddingEnd="24dp"
         android:text="@string/priority_queue_title"
         android:textColor="@color/aqua_navy"
-        android:textSize="22sp"
+        android:textSize="@dimen/text_title"
         android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:text="@string/priority_queue_subtitle"
+        android:textColor="@color/aqua_charcoal"
+        android:textSize="16sp" />
 
     <HorizontalScrollView
         android:layout_width="match_parent"

@@ -10,5 +10,10 @@
   },
   "storage": {
     "rules": "server/storage.rules"
+  },
+  "auth": {
+    "providers": {
+      "anonymous": true
+    }
   }
 }

@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.aquatriage.General_Module.model.User;
 import com.aquatriage.R;
 import com.aquatriage.core.LocationHelper;
+import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -64,7 +65,7 @@ public class FloodDashboardActivity extends AppCompatActivity {
     private TextView weatherStatValue;
     private TextView zonesStatValue;
     private RecyclerView recentList;
-    private RecyclerView zoneList;
+    private android.widget.LinearLayout zoneList;
     private TextView recentEmptyView;
     private TextView zoneEmptyView;
     private MapView mapView;
@@ -85,6 +86,37 @@ public class FloodDashboardActivity extends AppCompatActivity {
                 }
             });
 
+    /** Adds a back-arrow toolbar above the content, clear of the status bar. */
+    private void addUpButtonToolbar() {
+        android.widget.FrameLayout root = findViewById(android.R.id.content);
+        MaterialToolbar toolbar = new MaterialToolbar(this);
+        toolbar.setTitle(R.string.m5_title_flood_watch);
+        toolbar.setTitleTextColor(ContextCompat.getColor(this, R.color.aqua_navy));
+        toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
+        toolbar.setNavigationIconTint(ContextCompat.getColor(this, R.color.aqua_navy));
+        toolbar.setNavigationOnClickListener(v -> finish());
+        int statusBarHeight = 0;
+        int resourceId = getResources().getIdentifier(
+                "status_bar_height", "dimen", "android");
+        if (resourceId > 0) {
+            statusBarHeight = getResources().getDimensionPixelSize(resourceId);
+        }
+        toolbar.setPadding(0, statusBarHeight, 0, 0);
+        toolbar.setElevation(0f);
+        root.addView(toolbar, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+        // Push the existing content down by the toolbar's exact laid-out height
+        // (an estimate here either overlaps the toolbar or clips the map card)
+        final View content = root.getChildAt(0);
+        toolbar.post(() -> {
+            android.widget.FrameLayout.LayoutParams contentParams =
+                    (android.widget.FrameLayout.LayoutParams) content.getLayoutParams();
+            contentParams.topMargin = toolbar.getHeight();
+            content.setLayoutParams(contentParams);
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Standalone preview entry: without a shell session, default to the student
@@ -97,6 +129,10 @@ public class FloodDashboardActivity extends AppCompatActivity {
 
         super.onCreate(savedInstanceState);
         setContentView(R.layout.m5_activity_flood_dashboard);
+        // Issue 16: up button on Flood Watch. Built in code so the layout file is
+        // untouched; padded below the status bar so the arrow is actually tappable
+        // (edge-to-edge draws it under the status bar otherwise).
+        addUpButtonToolbar();
 
         store = new FloodStore(this);
         alertDispatcher = new FloodAlertDispatcher(this, store);
@@ -183,8 +219,6 @@ public class FloodDashboardActivity extends AppCompatActivity {
 
     /** Hides the sections the current role must not see (one variant at a time). */
     private void applyRoleVariant() {
-        ((TextView) findViewById(R.id.m5_student_header)).setText(
-                getString(isAdmin ? R.string.m5_header_admin : R.string.m5_header_student));
         // The campus flood map is shared: admins below the stats, students under "You are here".
         findViewById(R.id.m5_map_card).setVisibility(View.VISIBLE);
         if (isAdmin) {
@@ -420,13 +454,23 @@ public class FloodDashboardActivity extends AppCompatActivity {
         });
     }
 
-    /** Submits the tag into the nearest zone — no distance restriction in the demo. */
+    /** Submits the tag into the nearest zone, gated by the FR-8 100 m geofence. */
     private void submitTagAt(String tag, double latitude, double longitude) {
         runOnUiThread(() -> {
             findNearestZone(latitude, longitude);
             if (nearestZone == null) {
                 Toast.makeText(this, R.string.m5_zone_empty, Toast.LENGTH_LONG).show();
                 render();
+                return;
+            }
+            // FR-8 geofence: the reporter must physically be near the reported point,
+            // so a stale GPS fix (or a mock location) can't farm points from afar
+            double toReportPoint = lastKnownLocation == null ? Double.MAX_VALUE
+                    : FloodRiskCalculator.distanceMeters(lastKnownLocation.getLatitude(),
+                    lastKnownLocation.getLongitude(), latitude, longitude);
+            if (toReportPoint > FloodObservation.CONFIRM_RADIUS_METERS) {
+                Toast.makeText(this, R.string.m5_tag_too_far, Toast.LENGTH_LONG).show();
+                setHereStatus(getString(R.string.m5_geofence_unknown));
                 return;
             }
             // "Did you mean this place?" — if a low-lying zone is nearby, offer it
@@ -448,7 +492,8 @@ public class FloodDashboardActivity extends AppCompatActivity {
         double distance = FloodRiskCalculator.distanceMeters(
                 latitude, longitude, zone.latitude, zone.longitude);
         FloodObservation observation = FloodObservation.createPending(
-                zone, tag, latitude, longitude, System.currentTimeMillis(), distance);
+                zone, tag, latitude, longitude, System.currentTimeMillis(), distance,
+                deviceId());
         List<FloodObservation> updated = FloodObservation.confirmNearby(
                 withObservation(observation));
         store.saveObservations(updated);
@@ -456,7 +501,8 @@ public class FloodDashboardActivity extends AppCompatActivity {
         // the zone over the threshold (FR-7 / NFR-3)
         alertDispatcher.dispatchCriticalAlerts(store.getZones(), store.getForecasts());
         render();
-        String message = observation.isConfirmed()
+        FloodObservation saved = findObservation(updated, observation.id);
+        String message = saved != null && saved.isConfirmed()
                 ? getString(R.string.m5_tag_saved_confirmed, zone.name,
                         FloodObservation.POINTS_PER_TAG)
                 : getString(R.string.m5_tag_saved_pending, zone.name);
@@ -464,6 +510,17 @@ public class FloodDashboardActivity extends AppCompatActivity {
             message += " " + getString(R.string.m5_low_lying_reported, zone.name);
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    /** Finds the updated copy of an observation by id in a list. */
+    private static FloodObservation findObservation(List<FloodObservation> observations,
+                                                    String id) {
+        for (FloodObservation observation : observations) {
+            if (observation.id.equals(id)) {
+                return observation;
+            }
+        }
+        return null;
     }
 
     /** Asks whether the flooding is at the low-lying spot instead of the nearest zone. */
@@ -520,16 +577,18 @@ public class FloodDashboardActivity extends AppCompatActivity {
                 zone -> openZoneDetail(zone.id));
 
         zoneEmptyView.setVisibility(zones.isEmpty() ? View.VISIBLE : View.GONE);
-        if (zoneList.getAdapter() == null) {
-            zoneList.setLayoutManager(new LinearLayoutManager(this) {
-                @Override
-                public boolean canScrollVertically() {
-                    return false; // nested scrolling: map handles its own gestures
-                }
-            });
-            zoneList.setAdapter(new FloodZonesAdapter(zone -> openZoneDetail(zone.id)));
+        // A static LinearLayout, not a RecyclerView: nested inside the ScrollView a
+        // RecyclerView only measures/lays out its first item, hiding every other zone.
+        FloodZonesAdapter binder = new FloodZonesAdapter(zone -> openZoneDetail(zone.id));
+        binder.submit(zones, observations, forecasts);
+        android.widget.LinearLayout zoneListLayout = (android.widget.LinearLayout) zoneList;
+        zoneListLayout.removeAllViews();
+        android.view.LayoutInflater inflater = getLayoutInflater();
+        for (FloodZone zone : zones) {
+            View card = inflater.inflate(R.layout.m5_item_flood_zone, zoneListLayout, false);
+            binder.bindZone(card, zone);
+            zoneListLayout.addView(card);
         }
-        ((FloodZonesAdapter) zoneList.getAdapter()).submit(zones, observations, forecasts);
     }
 
     private FloodZone findMostCriticalZone(List<FloodZone> zones,
