@@ -141,6 +141,7 @@ public class RewardsFragment extends Fragment {
                     sortNewestFirst();
                     logAdapter.notifyDataSetChanged();
                     refreshTotals();
+                    showLeaderboard(studentsTab.isSelected()); // your points changed
                 });
     }
 
@@ -301,7 +302,7 @@ public class RewardsFragment extends Fragment {
         List<LeaderboardEntry> list = new ArrayList<>();
         list.add(new LeaderboardEntry("Priya Devi", "KK10", 290, false));
         list.add(new LeaderboardEntry("Aina Sofea", "FSKTM", 820, false));
-        list.add(new LeaderboardEntry(getString(R.string.rewards_leaderboard_you), mySubtitle("FSKTM"), 350, true));
+        list.add(new LeaderboardEntry(myName(), mySubtitle(), PointsCalculator.earnedTotal(transactions), true));
         list.add(new LeaderboardEntry("Lim Wei Jie", "KK12", 640, false));
         list.add(new LeaderboardEntry("Chong Kai Xin", "FSKTM", 180, false));
         list.add(new LeaderboardEntry("Muhammad Haziq", "Faculty of Engineering", 510, false));
@@ -309,14 +310,30 @@ public class RewardsFragment extends Fragment {
     }
 
     /**
-     * Adds the current title after the user's faculty, e.g. "FSKTM · Leak Hunter".
+     * "Tasha Tan (You)", or just "You" if no one is logged in.
      */
-    private String mySubtitle(String faculty) {
+    private String myName() {
+        User user = CoreApp.auth() == null ? null : CoreApp.auth().getCurrentUser();
+        if (user == null || user.getFullName() == null || user.getFullName().trim().isEmpty()) {
+            return getString(R.string.rewards_leaderboard_you);
+        }
+        return getString(R.string.rewards_leaderboard_you_named, user.getFullName().trim());
+    }
+
+    /**
+     * "@username", plus the current title, e.g. "@tasha · Leak Hunter".
+     */
+    private String mySubtitle() {
+        User user = CoreApp.auth() == null ? null : CoreApp.auth().getCurrentUser();
+        String handle = user == null ? "" : "@" + user.getUsername();
         Reward title = TitleCalculator.currentTitle(catalog);
         if (title == null) {
-            return faculty;
+            return handle;
         }
-        return getString(R.string.rewards_leaderboard_with_title, faculty, getString(title.getTitleRes()));
+        if (handle.isEmpty()) {
+            return getString(title.getTitleRes());
+        }
+        return getString(R.string.rewards_leaderboard_with_title, handle, getString(title.getTitleRes()));
     }
 
     private List<LeaderboardEntry> createFakeFacultyRanking() {

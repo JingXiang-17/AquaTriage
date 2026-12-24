@@ -128,6 +128,7 @@
     <string name="rewards_leaderboard_students">Students</string>
     <string name="rewards_leaderboard_faculty">Faculty / College</string>
     <string name="rewards_leaderboard_you">You</string>
+    <string name="rewards_leaderboard_you_named">%1$s (You)</string>
     <plurals name="rewards_leaderboard_contributors">
         <item quantity="one">%1$d contributor</item>
         <item quantity="other">%1$d contributors</item>

@@ -46,4 +46,11 @@ public class PointsCalculatorTest {
         assertEquals(0, PointsCalculator.creditedBalance(log));
         assertEquals(0, PointsCalculator.pendingTotal(log));
     }
+
+    @Test
+    public void earnedIgnoresSpendingAndPending() {
+        List<PointsTransaction> log = Arrays.asList(credited(100), credited(20), credited(-100), pending(20));
+
+        assertEquals(120, PointsCalculator.earnedTotal(log));
+    }
 }
