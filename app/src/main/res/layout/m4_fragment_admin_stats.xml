@@ -24,10 +24,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginBottom="4dp"
             android:text="@string/admin_stats_subtitle"
             android:textColor="@color/aqua_charcoal"
             android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/m4_admin_source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:textColor="@color/aqua_charcoal"
+            android:textSize="13sp"
+            android:textStyle="italic" />
 
         <!-- Total water lost (amber = warning) -->
         <com.google.android.material.card.MaterialCardView

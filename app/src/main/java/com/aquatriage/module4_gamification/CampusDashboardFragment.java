@@ -110,7 +110,7 @@ public class CampusDashboardFragment extends Fragment {
                     }
                     List<ReportSummary> reports = new ArrayList<>();
                     for (DocumentSnapshot report : snapshot.getDocuments()) {
-                        reports.add(toSummary(report));
+                        reports.add(ReportReader.toSummary(report, getString(R.string.rewards_log_water_fault)));
                     }
                     showData(view,
                             ReportStats.byFaculty(reports, getString(R.string.dashboard_faculty_unknown)),
@@ -118,26 +118,6 @@ public class CampusDashboardFragment extends Fragment {
                             ReportStats.activePins(reports),
                             reports.size());
                 });
-    }
-
-    private ReportSummary toSummary(DocumentSnapshot report) {
-        Double litres = report.getDouble("estimatedLitresPerDay");
-        String building = report.getString("building");
-        String room = report.getString("room");
-        String place = building == null ? "" : building.trim();
-        if (room != null && !room.trim().isEmpty()) {
-            place = place.isEmpty() ? room.trim() : place + " · " + room.trim();
-        }
-        if (place.isEmpty()) {
-            place = getString(R.string.rewards_log_water_fault);
-        }
-        return new ReportSummary(
-                report.getString("faculty"),
-                place,
-                litres == null ? 0 : (int) Math.round(litres),
-                ReportStats.isResolved(report.getString("status")),
-                report.getDouble("latitude"),
-                report.getDouble("longitude"));
     }
 
     // ---------- Screen data ----------

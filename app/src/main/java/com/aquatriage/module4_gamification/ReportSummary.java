@@ -7,19 +7,24 @@ final class ReportSummary {
 
     final String faculty;
     final String place;
+    final String department;
     final int litresPerDay;
     final boolean resolved;
+    @Nullable
+    final Double repairDays; // days from report to resolution; null if not resolved or unknown
     @Nullable
     final Double latitude;
     @Nullable
     final Double longitude;
 
-    ReportSummary(String faculty, String place, int litresPerDay, boolean resolved,
-                  @Nullable Double latitude, @Nullable Double longitude) {
+    ReportSummary(String faculty, String place, String department, int litresPerDay, boolean resolved,
+                  @Nullable Double repairDays, @Nullable Double latitude, @Nullable Double longitude) {
         this.faculty = faculty;
         this.place = place;
+        this.department = department;
         this.litresPerDay = litresPerDay;
         this.resolved = resolved;
+        this.repairDays = repairDays;
         this.latitude = latitude;
         this.longitude = longitude;
     }

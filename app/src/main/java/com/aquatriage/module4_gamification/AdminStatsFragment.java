@@ -10,9 +10,13 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.R;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Admin shell "Stats" tab (NAVIGATION.md §6.1). */
@@ -26,19 +30,55 @@ public class AdminStatsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Same data source as the Dashboard so both screens agree
-        CampusStats stats = CampusStats.fromBreakdown(
-                M4FakeData.createBreakdown(), M4FakeData.LITRES_SAVED);
-        List<DepartmentStats> departments = M4FakeData.createDepartments();
+        // Sample data first, so the screen is never empty; real reports replace it when they load.
+        showData(view, CampusStats.fromBreakdown(M4FakeData.createBreakdown(), M4FakeData.LITRES_SAVED),
+                M4FakeData.createDepartments(), -1);
+        loadReports();
+    }
 
+    /** Reads every report, the same source as the Dashboard, so both screens agree. */
+    private void loadReports() {
+        if (FirebaseSession.currentUid() == null) {
+            return; // not signed in to Firebase; keep the sample data
+        }
+        FirebaseFirestore.getInstance().collection("reports")
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    View view = getView();
+                    if (view == null || snapshot.isEmpty()) {
+                        return; // screen closed, or no reports yet: keep the sample data
+                    }
+                    List<ReportSummary> reports = new ArrayList<>();
+                    for (DocumentSnapshot report : snapshot.getDocuments()) {
+                        reports.add(ReportReader.toSummary(report, getString(R.string.rewards_log_water_fault)));
+                    }
+                    CampusStats stats = CampusStats.fromBreakdown(
+                            ReportStats.byFaculty(reports, getString(R.string.dashboard_faculty_unknown)),
+                            ReportStats.litresSavedPerDay(reports));
+                    List<DepartmentStats> departments = ReportStats.byDepartment(reports,
+                            Arrays.asList(getResources().getStringArray(R.array.receiving_departments)),
+                            getString(R.string.dashboard_faculty_unknown));
+                    showData(view, stats, departments, reports.size());
+                });
+    }
+
+    /** reportCount is -1 for sample data, otherwise the number of real reports. */
+    private void showData(View view, CampusStats stats, List<DepartmentStats> departments, int reportCount) {
         // KPI cards
         TextView lostValue = view.findViewById(R.id.m4_admin_lost_value);
         TextView savedValue = view.findViewById(R.id.m4_admin_saved_value);
         TextView turnaroundValue = view.findViewById(R.id.m4_admin_turnaround_value);
         lostValue.setText(getString(R.string.dashboard_kpi_lost_value, stats.getLitresLostPerDay()));
-        savedValue.setText(getString(R.string.dashboard_kpi_saved_value, stats.getLitresSaved()));
+        savedValue.setText(getString(reportCount < 0
+                ? R.string.dashboard_kpi_saved_value
+                : R.string.dashboard_kpi_lost_value, stats.getLitresSaved())); // real data is per day
         turnaroundValue.setText(getString(R.string.admin_stats_turnaround_value,
                 RepairTimeCalculator.averageRepairDays(departments)));
+
+        TextView source = view.findViewById(R.id.m4_admin_source);
+        source.setText(reportCount < 0
+                ? getString(R.string.dashboard_source_sample)
+                : getResources().getQuantityString(R.plurals.dashboard_source_live, reportCount, reportCount));
 
         // Department leaderboard (reuses LeaderboardEntry and LeaderboardAdapter)
         List<LeaderboardEntry> entries = new ArrayList<>();

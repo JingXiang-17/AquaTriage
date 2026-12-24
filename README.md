@@ -14,7 +14,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Working (AI backend live) | Camera capture, AI triage via Render proxy, duplicate check before submission, verification form, Firestore submission, offline fallback, queue bridge. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Working (in-memory queue) | Duplicate check wired into the reporting flow, me-too flow, admin queue tab with detail taps, tickets linked to Firestore reports. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Working (Firestore) | Report detail, My Reports tab, community verification, admin resolve flow (after-repair photo), offline Room queue, background sync. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | Working (fake data) | Rewards, Dashboard (osmdroid map), Admin Stats screens — all live tabs in the shell. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | Working (live reports, sample fallback) | Rewards, Dashboard (osmdroid map), Admin Stats screens — all live tabs in the shell. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Working (live server) | Hybrid forecast+report risk engine, student flood map with location dot + recenter, real FCM alerts via deployed Firebase Cloud Functions, 15-min background poll. | (start your xml files naming convension with m5_)
 
 ### Shared infrastructure — set up once, reused by every module
@@ -193,36 +193,39 @@ endpoint to the same Render service.
 **implemented:**
 
 - **Rewards** (`RewardsFragment`): AquaPoints balance and pending total
-  (calculated from the points log), unlockable titles (Water Watcher, Leak
-  Hunter, Campus Guardian) shown on the balance card and leaderboard, a
-  "more rewards coming soon" note, points log with Pending / Credited chips,
-  and Students / Faculty leaderboards.
-- **Dashboard** (`CampusDashboardFragment`): KPI cards, 8-week water-loss trend
-  chart (MPAndroidChart), campus map with defect pins and flood risk zones
-  (OpenStreetMap via osmdroid), and faculty/college breakdown.
-- **Admin Stats** (`AdminStatsFragment`): water lost, water saved, average
-  repair time, and department leaderboard (same departments as Module 2).
-- **Unit tests** (JUnit): points totals, weighted repair time, campus totals,
-  and current title, in `app/src/test/java/com/aquatriage/module4_gamification/`.
+  calculated from the points log. Points come from the user's real reports in
+  Firestore (+20 each: Pending until an admin verifies, then Credited), plus a
+  +100 welcome bonus. Unlockable titles (Water Watcher, Leak Hunter, Campus
+  Guardian) are saved per user (`TitleStore`, on the device) and shown on the
+  balance card and leaderboard, with a "more rewards coming soon" note.
+- **Leaderboard**: the user's row shows their real name, @username, current
+  title and earned points (spending on titles does not lower the rank).
+- **Dashboard** (`CampusDashboardFragment`): KPI cards, faculty/college
+  breakdown and map pins calculated from all Firestore reports; flood zones
+  and risk come from Module 5 (`FloodWatch`). Shows sample data, labelled
+  "Sample data", until reports load.
+- **Admin Stats** (`AdminStatsFragment`): same report data as the Dashboard;
+  resolved tickets and average repair days per receiving department.
+- **Unit tests** (JUnit, 18): points totals, earned points, report points,
+  weighted repair time, campus totals, report/department stats and current
+  title, in `app/src/test/java/com/aquatriage/module4_gamification/`.
 - All three screens are **live shell tabs** (Dashboard / Rewards for students,
-  Stats for admins); `M4PreviewActivity` and its launcher-era strings are
-  removed. The Dashboard also carries a Flood Watch entry button into Module 5.
+  Stats for admins). The Dashboard also has a Flood Watch button into Module 5.
 - Shared files (additions only): M4 strings, `aqua_success_tint` colour,
   and the MPAndroidChart (JitPack) and osmdroid Gradle dependencies.
 
-
 **pending:**
-- Save unlocked titles per user (needs backend).
-- Show the current title on the General module's Profile page.
-- Auto-credit points when reports or flood tags are validated; agree point
-  values with Modules 2, 3, and 5.
-- Replace placeholder map coordinates and the 3,000 L/day chart target with
-  real values.
-- Dialogs show purple until `themes.xml` sets `colorPrimary` (shared theme).
-
-**next step: replace `M4FakeData` with Firestore queries.**
-  The Firebase project is already live — no new setup. Points can then be
-  shared with Module 5's pending/credited flood-tag points.
+- Add flood-tag points once Module 5's `FloodWatch` exposes credited/pending
+  tag points, so there is one AquaPoints balance.
+- Per-user points depend on the General module linking app accounts to
+  Firebase (all accounts on one phone currently share one Firebase ID).
+- Other students on the leaderboard and the 8-week trend history are still
+  sample data (no shared user list or saved history yet).
+- Titles are saved on the device only; move to Firestore to sync across phones.
+- Average repair time uses `updatedAt`, which can also change after
+  resolution (e.g. "fixed" confirmations).
+- Replace the placeholder map centre and the 3,000 L/day target with agreed values.
+- Purple dialogs and nav highlight until `themes.xml` sets the app colours (shared theme).
 
 ### Module 5
 

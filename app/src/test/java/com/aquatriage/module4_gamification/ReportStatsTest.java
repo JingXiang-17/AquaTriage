@@ -11,11 +11,11 @@ import static org.junit.Assert.assertTrue;
 public class ReportStatsTest {
 
     private static ReportSummary active(String faculty, int litres) {
-        return new ReportSummary(faculty, "Room", litres, false, 3.12, 101.65);
+        return new ReportSummary(faculty, "Room", "JPPHB", litres, false, null, 3.12, 101.65);
     }
 
     private static ReportSummary resolved(String faculty, int litres) {
-        return new ReportSummary(faculty, "Room", litres, true, 3.12, 101.65);
+        return new ReportSummary(faculty, "Room", "JPPHB", litres, true, 2.0, 3.12, 101.65);
     }
 
     @Test
@@ -47,5 +47,21 @@ public class ReportStatsTest {
         assertTrue(ReportStats.isResolved("Resolved"));
         assertTrue(ReportStats.isResolved("RESOLVED"));
         assertEquals(false, ReportStats.isResolved("In Progress"));
+    }
+    @Test
+    public void departmentsCountResolvedTicketsAndAverageDays() {
+        List<ReportSummary> reports = Arrays.asList(
+                new ReportSummary("FSKTM", "Room", "jpphb", 100, true, 2.0, null, null),
+                new ReportSummary("FSKTM", "Room", "JPPHB", 100, true, 4.0, null, null),
+                new ReportSummary("FSKTM", "Room", "JPPHB", 100, false, null, null, null));
+
+        List<DepartmentStats> rows = ReportStats.byDepartment(reports,
+                Arrays.asList("JPPHB", "Kolej Kediaman"), "Other");
+
+        assertEquals(2, rows.size()); // known departments always listed
+        assertEquals("JPPHB", rows.get(0).getName());
+        assertEquals(2, rows.get(0).getResolvedTickets());
+        assertEquals(3.0, rows.get(0).getAvgRepairDays(), 0.001);
+        assertEquals(0, rows.get(1).getResolvedTickets());
     }
 }

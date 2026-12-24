@@ -55,6 +55,55 @@ final class ReportStats {
         return total;
     }
 
+    /**
+     * One row per receiving department, for the Admin Stats leaderboard.
+     * Known departments always appear, even with no resolved tickets yet.
+     */
+    static List<DepartmentStats> byDepartment(List<ReportSummary> reports, List<String> knownDepartments,
+                                              String unknownDepartment) {
+        Map<String, double[]> totals = new LinkedHashMap<>(); // name -> {resolved, days total, reports with days}
+        for (String name : knownDepartments) {
+            totals.put(name, new double[3]);
+        }
+        for (ReportSummary report : reports) {
+            if (!report.resolved) {
+                continue;
+            }
+            String name = matchDepartment(report.department, knownDepartments, unknownDepartment);
+            double[] row = totals.get(name);
+            if (row == null) {
+                row = new double[3];
+                totals.put(name, row);
+            }
+            row[0]++;
+            if (report.repairDays != null) {
+                row[1] += report.repairDays;
+                row[2]++;
+            }
+        }
+        List<DepartmentStats> rows = new ArrayList<>();
+        for (Map.Entry<String, double[]> entry : totals.entrySet()) {
+            double[] row = entry.getValue();
+            double avgDays = row[2] == 0 ? 0 : row[1] / row[2];
+            rows.add(new DepartmentStats(entry.getKey(), (int) row[0], avgDays, false));
+        }
+        return rows;
+    }
+
+    /** Matches "jpphb" to "JPPHB", etc.; anything else becomes the unknown name. */
+    private static String matchDepartment(@Nullable String department, List<String> knownDepartments,
+                                          String unknownDepartment) {
+        if (department == null || department.trim().isEmpty()) {
+            return unknownDepartment;
+        }
+        for (String known : knownDepartments) {
+            if (known.equalsIgnoreCase(department.trim())) {
+                return known;
+            }
+        }
+        return unknownDepartment;
+    }
+
     /** Map pins for unresolved reports that have a location. */
     static List<MapDefect> activePins(List<ReportSummary> reports) {
         List<MapDefect> pins = new ArrayList<>();
