@@ -10,6 +10,8 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.aquatriage.General_Module.CoreApp;
+import com.aquatriage.General_Module.model.User;
 import com.aquatriage.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -26,6 +28,7 @@ public class RewardsFragment extends Fragment {
     private final List<PointsTransaction> transactions = new ArrayList<>();
     private final List<Reward> catalog = new ArrayList<>();
 
+    private TitleStore titleStore;
     private TextView balanceText;
     private TextView pendingText;
     private TextView titleText;
@@ -48,6 +51,8 @@ public class RewardsFragment extends Fragment {
         }
         if (catalog.isEmpty()) {
             catalog.addAll(createFakeCatalog());
+            titleStore = new TitleStore(requireContext(), currentUserId());
+            restoreUnlockedTitles();
         }
 
         balanceText = view.findViewById(R.id.m4_rewards_balance);
@@ -70,10 +75,41 @@ public class RewardsFragment extends Fragment {
         setUpLeaderboard(view);
     }
 
+    // ---------- Saved titles ----------
+
+    private String currentUserId() {
+        User user = CoreApp.auth() == null ? null : CoreApp.auth().getCurrentUser();
+        return user == null ? "guest" : user.getId();
+    }
+
+    /**
+     * Marks saved titles as unlocked and puts their spend back into the points log.
+     */
+    private void restoreUnlockedTitles() {
+        for (Reward reward : catalog) {
+            long unlockedAt = titleStore.unlockedAt(reward.getId());
+            if (unlockedAt > 0) {
+                reward.setUnlocked(true);
+                transactions.add(spendFor(reward, unlockedAt));
+            }
+        }
+        // Newest first
+        transactions.sort((a, b) -> Long.compare(b.getTimestampMillis(), a.getTimestampMillis()));
+    }
+
+    private PointsTransaction spendFor(Reward reward, long timeMillis) {
+        return new PointsTransaction(
+                getString(R.string.rewards_log_unlocked, getString(reward.getTitleRes())),
+                -reward.getCost(),
+                PointsTransaction.Status.CREDITED,
+                timeMillis);
+    }
+
     // ---------- Totals ----------
     private int getCreditedBalance() {
         return PointsCalculator.creditedBalance(transactions);
     }
+
     private int getPendingTotal() {
         return PointsCalculator.pendingTotal(transactions);
     }
@@ -104,7 +140,9 @@ public class RewardsFragment extends Fragment {
         return rewards;
     }
 
-    /** Newest first. Credited entries add up to 350; pending entries add up to 40. */
+    /**
+     * Newest first. Credited entries add up to 350; pending entries add up to 40.
+     */
     private List<PointsTransaction> createFakeLog() {
         long now = System.currentTimeMillis();
         List<PointsTransaction> log = new ArrayList<>();
@@ -131,7 +169,9 @@ public class RewardsFragment extends Fragment {
 
     // ---------- Unlock flow ----------
 
-    /** Asks for confirmation, since spent points cannot be refunded. */
+    /**
+     * Asks for confirmation, since spent points cannot be refunded.
+     */
     private void confirmUnlock(Reward reward) {
         String name = getString(reward.getTitleRes());
         int balanceAfter = getCreditedBalance() - reward.getCost();
@@ -145,24 +185,22 @@ public class RewardsFragment extends Fragment {
                 .show();
     }
 
-    /** Records the unlock as a negative transaction and refreshes the totals. */
+    /**
+     * Records the unlock as a negative transaction and refreshes the totals.
+     */
     private void unlock(Reward reward) {
         if (reward.isUnlocked() || reward.getCost() > getCreditedBalance()) {
             return; // never unlock twice or allow a negative balance
         }
+        long now = System.currentTimeMillis();
         reward.setUnlocked(true);
-        String name = getString(reward.getTitleRes());
-        PointsTransaction spend = new PointsTransaction(
-                getString(R.string.rewards_log_unlocked, name),
-                -reward.getCost(),
-                PointsTransaction.Status.CREDITED,
-                System.currentTimeMillis());
+        titleStore.markUnlocked(reward.getId(), now);
 
-        transactions.add(0, spend); // newest first
+        transactions.add(0, spendFor(reward, now)); // newest first
         logAdapter.notifyItemInserted(0);
         refreshTotals(); // also redraws the catalog, so the row shows "Unlocked ✓"
         showLeaderboard(studentsTab.isSelected()); // your row now shows the new title
-        showUnlocked(name);
+        showUnlocked(getString(reward.getTitleRes()));
     }
 
     private void showUnlocked(String name) {
@@ -203,7 +241,9 @@ public class RewardsFragment extends Fragment {
         leaderboardAdapter.setEntries(entries);
     }
 
-    /** Unsorted fake data; showLeaderboard() sorts it. */
+    /**
+     * Unsorted fake data; showLeaderboard() sorts it.
+     */
     private List<LeaderboardEntry> createFakeStudentRanking() {
         List<LeaderboardEntry> list = new ArrayList<>();
         list.add(new LeaderboardEntry("Priya Devi", "KK10", 290, false));
@@ -215,7 +255,9 @@ public class RewardsFragment extends Fragment {
         return list;
     }
 
-    /** Adds the current title after the user's faculty, e.g. "FSKTM · Leak Hunter". */
+    /**
+     * Adds the current title after the user's faculty, e.g. "FSKTM · Leak Hunter".
+     */
     private String mySubtitle(String faculty) {
         Reward title = TitleCalculator.currentTitle(catalog);
         if (title == null) {
