@@ -3,7 +3,7 @@ package com.aquatriage.module4_gamification;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** Saves which titles each user has unlocked, and when, on this device. */
+/** Saves each user's unlocked titles and first visit time on this device. */
 final class TitleStore {
 
     private static final String PREFERENCES = "m4_titles";
@@ -26,6 +26,16 @@ final class TitleStore {
         preferences.edit().putLong(key(rewardId), timeMillis).apply();
     }
 
+    /** First time this user opened Rewards; saved on the first call. */
+    long firstVisitAt(long nowMillis) {
+        String key = key("first_visit");
+        long saved = preferences.getLong(key, 0L);
+        if (saved > 0) {
+            return saved;
+        }
+        preferences.edit().putLong(key, nowMillis).apply();
+        return nowMillis;
+    }
     private String key(String rewardId) {
         return userId + "/" + rewardId;
     }

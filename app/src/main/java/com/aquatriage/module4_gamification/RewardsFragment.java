@@ -1,5 +1,6 @@
 package com.aquatriage.module4_gamification;
 
+import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -11,24 +12,26 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.General_Module.CoreApp;
+import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.General_Module.model.User;
 import com.aquatriage.R;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.firebase.Timestamp;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class RewardsFragment extends Fragment {
 
-    private static final long HOUR_MILLIS = 60L * 60 * 1000;
-    private static final long DAY_MILLIS = 24 * HOUR_MILLIS;
-
     // Single source of truth: balance and pending totals are calculated from this log.
     private final List<PointsTransaction> transactions = new ArrayList<>();
     private final List<Reward> catalog = new ArrayList<>();
 
     private TitleStore titleStore;
+
     private TextView balanceText;
     private TextView pendingText;
     private TextView titleText;
@@ -46,12 +49,11 @@ public class RewardsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        if (transactions.isEmpty()) {
-            transactions.addAll(createFakeLog()); // fake data until Firestore is connected
-        }
-        if (catalog.isEmpty()) {
+        boolean firstLoad = catalog.isEmpty();
+        if (firstLoad) {
             catalog.addAll(createFakeCatalog());
             titleStore = new TitleStore(requireContext(), currentUserId());
+            transactions.add(welcomeBonus());
             restoreUnlockedTitles();
         }
 
@@ -73,6 +75,10 @@ public class RewardsFragment extends Fragment {
 
         refreshTotals();
         setUpLeaderboard(view);
+
+        if (firstLoad) {
+            loadMyReports();
+        }
     }
 
     // ---------- Saved titles ----------
@@ -93,8 +99,82 @@ public class RewardsFragment extends Fragment {
                 transactions.add(spendFor(reward, unlockedAt));
             }
         }
-        // Newest first
+        sortNewestFirst();
+    }
+
+    private void sortNewestFirst() {
         transactions.sort((a, b) -> Long.compare(b.getTimestampMillis(), a.getTimestampMillis()));
+    }
+
+    // ---------- Points from real reports ----------
+
+    /**
+     * Starting points so a new student can try unlocking a title.
+     */
+    private PointsTransaction welcomeBonus() {
+        return new PointsTransaction(
+                getString(R.string.rewards_log_welcome),
+                ReportPoints.WELCOME_BONUS,
+                PointsTransaction.Status.CREDITED,
+                titleStore.firstVisitAt(System.currentTimeMillis()));
+    }
+
+    /**
+     * Adds one points entry per report this user submitted (Module 1's "reports" collection).
+     */
+    @SuppressLint("NotifyDataSetChanged")
+    private void loadMyReports() {
+        String uid = FirebaseSession.currentUid();
+        if (uid == null) {
+            return; // no Firebase session yet; only local entries show
+        }
+        FirebaseFirestore.getInstance().collection("reports")
+                .whereEqualTo("reporterUid", uid)
+                .get()
+                .addOnSuccessListener(snapshot -> {
+                    if (getView() == null) {
+                        return; // screen closed while loading
+                    }
+                    for (DocumentSnapshot report : snapshot.getDocuments()) {
+                        transactions.add(pointsFor(report));
+                    }
+                    sortNewestFirst();
+                    logAdapter.notifyDataSetChanged();
+                    refreshTotals();
+                });
+    }
+
+    private PointsTransaction pointsFor(DocumentSnapshot report) {
+        PointsTransaction.Status status = ReportPoints.statusFor(report.getString("status"));
+        int label = status == PointsTransaction.Status.CREDITED
+                ? R.string.rewards_log_report_validated
+                : R.string.rewards_log_report_submitted;
+        Timestamp createdAt = report.getTimestamp("createdAt");
+        long time = createdAt == null ? System.currentTimeMillis() : createdAt.toDate().getTime();
+        return new PointsTransaction(
+                getString(label, placeOf(report)),
+                ReportPoints.POINTS_PER_REPORT,
+                status,
+                time);
+    }
+
+    /**
+     * "Building · Room", falling back to the fault category.
+     */
+    private String placeOf(DocumentSnapshot report) {
+        String building = report.getString("building");
+        String room = report.getString("room");
+        boolean hasBuilding = building != null && !building.trim().isEmpty();
+        boolean hasRoom = room != null && !room.trim().isEmpty();
+        if (hasBuilding && hasRoom) {
+            return building.trim() + " · " + room.trim();
+        } else if (hasBuilding) {
+            return building.trim();
+        } else if (hasRoom) {
+            return room.trim();
+        }
+        String category = report.getString("category");
+        return category == null || category.trim().isEmpty() ? getString(R.string.rewards_log_water_fault) : category.trim();
     }
 
     private PointsTransaction spendFor(Reward reward, long timeMillis) {
@@ -130,7 +210,7 @@ public class RewardsFragment extends Fragment {
         }
     }
 
-    // ---------- Fake data ----------
+    // ---------- Title catalog ----------
 
     private List<Reward> createFakeCatalog() {
         List<Reward> rewards = new ArrayList<>();
@@ -138,33 +218,6 @@ public class RewardsFragment extends Fragment {
         rewards.add(new Reward("leak_hunter", R.string.rewards_title_leak_hunter, 200));
         rewards.add(new Reward("campus_guardian", R.string.rewards_title_campus_guardian, 300));
         return rewards;
-    }
-
-    /**
-     * Newest first. Credited entries add up to 350; pending entries add up to 40.
-     */
-    private List<PointsTransaction> createFakeLog() {
-        long now = System.currentTimeMillis();
-        List<PointsTransaction> log = new ArrayList<>();
-        log.add(new PointsTransaction(
-                getString(R.string.rewards_log_report_submitted, "FSKTM Bilik Kuliah 2"),
-                20, PointsTransaction.Status.PENDING, now - 2 * HOUR_MILLIS));
-        log.add(new PointsTransaction(
-                getString(R.string.rewards_log_flood_tag, "Water pooling"),
-                20, PointsTransaction.Status.PENDING, now - DAY_MILLIS));
-        log.add(new PointsTransaction(
-                getString(R.string.rewards_log_report_validated, "KK12 washroom"),
-                150, PointsTransaction.Status.CREDITED, now - 3 * DAY_MILLIS));
-        log.add(new PointsTransaction(
-                getString(R.string.rewards_log_report_validated, "KK10 water dispenser"),
-                100, PointsTransaction.Status.CREDITED, now - 5 * DAY_MILLIS));
-        log.add(new PointsTransaction(
-                getString(R.string.rewards_log_flood_tag, "Drain overflow"),
-                50, PointsTransaction.Status.CREDITED, now - 7 * DAY_MILLIS));
-        log.add(new PointsTransaction(
-                getString(R.string.rewards_log_report_validated, "FSKTM pantry sink"),
-                50, PointsTransaction.Status.CREDITED, now - 9 * DAY_MILLIS));
-        return log;
     }
 
     // ---------- Unlock flow ----------
