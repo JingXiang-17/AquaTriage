@@ -53,6 +53,9 @@ dependencies {
     implementation(libs.fragment)
     implementation(libs.play.services.location)
 
+    // Google Sign-In (General Module auth)
+    implementation("com.google.android.gms:play-services-auth:20.7.0")
+
     // Architecture, Networking, Room & WorkManager (merged & deduplicated)
     implementation(libs.lifecycle.viewmodel)
     implementation(libs.lifecycle.livedata)

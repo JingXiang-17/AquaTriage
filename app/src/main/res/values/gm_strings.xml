@@ -17,6 +17,8 @@
     <string name="gm_login_subtitle">Log in to continue</string>
     <string name="gm_log_in">Log in</string>
     <string name="gm_create_account_link">Create an account</string>
+    <string name="gm_or_divider">or</string>
+    <string name="gm_sign_in_google">Continue with Google</string>
     <string name="gm_forgot_password">Forgot password?</string>
     <string name="gm_auth_wordmark">AquaTriage</string>
     <string name="gm_auth_subtitle">University of Malaya • Campus Infrastructure</string>

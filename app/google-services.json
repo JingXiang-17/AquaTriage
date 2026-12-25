@@ -12,7 +12,20 @@
           "package_name": "com.aquatriage"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "289155360646-29m810if1ke96gj450apuasbltv19cdr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aquatriage",
+            "certificate_hash": "c0089c8ed87ec1a7ababc218b5e7252a78d71eea"
+          }
+        },
+        {
+          "client_id": "289155360646-tc24apapivno21ggkltkqboipgcc1hni.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyC_TtxgtPpLz763L_SoOoJNCoIzvpRdGGw"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "289155360646-tc24apapivno21ggkltkqboipgcc1hni.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

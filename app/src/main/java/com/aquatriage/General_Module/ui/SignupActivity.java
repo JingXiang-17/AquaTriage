@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.aquatriage.General_Module.CoreApp;
 import com.aquatriage.General_Module.auth.FirebaseSession;
+import com.aquatriage.General_Module.auth.GoogleSignInHelper;
 import com.aquatriage.R;
 import com.aquatriage.General_Module.util.Background;
 import com.aquatriage.General_Module.util.UiUtil;
@@ -65,6 +66,7 @@ public class SignupActivity extends AppCompatActivity {
                         UiUtil.text(etPassword), UiUtil.text(etConfirm)));
 
         btnCreate.setOnClickListener(v -> doSignup());
+        findViewById(R.id.btn_google).setOnClickListener(v -> doGoogleSignIn());
         etConfirm.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 doSignup();
@@ -135,6 +137,31 @@ public class SignupActivity extends AppCompatActivity {
                         finish();
                     }
                 });
+    }
+
+    /** One-tap Google sign-up: same flow as login — creates the local user on first use. */
+    private void doGoogleSignIn() {
+        UiUtil.clear(tvMessage);
+        btnCreate.setEnabled(false);
+        new GoogleSignInHelper(this).signIn((account, error) -> {
+            btnCreate.setEnabled(true);
+            if (error != null || account == null) {
+                UiUtil.error(tvMessage, error != null ? error : "Google sign-in was cancelled.");
+                return;
+            }
+            Background.run(this,
+                    () -> CoreApp.auth().loginWithGoogle(account.getEmail(), account.getDisplayName()),
+                    (user, authError) -> {
+                        if (authError != null) {
+                            UiUtil.error(tvMessage, UiUtil.messageOf(authError));
+                        } else {
+                            Intent intent = new Intent(this, MainActivity.class);
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(intent);
+                            finish();
+                        }
+                    });
+        });
     }
 
     private boolean checkField(@NonNull TextInputLayout layout, int errorRes) {

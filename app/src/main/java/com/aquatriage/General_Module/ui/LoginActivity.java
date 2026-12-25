@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.aquatriage.General_Module.CoreApp;
 import com.aquatriage.General_Module.auth.FirebaseSession;
+import com.aquatriage.General_Module.auth.GoogleSignInHelper;
 import com.aquatriage.R;
 import com.aquatriage.General_Module.auth.AuthService;
 import com.aquatriage.General_Module.util.Background;
@@ -66,6 +67,7 @@ public class LoginActivity extends AppCompatActivity {
                 startActivity(new Intent(this, SignupActivity.class)));
         findViewById(R.id.btn_forgot).setOnClickListener(v ->
                 startActivity(new Intent(this, ResetPasswordActivity.class)));
+        findViewById(R.id.btn_google).setOnClickListener(v -> doGoogleSignIn());
 
         String notice = getIntent().getStringExtra(EXTRA_NOTICE);
         if (notice != null) {
@@ -142,6 +144,28 @@ public class LoginActivity extends AppCompatActivity {
                 FirebaseSession.ensureSignedIn(this, null);
                 openMain();
             }
+        });
+    }
+
+    /** One-tap Google sign-in: Firebase handles the account; we mirror a local user. */
+    private void doGoogleSignIn() {
+        UiUtil.clear(tvMessage);
+        btnLogin.setEnabled(false);
+        new GoogleSignInHelper(this).signIn((account, error) -> {
+            btnLogin.setEnabled(true);
+            if (error != null || account == null) {
+                UiUtil.error(tvMessage, error != null ? error : "Google sign-in was cancelled.");
+                return;
+            }
+            Background.run(this,
+                    () -> CoreApp.auth().loginWithGoogle(account.getEmail(), account.getDisplayName()),
+                    (user, authError) -> {
+                        if (authError != null) {
+                            UiUtil.error(tvMessage, UiUtil.messageOf(authError));
+                        } else {
+                            openMain();
+                        }
+                    });
         });
     }
 

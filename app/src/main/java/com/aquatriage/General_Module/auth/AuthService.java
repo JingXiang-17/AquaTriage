@@ -111,6 +111,44 @@ public class AuthService {
         return user;
     }
 
+    // ---------- Google sign-in ----------
+
+    /**
+     * Logs in (or silently signs up) with a Google account. Firebase handles the
+     * credential; here we mirror it into the local user store so roles, reports
+     * and rewards keep working. First-time Google users become STUDENTs with a
+     * generated username; existing users are matched by email.
+     */
+    public synchronized User loginWithGoogle(String email, String displayName) throws AuthException {
+        email = clean(email);
+        if (email.isEmpty() || !EMAIL.matcher(email).matches()) {
+            throw new AuthException("Google did not return a usable email address.");
+        }
+        User user = repo.findByEmail(email);
+        if (user == null) {
+            String fullName = clean(displayName).isEmpty() ? email : clean(displayName);
+            String username = uniqueGoogleUsername(email);
+            user = User.create(username, email, fullName, Role.STUDENT, PasswordHasher.hash("google:" + email));
+            repo.save(user);
+        }
+        startSession(user);
+        return user;
+    }
+
+    /** Derives a username from the email and numbers it until it is free. */
+    private String uniqueGoogleUsername(String email) {
+        String base = email.substring(0, email.indexOf('@'))
+                .replaceAll("[^A-Za-z0-9_]", "").toLowerCase();
+        if (base.length() < 3) base = (base + "user").substring(0, 3);
+        if (base.length() > 17) base = base.substring(0, 17);
+        String candidate = base;
+        int n = 1;
+        while (repo.findByUsername(candidate) != null) {
+            candidate = base + n++;
+        }
+        return candidate;
+    }
+
     // ---------- Password reset / change ----------
 
     /**

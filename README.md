@@ -10,7 +10,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 
 | Area | Status | Notes |
 |---|---|---|
-| Base app (General Module) | Working | SQLite auth, login/signup/reset with inline validation + shake, avatar upload, role-based shell with bottom nav, admin user management. | (start your xml files naming convension with gm_)
+| Base app (General Module) | Working | SQLite auth, login/signup/reset with inline validation + shake, **Google Sign-In (one-tap)**, avatar upload, role-based shell with bottom nav, admin user management, custom droplet launcher icon. | (start your xml files naming convension with gm_)
 | Module 1 — Smart Reporting | Working (AI backend live) | Camera capture, AI triage via Render proxy, duplicate check before submission, verification form, Firestore submission, offline fallback, queue bridge. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Working (in-memory queue) | Duplicate check wired into the reporting flow, me-too flow, admin queue tab with detail taps, tickets linked to Firestore reports. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Working (Firestore) | Report detail, My Reports tab, community verification, admin resolve flow (after-repair photo), offline Room queue, background sync. | (start your xml files naming convension with m3_)
@@ -24,6 +24,7 @@ These are already done and **must not be set up again per module**:
 | What | Status | Reused by |
 |---|---|---|
 | Firebase project `aquatriage` (Blaze, budget alert set) | Live | All modules |
+| Firebase Auth providers (Email/Password, Google, Anonymous) | Enabled | Google Sign-In is tied to the registered debug SHA-1/SHA-256 fingerprints; add release-keystore fingerprints before publishing |
 | `app/google-services.json` + google-services Gradle plugin | Wired | Whole app — any module can use FirebaseAuth / Firestore / Storage / FirebaseMessaging directly |
 | Firestore database + `server/firestore.rules` | Live | All modules (new collections = edit the shared rules file, re-deploy once) |
 | Cloud Functions (`server/functions`): `floodRiskSync`, `dispatchFloodAlert` | Deployed | Currently Module 5; other modules add functions to the same file and re-deploy once |
@@ -44,6 +45,14 @@ endpoint to the same Render service.
 - SQLite-backed authentication (`AuthService` + `SqliteUserRepository`):
   login, signup (always Student role), password reset, stay-logged-in sessions
   (`PrefsSessionStore`). A default admin is seeded (username `admin`).
+- **Google Sign-In (one-tap, done):** "Continue with Google" buttons on the
+  login and signup screens (`GoogleSignInHelper` + `play-services-auth`).
+  Firebase handles the account picker, token exchange and account creation;
+  `AuthService.loginWithGoogle()` mirrors the Google account into the local
+  user store so roles/reports/rewards keep working — first-time Google users
+  become Students with a username generated from their email, existing users
+  match by email. Debug SHA-1/SHA-256 are registered in the Firebase project;
+  `google-services.json` was re-downloaded after registration.
 - **Login/signup/reset UX rework (done):** every field validates inline as
   focus leaves it (`FieldValidator`) — red box via Material `errorEnabled` +
   a specific message under the field, never a lone toast. Invalid submits
@@ -55,6 +64,10 @@ endpoint to the same Render service.
   with wordmark + UM subtitle, white login card (radius 24, soft shadow), icon
   fields, navy pill buttons, pinned JPPHB footer. Signup and Reset share the
   same shell.
+- **Custom launcher icon (done):** all `ic_launcher` / `ic_launcher_round`
+  densities plus the adaptive-icon foreground are generated from
+  `essential_documents/logo.png` (droplet logo on transparent background);
+  the old vector foreground and `.webp` placeholders were removed.
 - **Profile tab redesigned** (approved mockup): avatar with camera-upload
   badge (system Photo Picker → private storage per user, letter fallback),
   name + `@username • role` header, Full name / Username (read-only) / Email
