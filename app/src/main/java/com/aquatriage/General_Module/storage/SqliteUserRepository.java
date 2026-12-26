@@ -39,11 +39,25 @@ public class SqliteUserRepository extends SQLiteOpenHelper implements UserReposi
                 + COL_FULL_NAME + " TEXT NOT NULL, "
                 + COL_ROLE + " TEXT NOT NULL, "
                 + COL_PASSWORD_HASH + " TEXT NOT NULL)");
+        createLookupIndexes(db);
+    }
+
+    /**
+     * Named B-tree indexes backing identifier lookups. SQLite would create
+     * anonymous ones for the UNIQUE columns anyway; these are explicit so the
+     * planner's O(log n) equality lookups are guaranteed and survive migrations.
+     */
+    private static void createLookupIndexes(SQLiteDatabase db) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_users_username ON " + TABLE
+                + " (" + COL_USERNAME + " COLLATE NOCASE)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_users_email ON " + TABLE
+                + " (" + COL_EMAIL + " COLLATE NOCASE)");
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // No schema changes yet. When you change the table, raise DB_VERSION and migrate here.
+        // Re-assert the lookup indexes after any schema change.
+        createLookupIndexes(db);
     }
 
     @Override
@@ -73,6 +87,29 @@ public class SqliteUserRepository extends SQLiteOpenHelper implements UserReposi
         return findOne(COL_EMAIL + " = ?", email);
     }
 
+    /**
+     * Index-backed existence probe: SELECT 1 ... LIMIT 1 stops at the first
+     * B-tree hit and never materializes a user row. Used for instant
+     * "username already taken" feedback while typing.
+     */
+    @Override
+    public boolean existsByUsername(String username) {
+        return exists(COL_USERNAME + " = ?", username);
+    }
+
+    @Override
+    public boolean existsByEmail(String email) {
+        return exists(COL_EMAIL + " = ?", email);
+    }
+
+    private boolean exists(String where, String arg) {
+        SQLiteDatabase db = getReadableDatabase();
+        try (Cursor c = db.query(false, TABLE, new String[]{"1"}, where,
+                new String[]{arg}, null, null, null, "1")) {
+            return c.moveToFirst();
+        }
+    }
+
     @Override
     public void save(User user) {
         SQLiteDatabase db = getWritableDatabase();
@@ -83,10 +120,18 @@ public class SqliteUserRepository extends SQLiteOpenHelper implements UserReposi
         values.put(COL_ROLE, user.getRole().name());
         values.put(COL_PASSWORD_HASH, user.getPasswordHash());
 
-        int updated = db.update(TABLE, values, COL_ID + " = ?", new String[]{user.getId()});
-        if (updated == 0) {
-            values.put(COL_ID, user.getId());
-            db.insertOrThrow(TABLE, null, values);
+        try {
+            int updated = db.update(TABLE, values, COL_ID + " = ?", new String[]{user.getId()});
+            if (updated == 0) {
+                values.put(COL_ID, user.getId());
+                db.insertOrThrow(TABLE, null, values);
+            }
+        } catch (android.database.sqlite.SQLiteConstraintException e) {
+            // Backstop for the UNIQUE COLLATE NOCASE columns: AuthService
+            // pre-checks normally catch this first; this keeps the message
+            // user-facing even when a path reaches the insert directly.
+            throw new IllegalArgumentException(
+                    "That username or email is already registered.", e);
         }
     }
 

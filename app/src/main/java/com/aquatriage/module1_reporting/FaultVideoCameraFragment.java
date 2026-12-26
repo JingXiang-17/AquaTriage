@@ -57,7 +57,14 @@ public class FaultVideoCameraFragment extends Fragment {
             @Override public void onLocation(Location location) {
                 if (isAdded()) ((ReportingActivity) requireActivity()).flow().setLocation(location);
             }
-            @Override public void onUnavailable(Exception error) { }
+            @Override public void onUnavailable(Exception error) {
+                // Never block the flow, but tell the user why coordinates are missing.
+                android.util.Log.w("AquaTriage-M1", "Location unavailable for report.", error);
+                if (isAdded()) {
+                    Toast.makeText(requireContext(), R.string.location_unavailable,
+                            Toast.LENGTH_LONG).show();
+                }
+            }
         });
         bindCamera();
     }

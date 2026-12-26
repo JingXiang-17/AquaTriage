@@ -33,6 +33,18 @@
     <string name="saved_pending_sync">Report saved locally as Pending Sync.</string>
     <string name="offline_saved_notice">You\'re offline. This report is saved locally and can be synced when a connection is available.</string>
     <string name="ai_service_error">The analysis service could not process this report. You can try again or fill in the details.</string>
+    <string name="ai_door_sign_missing_title">Door sign not detected</string>
+    <string name="ai_door_sign_missing_message">The photo may be blurry or does not clearly show the door sign, so the room could not be read. Retake the photo, or continue and fill in the details manually.</string>
+    <string name="ai_video_unclear_title">Fault not visible in video</string>
+    <string name="ai_video_unclear_message">The video may be blurry or does not clearly show the water fault, so no defect type could be identified. Retake the video, or continue and fill in the details manually.</string>
+    <string name="ai_retake_photo">RETAKE PHOTO</string>
+    <string name="ai_retake_video">RETAKE VIDEO</string>
+    <string name="ai_continue_manually">FILL IN MANUALLY</string>
+    <string name="m1_confirm_location_title">Confirm exact location</string>
+    <string name="m1_confirm_location_message">The exact room could not be read from the door sign. Key in the building and floor/room so we can check whether this fault was already reported.</string>
+    <string name="m1_floor_hint">Floor / room (e.g. Level 3, Room 314)</string>
+    <string name="m1_location_required">Please key in both building and floor/room, or cancel.</string>
+    <string name="location_unavailable">Location unavailable — the report will be saved without GPS coordinates.</string>
     <string name="review_details">Review detected details</string>
     <string name="check_ai_results">Check the AI results before submitting.</string>
     <string name="location">Location</string>
@@ -71,5 +83,8 @@
     <string name="upvote_closed">This report is already closed.</string>
     <string name="done">DONE</string>
     <string name="submit_failed">Report could not be submitted: %1$s</string>
+    <string name="submit_stage_uploading">Uploading media…</string>
+    <string name="submit_stage_saving">Saving report…</string>
+    <string name="submit_stage_signing">Signing in…</string>
     <string name="ai_suggested">AI SUGGESTED</string>
 </resources>

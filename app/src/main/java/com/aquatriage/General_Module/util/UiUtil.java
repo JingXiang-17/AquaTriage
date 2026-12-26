@@ -37,7 +37,10 @@ public final class UiUtil {
 
     /** Auth problems carry a friendly message; anything else gets a generic one. */
     public static String messageOf(Exception e) {
-        if (e instanceof AuthException && e.getMessage() != null) {
+        // AuthException and IllegalArgumentException carry user-facing messages;
+        // anything else (e.g. an unexpected IO error) stays generic.
+        if ((e instanceof AuthException || e instanceof IllegalArgumentException)
+                && e.getMessage() != null) {
             return e.getMessage();
         }
         return "Something went wrong. Please try again.";

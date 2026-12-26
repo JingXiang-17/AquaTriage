@@ -3,6 +3,7 @@ package com.aquatriage.General_Module.auth;
 import android.content.Context;
 import android.content.Intent;
 
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.ActivityResultRegistry;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -33,6 +34,9 @@ public final class GoogleSignInHelper {
 
     private final GoogleSignInClient client;
     private final AppCompatActivity activity;
+    // Must be created eagerly: a launcher registered in onActivityResult's
+    // lifecycle window throws and never receives the result.
+    private final ActivityResultLauncher<android.content.Intent> signInLauncher;
 
     public GoogleSignInHelper(@NonNull AppCompatActivity activity) {
         this.activity = activity;
@@ -42,27 +46,37 @@ public final class GoogleSignInHelper {
                 .requestEmail()
                 .build();
         this.client = GoogleSignIn.getClient(activity, options);
-    }
-
-    /** Launches the Google account picker; results arrive in the callback. */
-    public void signIn(@NonNull Callback callback) {
-        ActivityResultRegistry registry = activity.getActivityResultRegistry();
-        registry.register("gm_google_sign_in", new ActivityResultContracts.StartActivityForResult(),
+        this.signInLauncher = activity.getActivityResultRegistry().register(
+                "gm_google_sign_in", new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     Intent data = result.getData();
                     try {
                         GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(data)
                                 .getResult(ApiException.class);
                         if (account == null || account.getIdToken() == null) {
-                            callback.onResult(null, "Google sign-in was cancelled.");
+                            pendingCallback.onResult(null, "Google sign-in was cancelled.");
                         } else {
-                            exchangeToken(account, callback);
+                            exchangeToken(account, pendingCallback);
                         }
                     } catch (ApiException e) {
-                        callback.onResult(null, "Google sign-in failed (code " + e.getStatusCode() + ").");
+                        // Surface the exact code (e.g. 10 = developer config,
+                        // 12500 = missing fingerprint) so it is greppable in Logcat.
+                        android.util.Log.e("AquaTriage-Auth",
+                                "Google sign-in failed with status code " + e.getStatusCode(), e);
+                        pendingCallback.onResult(null, "Google sign-in failed (code "
+                                + e.getStatusCode() + ").");
                     }
                 });
-        activity.startActivityForResult(client.getSignInIntent(), 9001);
+    }
+
+    /** Callback for the in-flight picker; null while idle. */
+    @Nullable
+    private Callback pendingCallback;
+
+    /** Launches the Google account picker; results arrive in the callback. */
+    public void signIn(@NonNull Callback callback) {
+        pendingCallback = callback;
+        signInLauncher.launch(client.getSignInIntent());
     }
 
     /** Exchanges the Google ID token for a Firebase session. */

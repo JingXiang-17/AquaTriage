@@ -52,7 +52,7 @@ public class LoginActivity extends AppCompatActivity {
         tvMessage = findViewById(R.id.tv_message);
 
         // README: validate inline as focus moves between fields, not only on submit.
-        watchField(etUsername, tilUsername, () -> FieldValidator.username(UiUtil.text(etUsername)));
+        watchField(etUsername, tilUsername, () -> FieldValidator.usernameOrEmail(UiUtil.text(etUsername)));
         watchField(etPassword, tilPassword, () -> FieldValidator.password(UiUtil.text(etPassword)));
 
         btnLogin.setOnClickListener(v -> doLogin());
@@ -108,7 +108,7 @@ public class LoginActivity extends AppCompatActivity {
         final String password = UiUtil.text(etPassword);
         UiUtil.clear(tvMessage);
 
-        int usernameError = FieldValidator.username(username);
+        int usernameError = FieldValidator.usernameOrEmail(username);
         int passwordError = FieldValidator.password(password);
         boolean valid = true;
         if (usernameError != 0) {

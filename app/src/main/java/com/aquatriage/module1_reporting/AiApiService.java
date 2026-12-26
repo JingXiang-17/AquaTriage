@@ -32,9 +32,10 @@ public interface AiApiService {
         String baseUrl = context.getString(R.string.ai_proxy_base_url);
         Gson gson = new GsonBuilder().create();
         OkHttpClient client = new OkHttpClient.Builder()
-                .callTimeout(30, TimeUnit.SECONDS)
+                // Render free tier sleeps: cold start alone can take ~50s.
+                .callTimeout(90, TimeUnit.SECONDS)
                 .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(90, TimeUnit.SECONDS)
                 .build();
         return new Retrofit.Builder()
                 .baseUrl(baseUrl)

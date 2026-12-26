@@ -8,6 +8,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.widget.Toast;
+
+import com.google.android.material.textfield.TextInputEditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -135,9 +138,12 @@ public class AiProcessingFragment extends Fragment {
                     flow.setDepartment(result.receivingDepartment == null ? "" : result.receivingDepartment);
                     flow.setDescription(result.description == null ? "" : result.description);
                     flow.setLocationId(result.locationId);
-                    continueAfterDuplicateCheck();
+                    handleAiResult(result);
                 } else {
-                    android.util.Log.e("AquaTriage-M1", "AI proxy returned HTTP " + response.code());
+                    android.util.Log.e("AquaTriage-M1", "AI proxy returned HTTP " + response.code()
+                            + (response.errorBody() != null
+                                    ? " — " + response.errorBody().toString() : ""));
+                    status.setText(R.string.ai_service_error);
                     showVerificationFallback();
                 }
             }
@@ -154,6 +160,91 @@ public class AiProcessingFragment extends Fragment {
             android.util.Log.e("AquaTriage-M1", "Could not prepare the AI proxy request.", error);
             showVerificationFallback();
         }
+    }
+
+    /**
+     * The proxy returns 200 with whatever it managed to extract; empty fields
+     * are its signal for media it could not read. Distinguish those so the
+     * user gets a retake prompt instead of a silent manual form.
+     */
+    private void handleAiResult(@NonNull AiDetectionResult result) {
+        boolean doorSignReadable = result.locationId != null && !result.locationId.trim().isEmpty();
+        boolean faultVisible = result.category != null && !result.category.trim().isEmpty();
+        if (!doorSignReadable && !faultVisible) {
+            // Both unreadable: ask about the photo first (it drives the location).
+            showMediaQualityDialog(true);
+            return;
+        }
+        if (!doorSignReadable) {
+            showMediaQualityDialog(true);
+            return;
+        }
+        if (!faultVisible) {
+            showMediaQualityDialog(false);
+            return;
+        }
+        continueAfterDuplicateCheck();
+    }
+
+    /** Retake-or-continue prompt naming the offending capture (photo vs video). */
+    private void showMediaQualityDialog(boolean photo) {
+        if (!isAdded()) return;
+        cancelTimeout();
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(photo ? R.string.ai_door_sign_missing_title : R.string.ai_video_unclear_title)
+                .setMessage(photo ? R.string.ai_door_sign_missing_message : R.string.ai_video_unclear_message)
+                .setNegativeButton(photo ? R.string.ai_retake_photo : R.string.ai_retake_video,
+                        (dialog, which) -> ((ReportingActivity) requireActivity()).show(
+                                photo ? new DoorSignCameraFragment() : new FaultVideoCameraFragment(), false))
+                .setPositiveButton(R.string.ai_continue_manually,
+                        (dialog, which) -> {
+                            if (photo) {
+                                // No parsed location: prompt for exact location so the
+                                // duplicate ("Me too") check still runs.
+                                promptExactLocation();
+                            } else {
+                                showVerificationForm();
+                            }
+                        })
+                .setCancelable(false)
+                .show();
+    }
+
+    /**
+     * GPS gives coordinates, never floor-level precision, so when the AI could
+     * not read the door sign the user keys in building + floor/room. The result
+     * feeds the same duplicate check the parsed locationId would have.
+     */
+    private void promptExactLocation() {
+        if (!isAdded()) return;
+        View dialogView = getLayoutInflater().inflate(
+                R.layout.m1_dialog_confirm_location, null, false);
+        TextInputEditText etBuilding = dialogView.findViewById(R.id.et_confirm_building);
+        TextInputEditText etFloor = dialogView.findViewById(R.id.et_confirm_floor);
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.m1_confirm_location_title)
+                .setMessage(R.string.m1_confirm_location_message)
+                .setView(dialogView)
+                .setPositiveButton(R.string.continue_label, (dialog, which) -> {
+                    String building = etBuilding.getText().toString().trim();
+                    String floor = etFloor.getText().toString().trim();
+                    if (building.isEmpty() || floor.isEmpty()) {
+                        Toast.makeText(requireContext(), R.string.m1_location_required,
+                                Toast.LENGTH_LONG).show();
+                        showVerificationForm();
+                        return;
+                    }
+                    ReportFlowViewModel flow = ((ReportingActivity) requireActivity()).flow();
+                    flow.setBuilding(building);
+                    flow.setRoom(floor);
+                    // Derived id, same scheme as the submit path uses for manual reports.
+                    flow.setLocationId((building + "-" + floor).trim().toUpperCase()
+                            .replaceAll("\\s+", "-"));
+                    continueAfterDuplicateCheck();
+                })
+                .setNegativeButton(R.string.cancel, (dialog, which) -> showVerificationForm())
+                .setCancelable(false)
+                .show();
     }
 
     private void showVerificationFallback() {
@@ -254,7 +345,9 @@ public class AiProcessingFragment extends Fragment {
             status.setText(R.string.ai_timeout);
             fallback.setVisibility(View.VISIBLE);
         };
-        handler.postDelayed(timeout, 8_000);
+        // Must exceed the 90s OkHttp deadline (Render free-tier cold start);
+        // otherwise the UI says "longer than usual" before HTTP itself gives up.
+        handler.postDelayed(timeout, 95_000);
     }
     private void cancelTimeout() { if (timeout != null) handler.removeCallbacks(timeout); }
     private void savePending() {

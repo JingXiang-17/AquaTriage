@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.inputmethod.EditorInfo;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -64,6 +65,62 @@ public class SignupActivity extends AppCompatActivity {
         watchField(etConfirm, tilConfirm,
                 () -> FieldValidator.confirmMatch(
                         UiUtil.text(etPassword), UiUtil.text(etConfirm)));
+
+        // Instant availability feedback while typing: the probes are index-backed
+        // lookups, so a check per keystroke is effectively free.
+        etUsername.addTextChangedListener(new android.text.TextWatcher() {
+            private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+            private Runnable pending;
+
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable text) {
+                if (pending != null) handler.removeCallbacks(pending);
+                String value = text.toString().trim();
+                if (value.isEmpty()) {
+                    tilUsername.setHelperText(null);
+                    return;
+                }
+                // 250ms debounce: probe once typing pauses, not every keystroke.
+                pending = () -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (CoreApp.auth().isUsernameAvailable(value)) {
+                        tilUsername.setHelperText(getString(R.string.gm_username_available));
+                        tilUsername.setError(null);
+                    } else if (FieldValidator.username(value) == 0) {
+                        tilUsername.setError(getString(R.string.gm_username_taken));
+                    } else {
+                        tilUsername.setHelperText(null);
+                    }
+                };
+                handler.postDelayed(pending, 250);
+            }
+        });
+        etEmail.addTextChangedListener(new android.text.TextWatcher() {
+            private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+            private Runnable pending;
+
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable text) {
+                if (pending != null) handler.removeCallbacks(pending);
+                String value = text.toString().trim();
+                if (value.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(value).matches()) {
+                    tilEmail.setHelperText(null);
+                    return;
+                }
+                pending = () -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (CoreApp.auth().isEmailAvailable(value)) {
+                        tilEmail.setHelperText(getString(R.string.gm_email_available));
+                        tilEmail.setError(null);
+                    } else {
+                        tilEmail.setError(getString(R.string.gm_email_taken));
+                    }
+                };
+                handler.postDelayed(pending, 250);
+            }
+        });
 
         btnCreate.setOnClickListener(v -> doSignup());
         findViewById(R.id.btn_google).setOnClickListener(v -> doGoogleSignIn());
@@ -129,10 +186,14 @@ public class SignupActivity extends AppCompatActivity {
                     if (error != null) {
                         routeError(UiUtil.messageOf(error));
                     } else {
-                        // Invisible Firebase session for reporting; never blocks signup.
-                        FirebaseSession.ensureSignedIn(this, null);
-                        Intent intent = new Intent(this, MainActivity.class);
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                        // Account created but NOT auto-signed-in: clear any session the
+                        // signup path may have stored, then return to the login screen.
+                        CoreApp.auth().logout();
+                        GoogleSignInHelper.signOut(this);
+                        Toast.makeText(this, R.string.gm_account_created, Toast.LENGTH_LONG).show();
+                        Intent intent = new Intent(this, LoginActivity.class);
+                        intent.putExtra(LoginActivity.EXTRA_NOTICE,
+                                getString(R.string.gm_account_created_notice));
                         startActivity(intent);
                         finish();
                     }
@@ -155,8 +216,12 @@ public class SignupActivity extends AppCompatActivity {
                         if (authError != null) {
                             UiUtil.error(tvMessage, UiUtil.messageOf(authError));
                         } else {
-                            Intent intent = new Intent(this, MainActivity.class);
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            CoreApp.auth().logout();
+                            GoogleSignInHelper.signOut(this);
+                            Toast.makeText(this, R.string.gm_account_created, Toast.LENGTH_LONG).show();
+                            Intent intent = new Intent(this, LoginActivity.class);
+                            intent.putExtra(LoginActivity.EXTRA_NOTICE,
+                                    getString(R.string.gm_account_created_notice));
                             startActivity(intent);
                             finish();
                         }

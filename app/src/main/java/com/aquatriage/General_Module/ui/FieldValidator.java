@@ -46,6 +46,22 @@ public final class FieldValidator {
                 ? 0 : R.string.gm_err_email;
     }
 
+    /**
+     * Login identifier: accepts a valid username (3-20 letters/digits/underscore)
+     * or a valid email address.
+     */
+    @StringRes
+    public static int usernameOrEmail(@Nullable String value) {
+        if (TextUtils.isEmpty(trim(value))) {
+            return R.string.gm_err_required;
+        }
+        String v = trim(value);
+        if (v.contains("@")) {
+            return EMAIL.matcher(v).matches() ? 0 : R.string.gm_err_email;
+        }
+        return USERNAME.matcher(v).matches() ? 0 : R.string.gm_err_username;
+    }
+
     /** @return error string resource, or 0 when valid. */
     @StringRes
     public static int password(@Nullable String value) {

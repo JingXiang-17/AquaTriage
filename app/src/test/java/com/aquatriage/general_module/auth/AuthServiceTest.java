@@ -36,6 +36,8 @@ public class AuthServiceTest {
             for (User u : users.values()) if (u.getEmail().equalsIgnoreCase(email)) return u;
             return null;
         }
+        @Override public boolean existsByUsername(String username) { return findByUsername(username) != null; }
+        @Override public boolean existsByEmail(String email) { return findByEmail(email) != null; }
         @Override public void save(User user) { users.put(user.getId(), user); }
     }
 
@@ -91,9 +93,29 @@ public class AuthServiceTest {
 
     @Test
     public void loginRejectsBadCredentials() {
-        expectError("Invalid username or password.", () -> auth.login("admin", "wrong"));
-        expectError("Invalid username or password.", () -> auth.login("nobody", "Admin@1234"));
-        expectError("Please enter your username and password.", () -> auth.login("", ""));
+        expectError("Invalid username/email or password.", () -> auth.login("admin", "wrong"));
+        expectError("Invalid username/email or password.", () -> auth.login("nobody", "Admin@1234"));
+        expectError("Please enter your username/email and password.", () -> auth.login("", ""));
+    }
+
+    @Test
+    public void loginAcceptsEmailOrUsername() throws Exception {
+        auth.ensureDefaultAdmin();
+        // By email
+        User admin = auth.login("admin@example.com", AuthService.DEFAULT_ADMIN_PASSWORD);
+        assertEquals("admin", admin.getUsername());
+        auth.logout();
+        // Email is case-insensitive
+        admin = auth.login("Admin@Example.com", AuthService.DEFAULT_ADMIN_PASSWORD);
+        assertEquals("admin", admin.getUsername());
+        auth.logout();
+        // By username still works
+        admin = auth.login("admin", AuthService.DEFAULT_ADMIN_PASSWORD);
+        assertEquals("admin", admin.getUsername());
+        // Email must be well-formed: an email-looking identifier does not fall
+        // back to a username lookup.
+        expectError("Invalid username/email or password.", () ->
+                auth.login("not-an-email@", AuthService.DEFAULT_ADMIN_PASSWORD));
     }
 
     @Test
@@ -144,13 +166,79 @@ public class AuthServiceTest {
     }
 
     @Test
-    public void resetPasswordNeedsMatchingEmail() throws Exception {
+    public void resetPasswordIdentifiesByUsernameOrEmail() throws Exception {
         auth.signup("Sara Ali", "sara_1", "sara@example.com", "Passw0rd!", "Passw0rd!");
         auth.logout();
-        expectError("No account matches that username and email.",
-                () -> auth.resetPassword("sara_1", "wrong@example.com", "Reset1234", "Reset1234"));
-        auth.resetPassword("SARA_1", "sara@example.com", "Reset1234", "Reset1234");
+        // Unknown identifier still rejected
+        expectError("No account matches that username/email.",
+                () -> auth.resetPassword("nobody", "Reset1234", "Reset1234"));
+        // Google-created accounts must never be password-reset
+        auth.loginWithGoogle("kor.jx@gmail.com", "Kor Jing Xiang");
+        auth.logout();
+        expectError("This account uses Google Sign-In. Please sign in with Google.",
+                () -> auth.resetPassword("kor.jx@gmail.com", "Reset1234", "Reset1234"));
+        expectError("This account uses Google Sign-In. Please sign in with Google.",
+                () -> auth.resetPassword("kor_jx", "Reset1234", "Reset1234"));
+        // By username (case-insensitive)
+        auth.resetPassword("SARA_1", "Reset1234", "Reset1234");
         assertEquals("sara_1", auth.login("sara_1", "Reset1234").getUsername());
+        auth.logout();
+        // By email (case-insensitive)
+        auth.resetPassword("Sara@Example.com", "Reset5678", "Reset5678");
+        assertEquals("sara_1", auth.login("sara_1", "Reset5678").getUsername());
+    }
+
+    @Test
+    public void googleUsernamesAreAlwaysUnique() {
+        // All these long prefixes truncate to the same 14-char base
+        // "busy_name_long", so the random-suffix loop must issue 20 distinct
+        // usernames for the 20 distinct Google accounts.
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 1; i <= 20; i++) {
+            try {
+                User u = auth.loginWithGoogle("busy.name.long.prefix." + i + "@gmail.com",
+                        "Busy Name " + i);
+                assertTrue(seen.add(u.getUsername().toLowerCase()));
+            } catch (AuthException e) {
+                fail("Google signup failed: " + e.getMessage());
+            }
+        }
+        // 20 google users + the default admin, no duplicates, no overwrites
+        assertEquals(21, repo.users.size());
+    }
+
+    @Test
+    public void signupIsTheOnlyUsernameIssuer() throws Exception {
+        // signup still rejects a username colliding with a Google-derived one
+        auth.loginWithGoogle("kor.jx@gmail.com", "Kor Jing Xiang");
+        auth.logout();
+        expectError("That username is already taken.",
+                () -> auth.signup("X", "KOR_JX", "someone@example.com", "Passw0rd!", "Passw0rd!"));
+    }
+
+    @Test
+    public void googleSignupDerivesUsernameAndProfile() throws Exception {
+        User user = auth.loginWithGoogle("kor.jx@gmail.com", "Kor Jing Xiang");
+        // Dots become underscores, lowercase, sanitized
+        assertEquals("kor_jx", user.getUsername());
+        assertEquals("Kor Jing Xiang", user.getFullName());
+        assertEquals("kor.jx@gmail.com", user.getEmail());
+        assertFalse(user.isAdmin());
+        auth.logout();
+
+        // Collision: same email prefix as an existing user gets a _1xx suffix
+        User second = auth.loginWithGoogle("kor.jx@yahoo.com", "Kor JX");
+        assertTrue(second.getUsername().startsWith("kor_jx_"));
+        assertTrue(second.getUsername().matches("kor_jx_\\d{3}"));
+        assertEquals("kor.jx@yahoo.com", second.getEmail());
+        auth.logout();
+
+        // Existing users are matched by email, not duplicated
+        User again = auth.loginWithGoogle("kor.jx@gmail.com", "Kor Jing Xiang");
+        assertEquals("kor_jx", again.getUsername());
+        // admin + gmail user + yahoo-collided user; the re-login matched by
+        // email instead of creating a fourth account
+        assertEquals(3, repo.users.size());
     }
 
     @Test

@@ -79,6 +79,22 @@ public class AuthService {
 
     // ---------- Signup / Login ----------
 
+    /**
+     * Instant availability probe for the signup screen: true when the username
+     * is free and valid-shaped. Backed by a B-tree index lookup, so it is
+     * effectively constant-time regardless of user count.
+     */
+    public boolean isUsernameAvailable(String username) {
+        username = clean(username);
+        return USERNAME.matcher(username).matches() && !repo.existsByUsername(username);
+    }
+
+    /** Same probe for the email field. */
+    public boolean isEmailAvailable(String email) {
+        email = clean(email);
+        return EMAIL.matcher(email).matches() && !repo.existsByEmail(email);
+    }
+
     /** Self-registration always creates a STUDENT. Logs the new user in. */
     public synchronized User signup(String fullName, String username, String email,
                                     String password, String confirm) throws AuthException {
@@ -98,14 +114,18 @@ public class AuthService {
         return user;
     }
 
-    public User login(String username, String password) throws AuthException {
-        username = clean(username);
-        if (username.isEmpty() || password == null || password.isEmpty()) {
-            throw new AuthException("Please enter your username and password.");
+    /** Logs in with either username or email plus password. */
+    public User login(String usernameOrEmail, String password) throws AuthException {
+        usernameOrEmail = clean(usernameOrEmail);
+        if (usernameOrEmail.isEmpty() || password == null || password.isEmpty()) {
+            throw new AuthException("Please enter your username/email and password.");
         }
-        User user = repo.findByUsername(username);
+        // Emails contain '@'; usernames never do (3-20 chars of letters/digits/_).
+        User user = usernameOrEmail.contains("@")
+                ? repo.findByEmail(usernameOrEmail)
+                : repo.findByUsername(usernameOrEmail);
         if (user == null || !PasswordHasher.verify(password, user.getPasswordHash())) {
-            throw new AuthException("Invalid username or password.");
+            throw new AuthException("Invalid username/email or password.");
         }
         startSession(user);
         return user;
@@ -135,35 +155,61 @@ public class AuthService {
         return user;
     }
 
-    /** Derives a username from the email and numbers it until it is free. */
+    /**
+     * Derives a username from the email prefix, sanitized to lowercase
+     * alphanumeric + underscore (e.g. "kor.jx@gmail.com" → "kor_jx"), and
+     * appends a short random numeric suffix if the base name is taken.
+     */
     private String uniqueGoogleUsername(String email) {
         String base = email.substring(0, email.indexOf('@'))
-                .replaceAll("[^A-Za-z0-9_]", "").toLowerCase();
-        if (base.length() < 3) base = (base + "user").substring(0, 3);
-        if (base.length() > 17) base = base.substring(0, 17);
-        String candidate = base;
-        int n = 1;
-        while (repo.findByUsername(candidate) != null) {
-            candidate = base + n++;
+                .replaceAll("[^A-Za-z0-9_]", "_").toLowerCase();
+        base = base.replaceAll("_+", "_"); // collapse runs like ".." or "._"
+        while (base.endsWith("_")) {
+            base = base.substring(0, base.length() - 1);
         }
+        if (base.length() < 3) base = (base + "user").substring(0, 3);
+        if (base.length() > 14) base = base.substring(0, 14); // leave room for suffix
+        if (repo.findByUsername(base) == null) {
+            return base;
+        }
+        String candidate;
+        do {
+            candidate = base + "_" + (100 + (int) (Math.random() * 900));
+        } while (repo.findByUsername(candidate) != null);
         return candidate;
     }
 
     // ---------- Password reset / change ----------
 
     /**
-     * Demo-friendly reset: the username and email must match an existing account.
-     * In a real deployment, replace this with an emailed one-time code or link.
+     * Demo-friendly reset: identifies the account by username OR email (the
+     * identifier must match an existing account). In a real deployment, replace
+     * this with an emailed one-time code or link.
      */
-    public synchronized void resetPassword(String username, String email, String newPassword,
+    public synchronized void resetPassword(String usernameOrEmail, String newPassword,
                                            String confirm) throws AuthException {
-        User user = repo.findByUsername(clean(username));
-        if (user == null || !user.getEmail().equalsIgnoreCase(clean(email))) {
-            throw new AuthException("No account matches that username and email.");
+        usernameOrEmail = clean(usernameOrEmail);
+        User user = usernameOrEmail.contains("@")
+                ? repo.findByEmail(usernameOrEmail)
+                : repo.findByUsername(usernameOrEmail);
+        if (user == null) {
+            throw new AuthException("No account matches that username/email.");
+        }
+        if (isGoogleAccount(user)) {
+            // The password hash is the "google:<email>" marker, not a real
+            // credential; overwriting it would silently break Google Sign-In.
+            throw new AuthException("This account uses Google Sign-In. Please sign in with Google.");
         }
         validateNewPassword(newPassword, confirm);
         user.setPasswordHash(PasswordHasher.hash(newPassword));
         repo.save(user);
+    }
+
+    private static boolean isGoogleAccount(User user) {
+        // Google accounts are created with the marker password "google:<email>",
+        // which User.create stores hashed — so compare hashes, not prefixes.
+        return user != null
+                && PasswordHasher.verify("google:" + user.getEmail(), user.getPasswordHash());
     }
 
     public synchronized void changePassword(String currentPassword, String newPassword, String confirm)

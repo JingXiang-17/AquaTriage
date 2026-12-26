@@ -145,6 +145,8 @@ public class VerificationFormFragment extends Fragment {
             String reportId = UUID.randomUUID().toString();
             if (auth.getCurrentUser() == null) {
                 // Session may have failed earlier (e.g. offline at login): retry once, then submit.
+                submit.setText(R.string.submit_stage_signing);
+                android.util.Log.i("AquaTriage-M1", "Submit stage: anonymous sign-in");
                 auth.signInAnonymously()
                         .addOnSuccessListener(ignored -> beginUpload(reportId, auth, submit))
                         .addOnFailureListener(error -> fail(submit, error));
@@ -155,6 +157,8 @@ public class VerificationFormFragment extends Fragment {
     }
 
     private void beginUpload(String reportId, FirebaseAuth auth, MaterialButton submit) {
+        submit.setText(R.string.submit_stage_uploading);
+        android.util.Log.i("AquaTriage-M1", "Submit stage: uploading media to Firebase Storage");
         try {
             Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
             FirebaseStorage storage = FirebaseStorage.getInstance();
@@ -172,6 +176,8 @@ public class VerificationFormFragment extends Fragment {
     }
 
     private void writeReport(String reportId, FirebaseAuth auth, MaterialButton submit) {
+        submit.setText(R.string.submit_stage_saving);
+        android.util.Log.i("AquaTriage-M1", "Submit stage: writing report to Firestore");
         com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
         if (user == null) {
             fail(submit, new IllegalStateException("Sign-in expired. Please try submitting again."));
@@ -268,7 +274,11 @@ public class VerificationFormFragment extends Fragment {
     }
     private void delete(Uri uri) { if (uri != null && "file".equals(uri.getScheme())) new File(uri.getPath()).delete(); }
     private void fail(MaterialButton button, Exception error) {
-        if (button != null) button.setEnabled(true);
+        android.util.Log.e("AquaTriage-M1", "Submit failed at the current stage.", error);
+        if (button != null) {
+            button.setEnabled(true);
+            button.setText(R.string.submit_report);
+        }
         android.content.Context context = getContext();
         if (!isAdded() || context == null) return;
         String details = error == null || error.getMessage() == null ? "" : error.getMessage();

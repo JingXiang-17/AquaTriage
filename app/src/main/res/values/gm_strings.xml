@@ -4,6 +4,11 @@
 
     <!-- Shared -->
     <string name="gm_username">Username</string>
+    <string name="gm_username_or_email">Username or email</string>
+    <string name="gm_username_available">Username is available.</string>
+    <string name="gm_username_taken">That username is already taken.</string>
+    <string name="gm_email_available">Email is available.</string>
+    <string name="gm_email_taken">That email is already registered.</string>
     <string name="gm_email">Email</string>
     <string name="gm_password">Password</string>
     <string name="gm_full_name">Full name</string>
@@ -96,6 +101,13 @@
     <string name="gm_profile_photo_saved">Profile photo updated.</string>
     <string name="gm_profile_photo_failed">Could not load that photo. Try another.</string>
     <string name="gm_profile_saved">Profile saved.</string>
+    <string name="gm_edit_full_name">Edit full name</string>
+    <string name="gm_edit_email">Edit email</string>
+    <string name="gm_confirm_edit_title">Confirm change</string>
+    <string name="gm_confirm_edit_message">Set %1$s to:
+%2$s</string>
+    <string name="gm_account_created">Account created successfully. Please log in.</string>
+    <string name="gm_account_created_notice">Account created. Please log in with your new credentials.</string>
     <string name="gm_change_password">Change password</string>
     <string name="gm_update_password">Update password</string>
     <string name="gm_password_updated_short">Password updated.</string>

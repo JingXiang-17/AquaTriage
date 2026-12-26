@@ -20,11 +20,9 @@ import com.google.android.material.textfield.TextInputLayout;
 
 public class ResetPasswordActivity extends AppCompatActivity {
     private TextInputEditText etUsername;
-    private TextInputEditText etEmail;
     private TextInputEditText etNewPassword;
     private TextInputEditText etConfirm;
     private TextInputLayout tilUsername;
-    private TextInputLayout tilEmail;
     private TextInputLayout tilNewPassword;
     private TextInputLayout tilConfirm;
     private MaterialButton btnReset;
@@ -36,11 +34,9 @@ public class ResetPasswordActivity extends AppCompatActivity {
         setContentView(R.layout.gm_activity_reset_password);
 
         etUsername = findViewById(R.id.et_username);
-        etEmail = findViewById(R.id.et_email);
         etNewPassword = findViewById(R.id.et_new_password);
         etConfirm = findViewById(R.id.et_confirm);
         tilUsername = findViewById(R.id.til_username);
-        tilEmail = findViewById(R.id.til_email);
         tilNewPassword = findViewById(R.id.til_new_password);
         tilConfirm = findViewById(R.id.til_confirm);
         btnReset = findViewById(R.id.btn_reset);
@@ -48,9 +44,7 @@ public class ResetPasswordActivity extends AppCompatActivity {
 
         // README: flag invalid fields inline as the user moves between them.
         watchField(etUsername, tilUsername,
-                () -> FieldValidator.username(UiUtil.text(etUsername)));
-        watchField(etEmail, tilEmail,
-                () -> FieldValidator.email(UiUtil.text(etEmail)));
+                () -> FieldValidator.usernameOrEmail(UiUtil.text(etUsername)));
         watchField(etNewPassword, tilNewPassword,
                 () -> FieldValidator.password(UiUtil.text(etNewPassword)));
         watchField(etConfirm, tilConfirm,
@@ -91,15 +85,13 @@ public class ResetPasswordActivity extends AppCompatActivity {
     }
 
     private void doReset() {
-        final String username = FieldValidator.trim(UiUtil.text(etUsername));
-        final String email = FieldValidator.trim(UiUtil.text(etEmail));
+        final String usernameOrEmail = FieldValidator.trim(UiUtil.text(etUsername));
         final String newPassword = UiUtil.text(etNewPassword);
         final String confirm = UiUtil.text(etConfirm);
         UiUtil.clear(tvMessage);
 
         boolean valid = true;
-        valid &= checkField(tilUsername, FieldValidator.username(username));
-        valid &= checkField(tilEmail, FieldValidator.email(email));
+        valid &= checkField(tilUsername, FieldValidator.usernameOrEmail(usernameOrEmail));
         valid &= checkField(tilNewPassword, FieldValidator.password(newPassword));
         valid &= checkField(tilConfirm, FieldValidator.confirmMatch(newPassword, confirm));
         if (!valid) {
@@ -108,19 +100,16 @@ public class ResetPasswordActivity extends AppCompatActivity {
 
         btnReset.setEnabled(false);
         Background.run(this, () -> {
-            CoreApp.auth().resetPassword(username, email, newPassword, confirm);
+            CoreApp.auth().resetPassword(usernameOrEmail, newPassword, confirm);
             return Boolean.TRUE;
         }, (ok, error) -> {
             btnReset.setEnabled(true);
             if (error != null) {
                 String message = UiUtil.messageOf(error);
                 String lower = message == null ? "" : message.toLowerCase();
-                if (lower.contains("username") || lower.contains("account")) {
+                if (lower.contains("account") || lower.contains("username") || lower.contains("email")) {
                     tilUsername.setError(message);
                     Shake.shake(this, tilUsername);
-                } else if (lower.contains("email")) {
-                    tilEmail.setError(message);
-                    Shake.shake(this, tilEmail);
                 } else if (lower.contains("password")) {
                     tilNewPassword.setError(message);
                     Shake.shake(this, tilNewPassword);

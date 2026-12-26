@@ -87,13 +87,18 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:letterSpacing="-0.02"
+                android:maxLines="1"
                 android:text="Campus."
                 android:textColor="@color/gm_focus"
                 android:textSize="40sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                app:autoSizeMaxTextSize="40sp"
+                app:autoSizeMinTextSize="24sp"
+                app:autoSizeTextType="uniform" />
         </LinearLayout>
 
         <!-- ===== Explainer ===== -->

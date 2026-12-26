@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
@@ -31,7 +32,11 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 
-/** Profile screen: avatar upload, edit name/email, change password, log out. */
+/**
+ * Profile screen: avatar upload, change password, log out. Name and email are
+ * read-only displays; the pencil icon on each opens an edit dialog that
+ * validates input and confirms before saving.
+ */
 public class ProfileFragment extends Fragment {
     private ImageView ivAvatar;
     private TextView tvAvatarLetter;
@@ -47,13 +52,11 @@ public class ProfileFragment extends Fragment {
     private TextInputLayout tilConfirm;
     private TextView tvProfileMessage;
     private TextView tvPasswordMessage;
-    private MaterialButton btnSave;
     private MaterialButton btnUpdate;
     private View sectionPassword;
 
     /** Per-user avatar path (private app storage); survives sessions via prefs. */
     private ActivityResultLauncher<PickVisualMediaRequest> photoPicker;
-    private Uri pendingPhotoUri;
 
     public ProfileFragment() {
         super(R.layout.gm_fragment_profile);
@@ -81,7 +84,6 @@ public class ProfileFragment extends Fragment {
         tilCurrent = view.findViewById(R.id.til_current_password);
         tilNew = view.findViewById(R.id.til_new_password);
         tilConfirm = view.findViewById(R.id.til_confirm);
-        btnSave = view.findViewById(R.id.btn_save);
         btnUpdate = view.findViewById(R.id.btn_update_password);
         sectionPassword = view.findViewById(R.id.section_password);
 
@@ -110,10 +112,13 @@ public class ProfileFragment extends Fragment {
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
                         .build()));
 
-        etFullName.setText(user.getFullName());
-        etEmail.setText(user.getEmail());
+        // Fields are read-only; the pencil end icons open the edit dialogs.
+        view.findViewById(R.id.til_full_name).setOnClickListener(v -> showEditDialog(user, true));
+        ((TextInputLayout) view.findViewById(R.id.til_full_name))
+                .setEndIconOnClickListener(v -> showEditDialog(user, true));
+        ((TextInputLayout) view.findViewById(R.id.til_email))
+                .setEndIconOnClickListener(v -> showEditDialog(user, false));
 
-        btnSave.setOnClickListener(v -> saveProfile());
         btnUpdate.setOnClickListener(v -> changePassword());
         // Change password is optional: collapsed until tapped.
         view.findViewById(R.id.btn_toggle_password).setOnClickListener(v -> {
@@ -128,9 +133,11 @@ public class ProfileFragment extends Fragment {
         tvFullNameDisplay.setText(user.getFullName());
         tvUsernameDisplay.setText("@" + user.getUsername() + " • "
                 + user.getRole().getLabel());
-        // Username is read-only everywhere: field shows it, disabled.
+        // Username is immutable: shown read-only, no pencil.
         ((TextInputEditText) requireView().findViewById(R.id.et_username))
                 .setText(user.getUsername());
+        etFullName.setText(user.getFullName());
+        etEmail.setText(user.getEmail());
         // Avatar: letter fallback until a photo exists.
         String letter = user.getFullName().isEmpty() ? "?"
                 : user.getFullName().substring(0, 1).toUpperCase();
@@ -139,6 +146,73 @@ public class ProfileFragment extends Fragment {
         if (savedPath != null && new File(savedPath).isFile()) {
             showAvatarFile(savedPath);
         }
+    }
+
+    /**
+     * Edit dialog for the pencil icons: prefilled field, inline validation, and
+     * a confirm step before the change is written.
+     */
+    private void showEditDialog(@NonNull User user, boolean editName) {
+        View dialogView = getLayoutInflater().inflate(
+                R.layout.gm_dialog_edit_profile, null, false);
+        TextInputLayout tilInput = dialogView.findViewById(R.id.til_edit_value);
+        TextInputEditText etInput = dialogView.findViewById(R.id.et_edit_value);
+        tilInput.setHint(getString(editName ? R.string.gm_full_name : R.string.gm_email));
+        etInput.setText(editName ? user.getFullName() : user.getEmail());
+        if (!editName) {
+            etInput.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                    | android.text.InputType.TYPE_CLASS_TEXT);
+        }
+
+        new AlertDialog.Builder(requireContext())
+                .setTitle(editName ? R.string.gm_edit_full_name : R.string.gm_edit_email)
+                .setView(dialogView)
+                .setPositiveButton(R.string.gm_save_changes, (dialog, which) -> {
+                    String value = UiUtil.text(etInput).trim();
+                    if (editName) {
+                        if (value.isEmpty()) {
+                            tilInput.setError(getString(R.string.gm_err_required));
+                            return;
+                        }
+                        confirmAndSave(editName, value);
+                    } else {
+                        if (FieldValidator.email(value) != 0) {
+                            tilInput.setError(getString(FieldValidator.email(value)));
+                            return;
+                        }
+                        confirmAndSave(editName, value);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Second step of the edit flow: explicit confirmation before persisting. */
+    private void confirmAndSave(boolean editName, @NonNull String value) {
+        String label = getString(editName ? R.string.gm_full_name : R.string.gm_email);
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.gm_confirm_edit_title)
+                .setMessage(getString(R.string.gm_confirm_edit_message, label, value))
+                .setPositiveButton(R.string.gm_save_changes, (dialog, which) ->
+                        Background.run(this, () -> {
+                            if (editName) {
+                                CoreApp.auth().updateProfile(value,
+                                        CoreApp.auth().getCurrentUser().getEmail());
+                            } else {
+                                CoreApp.auth().updateProfile(
+                                        CoreApp.auth().getCurrentUser().getFullName(), value);
+                            }
+                            return Boolean.TRUE;
+                        }, (ok, error) -> {
+                            if (error != null) {
+                                UiUtil.error(tvProfileMessage, UiUtil.messageOf(error));
+                            } else {
+                                bindUser(CoreApp.auth().getCurrentUser());
+                                UiUtil.success(tvProfileMessage, getString(R.string.gm_profile_saved));
+                            }
+                        }))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** Copies the picked image into private storage and shows it. */
@@ -183,27 +257,6 @@ public class ProfileFragment extends Fragment {
     private String avatarPath() {
         User user = CoreApp.auth().getCurrentUser();
         return user == null ? null : store().getAvatarPath(user.getId());
-    }
-
-    private void saveProfile() {
-        final String fullName = UiUtil.text(etFullName);
-        final String email = UiUtil.text(etEmail);
-        UiUtil.clear(tvProfileMessage);
-        btnSave.setEnabled(false);
-
-        Background.run(this, () -> {
-            CoreApp.auth().updateProfile(fullName, email);
-            return Boolean.TRUE;
-        }, (ok, error) -> {
-            btnSave.setEnabled(true);
-            if (error != null) {
-                UiUtil.error(tvProfileMessage, UiUtil.messageOf(error));
-            } else {
-                // Refresh the header to reflect the saved name.
-                bindUser(CoreApp.auth().getCurrentUser());
-                UiUtil.success(tvProfileMessage, getString(R.string.gm_profile_saved));
-            }
-        });
     }
 
     private void changePassword() {

@@ -49,6 +49,11 @@ public class CoreApp extends Application {
     public void onCreate() {
         super.onCreate();
 
+        // Light mode only: flood report cards and gm_ layouts have no dark tokens,
+        // so DayNight produced unreadable cards. The base theme is Light too.
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);
+
         auth = new AuthService(new SqliteUserRepository(this), new PrefsSessionStore(this));
         // Runs in the background; later login attempts queue up behind it.
         Background.execute(() -> auth.ensureDefaultAdmin());
