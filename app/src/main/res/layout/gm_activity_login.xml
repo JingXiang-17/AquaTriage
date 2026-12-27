@@ -24,7 +24,7 @@
         android:layout_alignParentEnd="true"
         android:layout_marginTop="-32dp"
         android:contentDescription="@null"
-        android:rotation="90"
+        android:rotation="-90"
         android:src="@drawable/gm_bg_wave" />
 
     <ScrollView

@@ -2,6 +2,30 @@
     <!-- Base application theme. -->
     <style name="Base.Theme.AquaTriage" parent="Theme.Material3.Light.NoActionBar">
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.AquaTriage.BottomSheet</item>
+        <!-- App colours (DESIGN.md) so Material doesn't fall back to its default purple -->
+        <item name="colorPrimary">@color/aqua_navy</item>
+        <item name="colorOnPrimary">@color/aqua_on_primary</item>
+        <item name="colorPrimaryContainer">@color/aqua_blue_tint</item>
+        <item name="colorOnPrimaryContainer">@color/aqua_navy</item>
+        <item name="colorSecondary">@color/aqua_blue_strong</item>
+        <item name="colorOnSecondary">@color/aqua_on_primary</item>
+        <item name="colorSecondaryContainer">@color/aqua_blue_tint</item>
+        <item name="colorOnSecondaryContainer">@color/aqua_navy</item>
+        <item name="colorSurface">@color/aqua_surface</item>
+        <item name="colorOnSurface">@color/aqua_ink</item>
+        <item name="colorOnSurfaceVariant">@color/aqua_charcoal</item>
+        <item name="colorSurfaceContainerLowest">@color/aqua_surface</item>
+        <item name="colorSurfaceContainerLow">@color/aqua_surface</item>
+        <item name="colorSurfaceContainer">@color/aqua_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/aqua_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/aqua_neutral_tint</item>
+        <item name="colorOutline">@color/aqua_border</item>
+        <item name="colorError">@color/aqua_error</item>
+        <item name="android:colorBackground">@color/aqua_bg</item>
+        <!-- Dark status bar icons on light screens -->
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- No colour tint on raised cards/dialogs, so they stay pure white -->
+        <item name="elevationOverlayEnabled">false</item>
     </style>
 
     <style name="Theme.AquaTriage" parent="Base.Theme.AquaTriage" />

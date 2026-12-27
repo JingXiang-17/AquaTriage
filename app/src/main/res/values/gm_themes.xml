@@ -8,6 +8,7 @@
         <item name="colorError">@color/gm_error</item>
         <item name="android:windowBackground">@drawable/gm_bg_auth_gradient</item>
         <item name="android:statusBarColor">@color/gm_primary_dark</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
     <style name="ThemeOverlay.Gm.Toolbar" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
