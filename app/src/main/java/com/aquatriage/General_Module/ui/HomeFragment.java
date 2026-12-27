@@ -62,6 +62,8 @@ public class HomeFragment extends Fragment {
                 .setText(getString(R.string.gm_hello_user, user.getFullName())
                         + "  •  " + (user.isAdmin() ? "Admin" : "Student"));
 
+        bindSaveHeadline(view);
+
         // Hero CTA → module 1 reporting flow
         view.findViewById(R.id.btn_report_leak).setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), ReportingActivity.class)));
@@ -244,5 +246,23 @@ public class HomeFragment extends Fragment {
             reportsListener.remove();
             reportsListener = null;
         }
+    }
+
+    /**
+     * Hero line "Save the Campus." as one autosizing TextView with colored
+     * spans — identical size for every word, never wrapping ("Campus" stayed
+     * intact) and never shrinking one word more than another.
+     */
+    private void bindSaveHeadline(@NonNull View view) {
+        TextView headline = view.findViewById(R.id.tv_headline_save);
+        if (headline == null) return;
+        int navy = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.gm_primary);
+        int blue = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.gm_focus);
+        android.text.SpannableString text = new android.text.SpannableString("Save the Campus.");
+        text.setSpan(new android.text.style.ForegroundColorSpan(navy), 0, 8,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.ForegroundColorSpan(blue), 8, 16,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        headline.setText(text);
     }
 }
