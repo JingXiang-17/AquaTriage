@@ -120,6 +120,7 @@
     <string name="rewards_log_status_credited">Credited</string>
     <string name="rewards_log_unlocked">Unlocked title: %1$s</string>
     <string name="rewards_log_welcome">Welcome bonus</string>
+    <string name="rewards_log_flood_tags">Flood tags (Flood Watch)</string>
     <string name="rewards_log_water_fault">Water fault</string>
     <string name="rewards_log_report_submitted">Report submitted: %1$s</string>
     <string name="rewards_log_report_validated">Report validated: %1$s</string>

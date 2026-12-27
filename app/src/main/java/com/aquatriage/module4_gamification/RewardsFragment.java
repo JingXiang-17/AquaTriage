@@ -15,6 +15,7 @@ import com.aquatriage.General_Module.CoreApp;
 import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.General_Module.model.User;
 import com.aquatriage.R;
+import com.aquatriage.module5_flood.FloodWatch;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.Timestamp;
@@ -54,6 +55,7 @@ public class RewardsFragment extends Fragment {
             catalog.addAll(createFakeCatalog());
             titleStore = new TitleStore(requireContext(), currentUserId());
             transactions.add(welcomeBonus());
+            addFloodTagPoints();
             restoreUnlockedTitles();
         }
 
@@ -117,6 +119,24 @@ public class RewardsFragment extends Fragment {
                 ReportPoints.WELCOME_BONUS,
                 PointsTransaction.Status.CREDITED,
                 titleStore.firstVisitAt(System.currentTimeMillis()));
+    }
+
+    /**
+     * Module 5's flood-tag points, so the app shows one AquaPoints balance.
+     */
+    private void addFloodTagPoints() {
+        FloodWatch floodWatch = new FloodWatch(requireContext());
+        long now = System.currentTimeMillis();
+        int credited = floodWatch.creditedTagPoints();
+        int pending = floodWatch.pendingTagPoints();
+        if (credited > 0) {
+            transactions.add(new PointsTransaction(getString(R.string.rewards_log_flood_tags),
+                    credited, PointsTransaction.Status.CREDITED, now));
+        }
+        if (pending > 0) {
+            transactions.add(new PointsTransaction(getString(R.string.rewards_log_flood_tags),
+                    pending, PointsTransaction.Status.PENDING, now));
+        }
     }
 
     /**
