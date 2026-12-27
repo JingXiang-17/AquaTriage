@@ -3,6 +3,7 @@
      greeting chip → two-tone display headline → explainer → hero
      illustration → amber report CTA → Flood Watch support card. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:fitsSystemWindows="true"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -70,36 +71,22 @@
             android:textSize="40sp"
             android:textStyle="bold" />
 
-        <LinearLayout
+        <!-- One autosizing TextView for the whole line: colored spans keep
+             "Save the" navy and "Campus." blue at an identical size, and the
+             line never wraps or shrinks unevenly across screen widths. -->
+        <TextView
+            android:id="@+id/tv_headline_save"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="24dp"
             android:layout_marginEnd="24dp"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="-0.02"
-                android:text="Save the "
-                android:textColor="@color/gm_primary"
-                android:textSize="40sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:letterSpacing="-0.02"
-                android:maxLines="1"
-                android:text="Campus."
-                android:textColor="@color/gm_focus"
-                android:textSize="40sp"
-                android:textStyle="bold"
-                app:autoSizeMaxTextSize="40sp"
-                app:autoSizeMinTextSize="24sp"
-                app:autoSizeTextType="uniform" />
-        </LinearLayout>
+            android:letterSpacing="-0.02"
+            android:maxLines="1"
+            android:textStyle="bold"
+            android:textSize="40sp"
+            app:autoSizeMaxTextSize="40sp"
+            app:autoSizeMinTextSize="24sp"
+            app:autoSizeTextType="uniform" />
 
         <!-- ===== Explainer ===== -->
         <TextView

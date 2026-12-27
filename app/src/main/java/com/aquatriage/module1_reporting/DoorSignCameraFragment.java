@@ -49,6 +49,14 @@ public class DoorSignCameraFragment extends Fragment {
         if (ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.CAMERA)
                 == android.content.pm.PackageManager.PERMISSION_GRANTED) bindCamera();
         else permission.launch(android.Manifest.permission.CAMERA);
+        // Preview stays full-bleed; controls must clear the camera cutout and nav bar.
+        View overlay = requireView().findViewById(R.id.camera_overlay);
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(overlay, (v, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left + 24, bars.top + 40, bars.right + 24, bars.bottom + 24);
+            return insets;
+        });
     }
 
     private void bindCamera() {
