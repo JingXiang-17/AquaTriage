@@ -373,8 +373,10 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         return null;
     }
 
+    /** Firebase UID of the signed-in user, so tags and points belong to that account. */
     private String deviceId() {
-        return String.valueOf(android.provider.Settings.Secure.ANDROID_ID);
+        String uid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
+        return uid != null ? uid : "guest";
     }
 
     private List<FloodObservation> withObservation(FloodObservation observation) {

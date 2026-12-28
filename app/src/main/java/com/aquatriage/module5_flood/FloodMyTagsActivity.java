@@ -106,7 +106,9 @@ public class FloodMyTagsActivity extends AppCompatActivity {
     private void renderTags() {
         List<FloodObservation> observations = store.getObservations();
         List<FloodObservation> filtered = new ArrayList<>();
+        String uid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
         for (FloodObservation observation : observations) {
+            if (uid == null || !uid.equals(observation.reporterId)) continue; // own tags only
             boolean include = filter == FloodObservationFilter.ALL
                     || (filter == FloodObservationFilter.PENDING && !observation.isConfirmed())
                     || (filter == FloodObservationFilter.CREDITED && observation.isConfirmed());

@@ -140,18 +140,25 @@ final class FloodStore {
         return confirmed;
     }
 
+    /** Credited points for the signed-in user's own tags (FR-8, +15 each). */
     public int getTotalPointsCredited() {
+        String uid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
         int total = 0;
         for (FloodObservation observation : getObservations()) {
-            total += observation.pointsCredited;
+            if (uid != null && uid.equals(observation.reporterId)) {
+                total += observation.pointsCredited;
+            }
         }
         return total;
     }
 
+    /** Pending points for the signed-in user's own tags awaiting validation. */
     public int getTotalPointsPending() {
+        String uid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
         int total = 0;
         for (FloodObservation observation : getObservations()) {
-            if (observation.status == FloodObservation.Status.PENDING) {
+            if (uid != null && uid.equals(observation.reporterId)
+                    && observation.status == FloodObservation.Status.PENDING) {
                 total += FloodObservation.POINTS_PER_TAG;
             }
         }
