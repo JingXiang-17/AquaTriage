@@ -191,7 +191,11 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
                         android:minHeight="@dimen/min_touch_target"
+                        android:paddingLeft="@dimen/space_8"
+                        android:paddingRight="@dimen/space_8"
                         android:checked="true"
                         android:text="@string/m5_tag_water_pooling" />
 
@@ -201,7 +205,11 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
                         android:minHeight="@dimen/min_touch_target"
+                        android:paddingLeft="@dimen/space_8"
+                        android:paddingRight="@dimen/space_8"
                         android:text="@string/m5_tag_drain_overflow" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
 

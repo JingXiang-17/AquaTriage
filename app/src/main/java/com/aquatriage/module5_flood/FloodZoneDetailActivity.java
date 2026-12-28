@@ -86,16 +86,22 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         // bar hands the nav icon to the ActionBar up path, which silently swallows
         // clicks when DISPLAY_HOME_AS_UP is off.
         toolbar.setNavigationOnClickListener(v -> finish());
-        // Same status-bar-padding treatment as the dashboard's up-button toolbar:
-        // edge-to-edge draws the toolbar under the status bar, so pad its top by
-        // the system status-bar height to make the arrow visible and tappable.
-        int statusBarHeight = 0;
-        int resourceId = getResources().getIdentifier(
-                "status_bar_height", "dimen", "android");
-        if (resourceId > 0) {
-            statusBarHeight = getResources().getDimensionPixelSize(resourceId);
-        }
-        toolbar.setPadding(0, statusBarHeight, 0, 0);
+        // Same status-bar treatment as the dashboard's up-button toolbar:
+        // edge-to-edge draws the toolbar under the status bar, so size it to
+        // status bar + action bar height via insets (the old status_bar_height
+        // guess was too small and let the title clip under the clock).
+        android.util.TypedValue typedValue = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.actionBarSize, typedValue, true);
+        int actionBarHeight = android.util.TypedValue.complexToDimensionPixelSize(
+                typedValue.data, getResources().getDisplayMetrics());
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(toolbar, (v, insets) -> {
+            int top = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+            v.setPadding(0, top, 0, 0);
+            v.getLayoutParams().height = top + actionBarHeight;
+            v.setLayoutParams(v.getLayoutParams());
+            return insets;
+        });
 
         confirmReportButton.setOnClickListener(v -> submitReportHere());
         useGpsButton = findViewById(R.id.m5_detail_use_gps);

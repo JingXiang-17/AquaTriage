@@ -95,13 +95,22 @@ public class FloodDashboardActivity extends AppCompatActivity {
         toolbar.setNavigationIcon(R.drawable.ic_arrow_back);
         toolbar.setNavigationIconTint(ContextCompat.getColor(this, R.color.aqua_navy));
         toolbar.setNavigationOnClickListener(v -> finish());
-        int statusBarHeight = 0;
-        int resourceId = getResources().getIdentifier(
-                "status_bar_height", "dimen", "android");
-        if (resourceId > 0) {
-            statusBarHeight = getResources().getDimensionPixelSize(resourceId);
-        }
-        toolbar.setPadding(0, statusBarHeight, 0, 0);
+        // Edge-to-edge: let the toolbar's applied insets size it to
+        // status bar + action bar height, replacing the deprecated
+        // status_bar_height guess (which double-compensated with the old
+        // fitsSystemWindows and left a big gap above the greeting).
+        android.util.TypedValue typedValue = new android.util.TypedValue();
+        getTheme().resolveAttribute(android.R.attr.actionBarSize, typedValue, true);
+        int actionBarHeight = android.util.TypedValue.complexToDimensionPixelSize(
+                typedValue.data, getResources().getDisplayMetrics());
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(toolbar, (v, insets) -> {
+            int top = insets.getInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+            v.setPadding(0, top, 0, 0);
+            v.getLayoutParams().height = top + actionBarHeight;
+            v.setLayoutParams(v.getLayoutParams());
+            return insets;
+        });
         toolbar.setElevation(0f);
         root.addView(toolbar, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
