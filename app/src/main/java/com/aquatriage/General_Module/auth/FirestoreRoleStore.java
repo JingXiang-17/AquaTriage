@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -30,6 +31,17 @@ public final class FirestoreRoleStore {
 
     private FirestoreRoleStore() { }
 
+    /** True when sign-in failed because the Firebase account may not exist yet. */
+    private static boolean mayBeNewAccount(@NonNull Exception error) {
+        android.util.Log.w("AquaTriage-Auth", "Firebase sign-in failed", error);
+        if (!(error instanceof FirebaseAuthException)) return false;
+        String code = ((FirebaseAuthException) error).getErrorCode();
+        // Email enumeration protection reports a missing account as an invalid credential
+        return "ERROR_USER_NOT_FOUND".equals(code)
+                || "ERROR_INVALID_CREDENTIAL".equals(code)
+                || "ERROR_INVALID_LOGIN_CREDENTIALS".equals(code);
+    }
+
     /** Email/password login. Legacy local users are migrated to Firebase Auth on their first valid login. */
     public static void signInOrMigrate(@NonNull String email, @NonNull String password,
                                        @NonNull String fullName, @NonNull AuthCallback callback) {
@@ -41,9 +53,7 @@ public final class FirestoreRoleStore {
                     else callback.onSuccess(user, false);
                 })
                 .addOnFailureListener(error -> {
-                    boolean missingUser = error instanceof FirebaseAuthInvalidUserException
-                            && "ERROR_USER_NOT_FOUND".equals(
-                            ((FirebaseAuthInvalidUserException) error).getErrorCode());
+                    boolean missingUser = mayBeNewAccount(error);
                     if (!missingUser) {
                         callback.onFailure(error);
                         return;
@@ -84,9 +94,7 @@ public final class FirestoreRoleStore {
                     else callback.onSuccess(user, false);
                 })
                 .addOnFailureListener(error -> {
-                    boolean missingUser = error instanceof FirebaseAuthInvalidUserException
-                            && "ERROR_USER_NOT_FOUND".equals(
-                            ((FirebaseAuthInvalidUserException) error).getErrorCode());
+                    boolean missingUser = mayBeNewAccount(error);
                     if (!missingUser) {
                         callback.onFailure(error);
                         return;

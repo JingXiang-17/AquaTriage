@@ -355,6 +355,8 @@ public class ProfileFragment extends Fragment {
 
     private void logout() {
         CoreApp.auth().logout();
+        com.aquatriage.General_Module.auth.FirestoreRoleStore.signOut();
+        com.aquatriage.General_Module.auth.GoogleSignInHelper.signOut(requireContext());
         Intent intent = new Intent(requireContext(),
                 com.aquatriage.General_Module.ui.LoginActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
