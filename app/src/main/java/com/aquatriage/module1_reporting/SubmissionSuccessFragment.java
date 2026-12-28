@@ -43,6 +43,7 @@ public class SubmissionSuccessFragment extends Fragment {
             // Me-Too mode: explain the outcome, no report reference to open.
             reference.setText(detailFor(upvoteOutcome));
             viewReport.setVisibility(View.GONE);
+            view.findViewById(R.id.points_note).setVisibility(View.GONE); // Me Too earns no AquaPoints (FR-5)
         } else {
             String id = requireArguments().getString(ARG_REPORT_ID, "");
             reference.setText(getString(R.string.report_reference, id));

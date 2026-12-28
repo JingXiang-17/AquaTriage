@@ -155,7 +155,8 @@
                         style="@style/Module1Input"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="@string/fault_category">
+                        android:hint="@string/fault_category"
+                        app:endIconMode="dropdown_menu">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:layout_width="match_parent"
@@ -172,7 +173,8 @@
                         style="@style/Module1Input"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="@string/flow_class">
+                        android:hint="@string/flow_class"
+                        app:endIconMode="dropdown_menu">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:layout_width="match_parent"
@@ -262,7 +264,8 @@
                         style="@style/Module1Input"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="@string/receiving_department">
+                        android:hint="@string/receiving_department"
+                        app:endIconMode="dropdown_menu">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:layout_width="match_parent"

@@ -89,6 +89,9 @@ public class VerificationFormFragment extends Fragment {
             MaterialAutoCompleteTextView input = (MaterialAutoCompleteTextView) wrapper.getEditText();
             input.setAdapter(new ArrayAdapter<>(requireContext(), android.R.layout.simple_dropdown_item_1line,
                     getResources().getStringArray(values)));
+            input.setThreshold(1); // filter from the first letter typed
+            input.setOnClickListener(v -> input.showDropDown());
+            input.setOnFocusChangeListener((v, hasFocus) -> { if (hasFocus) input.showDropDown(); });
         }
     }
     private void trackEdits(View card, Chip chip, int... fields) {
@@ -110,7 +113,8 @@ public class VerificationFormFragment extends Fragment {
 
     private boolean validateRequiredFields(View root) {
         int[] requiredInputs = {
-                R.id.faculty_input, R.id.building_input, R.id.room_input, R.id.category_input
+                R.id.faculty_input, R.id.building_input, R.id.room_input, R.id.category_input,
+                R.id.department_input
         };
         TextInputLayout firstInvalid = null;
         for (int id : requiredInputs) {

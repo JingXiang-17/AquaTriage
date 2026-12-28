@@ -100,6 +100,8 @@
         <item name="boxCornerRadiusTopStart">16dp</item><item name="boxCornerRadiusTopEnd">16dp</item>
         <item name="boxCornerRadiusBottomStart">16dp</item><item name="boxCornerRadiusBottomEnd">16dp</item>
         <item name="boxStrokeColor">@color/m1_blue_strong</item>
+        <item name="cursorColor">@color/aqua_navy</item>
+        <item name="cursorErrorColor">@color/aqua_error</item>
         <item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item>
     </style>
     <style name="Module1AiChip" parent="Widget.MaterialComponents.Chip.Action">
