@@ -115,8 +115,13 @@ public class AiProcessingFragment extends Fragment {
             return;
         }
         try {
-        MultipartBody.Part photoPart = part("doorSign", photo, "image/jpeg");
+        Uri photoUri = flow.getPhotoUri();
+        String photoMimeType = imageMimeType(photoUri);
+        MultipartBody.Part photoPart = part("doorSign", photo, photoMimeType);
         MultipartBody.Part videoPart = part("faultVideo", video, "video/mp4");
+        android.util.Log.d("AI_DEBUG", "Starting triage request: photo=" + photo.getName()
+                + ", mime=" + photoMimeType + ", bytes=" + photo.length()
+                + ", video=" + video.getName() + ", bytes=" + video.length());
         double lat = flow.getLocation() == null ? 0 : flow.getLocation().getLatitude();
         double lng = flow.getLocation() == null ? 0 : flow.getLocation().getLongitude();
         call = AiApiService.create(requireContext()).triage(photoPart, videoPart, text(String.valueOf(lat)), text(String.valueOf(lng)));
@@ -140,9 +145,9 @@ public class AiProcessingFragment extends Fragment {
                     flow.setLocationId(result.locationId);
                     handleAiResult(result);
                 } else {
-                    android.util.Log.e("AquaTriage-M1", "AI proxy returned HTTP " + response.code()
-                            + (response.errorBody() != null
-                                    ? " — " + response.errorBody().toString() : ""));
+                    // Raw JSON is logged by AiApiService's non-consuming OkHttp peekBody interceptor.
+                    android.util.Log.e("AI_DEBUG", "AI proxy returned HTTP " + response.code()
+                            + " " + response.message());
                     status.setText(R.string.ai_service_error);
                     showVerificationFallback();
                 }
@@ -150,14 +155,16 @@ public class AiProcessingFragment extends Fragment {
             @Override public void onFailure(@NonNull Call<AiDetectionResult> c, @NonNull Throwable error) {
                 cancelTimeout();
                 triageInFlight = false;
-                android.util.Log.e("AquaTriage-M1", "AI proxy request failed.", error);
+                android.util.Log.e("AI_DEBUG", "AI proxy request failed: "
+                        + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), error);
                 if (isAdded() && !c.isCanceled()) showVerificationFallback();
             }
         });
         } catch (Exception error) {
             triageInFlight = false;
             cancelTimeout();
-            android.util.Log.e("AquaTriage-M1", "Could not prepare the AI proxy request.", error);
+            android.util.Log.e("AI_DEBUG", "Could not prepare AI request: "
+                    + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), error);
             showVerificationFallback();
         }
     }
@@ -333,9 +340,32 @@ public class AiProcessingFragment extends Fragment {
         ((ReportingActivity) requireActivity()).show(new VerificationFormFragment(), false);
     }
 
+    private String imageMimeType(Uri uri) {
+        String type = uri == null ? null : requireContext().getContentResolver().getType(uri);
+        if (type == null || type.trim().isEmpty()) {
+            String path = uri == null ? "" : uri.getLastPathSegment();
+            String lower = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
+            if (lower.endsWith(".png")) type = "image/png";
+            else if (lower.endsWith(".webp")) type = "image/webp";
+            else type = "image/jpeg";
+        }
+        if (!"image/jpeg".equalsIgnoreCase(type) && !"image/png".equalsIgnoreCase(type)
+                && !"image/webp".equalsIgnoreCase(type)) {
+            android.util.Log.w("AI_DEBUG", "Unsupported image MIME type " + type + "; using image/jpeg.");
+            return "image/jpeg";
+        }
+        return type.toLowerCase(java.util.Locale.ROOT);
+    }
+
     private MultipartBody.Part part(String name, File file, String type) {
         RequestBody body = RequestBody.create(file, MediaType.parse(type));
-        return MultipartBody.Part.createFormData(name, file.getName(), body);
+        String filename = file.getName();
+        String extension = "image/png".equals(type) ? ".png"
+                : "image/webp".equals(type) ? ".webp"
+                : "video/mp4".equals(type) ? ".mp4" : ".jpg";
+        int extensionStart = filename.lastIndexOf('.');
+        String stem = extensionStart > 0 ? filename.substring(0, extensionStart) : filename;
+        return MultipartBody.Part.createFormData(name, stem + extension, body);
     }
     private RequestBody text(String value) { return RequestBody.create(value, MediaType.parse("text/plain")); }
 
@@ -345,9 +375,8 @@ public class AiProcessingFragment extends Fragment {
             status.setText(R.string.ai_timeout);
             fallback.setVisibility(View.VISIBLE);
         };
-        // Must exceed the 90s OkHttp deadline (Render free-tier cold start);
-        // otherwise the UI says "longer than usual" before HTTP itself gives up.
-        handler.postDelayed(timeout, 95_000);
+        // Give the 60-second HTTP deadline time to report its failure first.
+        handler.postDelayed(timeout, 65_000);
     }
     private void cancelTimeout() { if (timeout != null) handler.removeCallbacks(timeout); }
     private void savePending() {

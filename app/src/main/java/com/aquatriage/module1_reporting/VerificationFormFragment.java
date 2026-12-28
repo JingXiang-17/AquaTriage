@@ -143,30 +143,34 @@ public class VerificationFormFragment extends Fragment {
         try {
             FirebaseAuth auth = FirebaseAuth.getInstance();
             String reportId = UUID.randomUUID().toString();
-            if (auth.getCurrentUser() == null) {
-                // Session may have failed earlier (e.g. offline at login): retry once, then submit.
-                submit.setText(R.string.submit_stage_signing);
-                android.util.Log.i("AquaTriage-M1", "Submit stage: anonymous sign-in");
-                auth.signInAnonymously()
-                        .addOnSuccessListener(ignored -> beginUpload(reportId, auth, submit))
-                        .addOnFailureListener(error -> fail(submit, error));
-                return;
-            }
             beginUpload(reportId, auth, submit);
         } catch (Exception error) { fail(submit, error); }
     }
 
     private void beginUpload(String reportId, FirebaseAuth auth, MaterialButton submit) {
+        com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
+        if (user == null) {
+            android.util.Log.e("UPLOAD_DEBUG", "Upload stopped: Firebase user is null; reportId=" + reportId);
+            submit.setEnabled(true);
+            submit.setText(R.string.submit_report);
+            Toast.makeText(requireContext(), R.string.report_login_required, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String uid = user.getUid();
         submit.setText(R.string.submit_stage_uploading);
         android.util.Log.i("AquaTriage-M1", "Submit stage: uploading media to Firebase Storage");
         try {
             Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
             FirebaseStorage storage = FirebaseStorage.getInstance();
             com.google.firebase.storage.StorageReference ref = storage.getReference().child("reports/" + reportId);
+            String photoPath = photo == null ? null : "reports/" + reportId + "/door-sign" + mediaExtension(photo);
+            String videoPath = video == null ? null : "reports/" + reportId + "/fault-video.mp4";
             com.google.android.gms.tasks.Task<?> photoTask = photo == null ? Tasks.forResult(null)
-                    : ref.child("door-sign.jpg").putFile(photo);
+                    : ref.child("door-sign" + mediaExtension(photo)).putFile(photo)
+                            .addOnFailureListener(error -> logStorageFailure(photoPath, uid, error));
             com.google.android.gms.tasks.Task<?> videoTask = video == null ? Tasks.forResult(null)
-                    : ref.child("fault-video.mp4").putFile(video);
+                    : ref.child("fault-video.mp4").putFile(video)
+                            .addOnFailureListener(error -> logStorageFailure(videoPath, uid, error));
             Tasks.whenAllSuccess(photoTask, videoTask)
                     .addOnSuccessListener(ignored -> writeReport(reportId, auth, submit))
                     .addOnFailureListener(error -> fail(submit, error));
@@ -202,7 +206,7 @@ public class VerificationFormFragment extends Fragment {
         report.put("latitude", flow.getLocation() == null ? null : flow.getLocation().getLatitude());
         report.put("longitude", flow.getLocation() == null ? null : flow.getLocation().getLongitude());
         if (flow.getPhotoUri() != null) {
-            report.put("photoStoragePath", "reports/" + reportId + "/door-sign.jpg");
+            report.put("photoStoragePath", "reports/" + reportId + "/door-sign" + mediaExtension(flow.getPhotoUri()));
         }
         if (flow.getVideoUri() != null) {
             report.put("videoStoragePath", "reports/" + reportId + "/fault-video.mp4");
@@ -267,6 +271,30 @@ public class VerificationFormFragment extends Fragment {
             }
         }
         return Department.JPPHB;
+    }
+
+    private String mediaExtension(Uri uri) {
+        String path = uri == null ? null : uri.getLastPathSegment();
+        String lower = path == null ? "" : path.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".png")) return ".png";
+        if (lower.endsWith(".webp")) return ".webp";
+        if (lower.endsWith(".jpeg")) return ".jpeg";
+        return ".jpg";
+    }
+
+    private void logStorageFailure(String storagePath, String uid, Exception error) {
+        com.google.firebase.storage.StorageException storageError = null;
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof com.google.firebase.storage.StorageException) {
+                storageError = (com.google.firebase.storage.StorageException) cause;
+                break;
+            }
+            cause = cause.getCause();
+        }
+        int httpCode = storageError == null ? -1 : storageError.getHttpResultCode();
+        android.util.Log.e("UPLOAD_DEBUG", "Storage upload failed: path=" + storagePath
+                + ", uid=" + uid + ", httpResultCode=" + httpCode, error);
     }
 
     private void deleteTemporaryMedia() {

@@ -86,5 +86,6 @@
     <string name="submit_stage_uploading">Uploading media…</string>
     <string name="submit_stage_saving">Saving report…</string>
     <string name="submit_stage_signing">Signing in…</string>
+    <string name="report_login_required">Please log in again before submitting your report.</string>
     <string name="ai_suggested">AI SUGGESTED</string>
 </resources>

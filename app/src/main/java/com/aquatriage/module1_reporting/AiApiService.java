@@ -33,9 +33,24 @@ public interface AiApiService {
         Gson gson = new GsonBuilder().create();
         OkHttpClient client = new OkHttpClient.Builder()
                 // Render free tier sleeps: cold start alone can take ~50s.
-                .callTimeout(90, TimeUnit.SECONDS)
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(90, TimeUnit.SECONDS)
+                .callTimeout(60, TimeUnit.SECONDS)
+                .connectTimeout(60, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .writeTimeout(60, TimeUnit.SECONDS)
+                .addInterceptor(chain -> {
+                    okhttp3.Request request = chain.request();
+                    okhttp3.Response response = chain.proceed(request);
+                    String rawBody;
+                    try {
+                        // peekBody buffers a copy and leaves Retrofit's converter body untouched.
+                        rawBody = response.peekBody(2L * 1024L * 1024L).string();
+                    } catch (java.io.IOException error) {
+                        rawBody = "<could not read raw response body: " + error.getMessage() + ">";
+                    }
+                    android.util.Log.i("AI_DEBUG", "HTTP " + response.code() + " "
+                            + request.url() + " rawBody=" + rawBody);
+                    return response;
+                })
                 .build();
         return new Retrofit.Builder()
                 .baseUrl(baseUrl)
