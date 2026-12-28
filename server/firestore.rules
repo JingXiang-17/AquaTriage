@@ -1,22 +1,114 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Zone risk docs are written by Cloud Functions only; the app reads them.
-    match /floodZones/{zoneId} {
-      allow read: if true;
-      allow write: if false; // server-only via Admin SDK (bypasses rules)
+    function signedIn() {
+      return request.auth != null;
     }
-    // Dispatch log: written by Cloud Functions, readable for NFR-3 evidence.
-    match /floodAlertLog/{logId} {
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function isAdminForDepartment(department) {
+      return signedIn()
+        && userDoc(request.auth.uid).data.role == 'admin'
+        && userDoc(request.auth.uid).data.department is string
+        && userDoc(request.auth.uid).data.department == department;
+    }
+
+    function validAdminTransition(oldStatus, newStatus) {
+      return ((oldStatus == 'Pending' || oldStatus == 'PENDING') && newStatus == 'VERIFIED')
+        || (oldStatus == 'VERIFIED' && newStatus == 'IN_PROGRESS')
+        || (oldStatus == 'REOPENED' && newStatus == 'VERIFIED')
+        || (oldStatus == 'IN_PROGRESS' && newStatus == 'RESOLVED');
+    }
+
+    function validAdminReportUpdate(reportId) {
+      return signedIn()
+        && isAdminForDepartment(resource.data.receivingDepartment)
+        && request.resource.data.receivingDepartment == resource.data.receivingDepartment
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'updatedAt', 'afterRepairPhotoUrl', 'afterRepairPhotoStoragePath',
+          'resolvedAt', 'notFixedCount', 'notFixedVoterIds', 'notFixedVoters', 'fixedConfirmed'
+        ])
+        && validAdminTransition(resource.data.status, request.resource.data.status)
+        && (request.resource.data.status != 'RESOLVED'
+          || (request.resource.data.afterRepairPhotoUrl is string
+            && request.resource.data.afterRepairPhotoStoragePath
+              == 'reports/' + reportId + '/after-repair/after.jpg'
+            && request.resource.data.resolvedAt is timestamp
+            && request.resource.data.notFixedCount == 0
+            && request.resource.data.notFixedVoterIds == []
+            && request.resource.data.notFixedVoters == []));
+    }
+
+    function validNotFixedUpdate() {
+      let oldVoters = resource.data.get('notFixedVoterIds', []);
+      let newVoters = request.resource.data.get('notFixedVoterIds', []);
+      let newCount = resource.data.get('notFixedCount', 0) + 1;
+      return signedIn()
+        && resource.data.status == 'RESOLVED'
+        && (request.auth.uid == resource.data.get('reporterUid', '')
+          || request.auth.uid in resource.data.get('subscriberUids', []))
+        && !(request.auth.uid in oldVoters)
+        && newVoters.size() == oldVoters.size() + 1
+        && newVoters.hasAll(oldVoters)
+        && request.auth.uid in newVoters
+        && request.resource.data.get('notFixedVoters', newVoters) == newVoters
+        && request.resource.data.notFixedCount == newCount
+        && request.resource.data.fixedConfirmed == false
+        && request.resource.data.status
+          == (newCount >= 2 ? 'REOPENED' : 'RESOLVED')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'notFixedVoterIds', 'notFixedVoters', 'notFixedCount',
+          'fixedConfirmed', 'updatedAt', 'status'
+        ]);
+    }
+
+    function validFixedConfirmation() {
+      return signedIn()
+        && resource.data.status == 'RESOLVED'
+        && (request.auth.uid == resource.data.get('reporterUid', '')
+          || request.auth.uid in resource.data.get('subscriberUids', []))
+        && request.resource.data.fixedConfirmed == true
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['fixedConfirmed', 'updatedAt']);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      // Self-registration can create reporter accounts only. Admin promotion and department
+      // assignment are performed by a trusted administrator in Firebase Console/Admin SDK.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['student', 'staff']
+        && request.resource.data.department == '';
+      allow update, delete: if false;
+    }
+
+    match /reports/{reportId} {
+      // Existing signed-in report and duplicate-check reads remain available.
+      allow read: if signedIn();
+      // Module 1 creates a report after its media uploads. Keep the existing Pending value
+      // and reporter identity fields; existing documents are not migrated by these rules.
+      allow create: if signedIn()
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.receivingDepartment is string
+        && request.resource.data.status in ['Pending', 'PENDING'];
+      allow update: if validAdminReportUpdate(reportId)
+        || validNotFixedUpdate()
+        || validFixedConfirmation();
+      allow delete: if false;
+    }
+
+    match /floodZones/{zoneId} {
       allow read: if true;
       allow write: if false;
     }
-    // Defect reports (module 1 writes, module 3 reads): any signed-in client,
-    // matching the anonymous-session prototype. Community "me too" votes and
-    // admin status changes also come through client updates.
-    match /reports/{reportId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+    match /floodAlertLog/{logId} {
+      allow read: if true;
+      allow write: if false;
     }
   }
 }

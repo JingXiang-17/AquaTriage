@@ -2,7 +2,10 @@ package com.aquatriage.module5_flood;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -11,53 +14,67 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.R;
+import org.osmdroid.views.MapView;
 
-/**
- * Admin "Map" tab (NAVIGATION.md §6): zone list with live risk badges plus
- * an entry point into the full flood dashboard. The dashboard itself stays
- * a full-screen activity (osmdroid lifecycle + location permission flow).
- */
+/** Admin map tab with the shared flood map and zone list. */
 public class FloodZonesOverviewFragment extends Fragment {
+    private MapView mapView;
 
-    public FloodZonesOverviewFragment() {
-        super(R.layout.m5_fragment_zone_overview);
-    }
+    public FloodZonesOverviewFragment() { super(R.layout.m5_fragment_zone_overview); }
 
-    @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
-
-        view.findViewById(R.id.m5_zone_overview_open_map).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), FloodDashboardActivity.class)));
-
+    @Override public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+        super.onViewCreated(view, state);
         RecyclerView list = view.findViewById(R.id.m5_zone_overview_list);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
-
         FloodZonesAdapter adapter = new FloodZonesAdapter(zone -> {
+            if (!isAdded() || getContext() == null) return;
             Intent intent = new Intent(requireContext(), FloodZoneDetailActivity.class);
             intent.putExtra(FloodZoneDetailActivity.EXTRA_ZONE_ID, zone.id);
             startActivity(intent);
         });
         list.setAdapter(adapter);
-
-        // Local snapshot read; risk refreshes whenever the tab is re-shown.
         FloodStore store = new FloodStore(requireContext());
         adapter.submit(store.getZones(), store.getObservations(), store.getForecasts());
+        attachMap(view, store);
     }
 
-    @Override
-    public void onResume() {
+    private void attachMap(@NonNull View root, @NonNull FloodStore store) {
+        FrameLayout container = root.findViewById(R.id.m5_zone_overview_map_container);
+        try {
+            FloodCampusMap.configureOsmdroid(requireContext());
+            mapView = new MapView(requireContext());
+            container.addView(mapView, new FrameLayout.LayoutParams(-1, -1));
+            FloodCampusMap.setUp(mapView, store.getZones(), store.getObservations(), store.getForecasts(), zone -> {
+                if (!isAdded() || getContext() == null) return;
+                Intent intent = new Intent(requireContext(), FloodZoneDetailActivity.class);
+                intent.putExtra(FloodZoneDetailActivity.EXTRA_ZONE_ID, zone.id);
+                startActivity(intent);
+            });
+        } catch (Exception error) {
+            TextView fallback = new TextView(requireContext());
+            fallback.setText(R.string.m5_map_unavailable);
+            fallback.setTextColor(requireContext().getColor(R.color.aqua_navy));
+            fallback.setGravity(Gravity.CENTER);
+            fallback.setPadding(24, 24, 24, 24);
+            container.addView(fallback, new FrameLayout.LayoutParams(-1, -1));
+        }
+    }
+
+    @Override public void onResume() {
         super.onResume();
-        View view = getView();
-        if (view == null) {
-            return;
+        if (mapView != null) FloodCampusMap.onResume(mapView);
+    }
+
+    @Override public void onPause() {
+        if (mapView != null) FloodCampusMap.onPause(mapView);
+        super.onPause();
+    }
+
+    @Override public void onDestroyView() {
+        if (mapView != null) {
+            FloodCampusMap.onDestroy(mapView);
+            mapView = null;
         }
-        // Re-read so a zone detail / dashboard visit reflects immediately.
-        RecyclerView list = view.findViewById(R.id.m5_zone_overview_list);
-        FloodZonesAdapter adapter = (FloodZonesAdapter) list.getAdapter();
-        if (adapter != null) {
-            FloodStore store = new FloodStore(requireContext());
-            adapter.submit(store.getZones(), store.getObservations(), store.getForecasts());
-        }
+        super.onDestroyView();
     }
 }

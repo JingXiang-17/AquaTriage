@@ -25,7 +25,9 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.storage.FirebaseStorage;
 import com.aquatriage.R;
+import com.aquatriage.General_Module.auth.FirestoreRoleStore;
 import com.aquatriage.module3_tracking.data.repository.CaseTrackingRepository;
 import com.aquatriage.module3_tracking.model.DefectReport;
 import com.aquatriage.module3_tracking.model.TicketStatus;
@@ -48,6 +50,9 @@ public class ReportDetailActivity extends AppCompatActivity {
     @Nullable
     private DefectReport currentReport;
     private boolean verificationSubmitting = false;
+    private boolean firestoreAdmin = false;
+    private String adminDepartment = "";
+    private boolean statusSubmitting = false;
 
     private ProgressBar progressLoading;
     private Chip chipDetailStatus;
@@ -102,31 +107,46 @@ public class ReportDetailActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        FirestoreRoleStore.readCurrentProfile(new FirestoreRoleStore.ProfileCallback() {
+            @Override public void onSuccess(@NonNull String role, @Nullable String department) {
+                if (isFinishing() || isDestroyed()) return;
+                firestoreAdmin = "admin".equals(role);
+                adminDepartment = department == null ? "" : department.trim();
+                if (currentReport != null) renderReport(currentReport);
+            }
+
+            @Override public void onFailure(@NonNull Exception error) {
+                if (isFinishing() || isDestroyed()) return;
+                firestoreAdmin = false;
+            }
+        });
         if (!TextUtils.isEmpty(reportId)) {
             progressLoading.setVisibility(View.VISIBLE);
             detailRegistration = repository.observeReportDetail(
                     reportId,
                     new CaseTrackingRepository.ReportDetailListener() {
-                        @Override
-                        public void onReportUpdated(@Nullable DefectReport report) {
+                        @Override public void onReportUpdated(@Nullable DefectReport report) {
+                            if (isFinishing() || isDestroyed()) return;
                             progressLoading.setVisibility(View.GONE);
-                            if (report != null) {
-                                currentReport = report;
-                                renderReport(report);
+                            if (report == null) {
+                                Snackbar.make(findViewById(android.R.id.content),
+                                        R.string.admin_missing_ticket, Snackbar.LENGTH_LONG).show();
+                                finish();
+                                return;
                             }
+                            currentReport = report;
+                            renderReport(report);
                         }
 
-                        @Override
-                        public void onError(@NonNull Exception e) {
+                        @Override public void onError(@NonNull Exception error) {
+                            if (isFinishing() || isDestroyed()) return;
                             progressLoading.setVisibility(View.GONE);
-                            Snackbar.make(
-                                    findViewById(android.R.id.content),
-                                    e.getMessage() != null ? e.getMessage() : getString(R.string.error_generic_retry),
-                                    Snackbar.LENGTH_LONG
-                            ).show();
+                            Snackbar.make(findViewById(android.R.id.content),
+                                    TextUtils.isEmpty(error.getMessage())
+                                            ? getString(R.string.error_generic_retry) : error.getMessage(),
+                                    Snackbar.LENGTH_LONG).show();
                         }
-                    }
-            );
+                    });
         }
     }
 
@@ -187,54 +207,75 @@ public class ReportDetailActivity extends AppCompatActivity {
         btnWatchFaultVideo.setOnClickListener(v -> openFaultVideoPlayer());
         btnYesFixed.setOnClickListener(v -> submitVerification(true));
         btnNotFixed.setOnClickListener(v -> submitVerification(false));
-        btnAdminResolve.setOnClickListener(v -> openAdminResolveSheet());
+        btnAdminResolve.setOnClickListener(v -> onAdminActionClicked());
     }
 
-    private boolean isCurrentUserAdmin() {
-        com.aquatriage.General_Module.model.User user =
-                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
-        return user != null && user.isAdmin();
+    private boolean isAssignedAdmin(@Nullable DefectReport report) {
+        return firestoreAdmin && report != null && !adminDepartment.isEmpty()
+                && adminDepartment.equals(report.getReceivingDepartment() == null
+                ? "" : report.getReceivingDepartment().trim());
     }
 
-    /** FR-6 admin closure loop: after-repair photo, then Firestore resolve. */
-    private void openAdminResolveSheet() {
-        AdminResolveBottomSheet sheet = AdminResolveBottomSheet.newInstance(reportId);
-        sheet.setOnTicketResolvedListener(resolvedReportId ->
-                syncQueueTicketResolved(resolvedReportId));
-        sheet.show(getSupportFragmentManager(), "admin_resolve");
-    }
-
-    /**
-     * Mirrors the resolve into module 2's queue ticket (matched by reportId) so
-     * the admin Queue reflects it on the next refresh. Best-effort only.
-     */
-    private void syncQueueTicketResolved(String resolvedReportId) {
-        try {
-            com.aquatriage.module2_priority.TicketRepositoryProvider.get()
-                    .getActiveTickets(new com.aquatriage.module2_priority.TicketRepository
-                            .Callback<java.util.List<com.aquatriage.module2_priority.Ticket>>() {
-                        @Override
-                        public void onSuccess(java.util.List<com.aquatriage.module2_priority.Ticket> tickets) {
-                            for (com.aquatriage.module2_priority.Ticket ticket : tickets) {
-                                if (resolvedReportId.equals(ticket.getReportId())) {
-                                    com.aquatriage.module2_priority.InMemoryTicketRepository repo =
-                                            (com.aquatriage.module2_priority.InMemoryTicketRepository)
-                                                    com.aquatriage.module2_priority.TicketRepositoryProvider.get();
-                                    repo.save(ticket.withStatus(
-                                            com.aquatriage.module2_priority.TicketStatus.RESOLVED));
-                                    break;
-                                }
-                            }
-                        }
-
-                        @Override
-                        public void onError(Exception error) {
-                            android.util.Log.w("AquaTriage-M3", "Queue sync failed.", error);
-                        }
-                    });
-        } catch (Exception error) {
-            android.util.Log.w("AquaTriage-M3", "Queue sync failed.", error);
+    private void onAdminActionClicked() {
+        if (statusSubmitting || currentReport == null || !isAssignedAdmin(currentReport)) return;
+        TicketStatus current = currentReport.getTicketStatus();
+        TicketStatus next = nextAdminStatus(current);
+        if (next == null) return;
+        if (next == TicketStatus.RESOLVED) {
+            AdminResolveBottomSheet.newInstance(reportId)
+                    .show(getSupportFragmentManager(), AdminResolveBottomSheet.TAG);
+            return;
         }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.admin_action_confirm_title)
+                .setMessage(getString(R.string.admin_action_confirm_message, next.getDisplayLabel()))
+                .setNegativeButton(R.string.admin_action_cancel, null)
+                .setPositiveButton(R.string.admin_action_confirm, (dialog, which) ->
+                        updateAdminStatus(next))
+                .show();
+    }
+
+    @Nullable
+    private static TicketStatus nextAdminStatus(@NonNull TicketStatus current) {
+        switch (current) {
+            case PENDING:
+                return TicketStatus.VERIFIED;
+            case VERIFIED:
+                return TicketStatus.IN_PROGRESS;
+            case IN_PROGRESS:
+                return TicketStatus.RESOLVED;
+            case REOPENED:
+                return TicketStatus.VERIFIED;
+            default:
+                return null;
+        }
+    }
+
+    private void updateAdminStatus(@NonNull TicketStatus next) {
+        statusSubmitting = true;
+        btnAdminResolve.setEnabled(false);
+        btnAdminResolve.setText(R.string.admin_status_saving);
+        repository.updateTicketStatusByAdmin(reportId, next, null,
+                new CaseTrackingRepository.OperationCallback() {
+                    @Override public void onSuccess() {
+                        if (isFinishing() || isDestroyed()) return;
+                        statusSubmitting = false;
+                        Snackbar.make(findViewById(android.R.id.content),
+                                getString(R.string.admin_status_updated, next.getDisplayLabel()),
+                                Snackbar.LENGTH_SHORT).show();
+                        if (currentReport != null) renderReport(currentReport);
+                    }
+
+                    @Override public void onError(@NonNull Exception error) {
+                        if (isFinishing() || isDestroyed()) return;
+                        statusSubmitting = false;
+                        if (currentReport != null) renderReport(currentReport);
+                        Snackbar.make(findViewById(android.R.id.content),
+                                TextUtils.isEmpty(error.getMessage())
+                                        ? getString(R.string.error_generic_retry) : error.getMessage(),
+                                Snackbar.LENGTH_LONG).show();
+                    }
+                });
     }
 
     private void renderReport(@NonNull DefectReport report) {
@@ -242,9 +283,19 @@ public class ReportDetailActivity extends AppCompatActivity {
         StatusChipHelper.bind(chipDetailStatus, status);
         bannerReopened.setVisibility(status == TicketStatus.REOPENED ? View.VISIBLE : View.GONE);
 
-        btnAdminResolve.setVisibility(
-                isCurrentUserAdmin() && status != TicketStatus.RESOLVED
-                        ? View.VISIBLE : View.GONE);
+        TicketStatus nextStatus = nextAdminStatus(status);
+        boolean canManage = isAssignedAdmin(report) && nextStatus != null;
+        btnAdminResolve.setVisibility(canManage ? View.VISIBLE : View.GONE);
+        btnAdminResolve.setEnabled(canManage && !statusSubmitting);
+        if (canManage) {
+            if (nextStatus == TicketStatus.VERIFIED) {
+                btnAdminResolve.setText(R.string.admin_action_verify);
+            } else if (nextStatus == TicketStatus.IN_PROGRESS) {
+                btnAdminResolve.setText(R.string.admin_action_progress);
+            } else {
+                btnAdminResolve.setText(R.string.admin_action_resolve);
+            }
+        }
 
         renderTimeline(status);
 
@@ -269,34 +320,43 @@ public class ReportDetailActivity extends AppCompatActivity {
                 ? report.getDescription()
                 : "-");
 
-        if (!TextUtils.isEmpty(report.getDoorSignPhotoUrl())) {
-            Glide.with(this)
-                    .load(report.getDoorSignPhotoUrl())
-                    .placeholder(R.drawable.bg_thumbnail_placeholder)
-                    .error(R.drawable.ic_camera)
-                    .centerCrop()
-                    .into(ivDoorSignPhoto);
-        } else {
-            ivDoorSignPhoto.setImageResource(R.drawable.ic_camera);
-        }
-
-        boolean hasVideo = !TextUtils.isEmpty(report.getFaultVideoUrl());
+        bindReportImage(ivDoorSignPhoto, report.getDoorSignPhotoUrl(),
+                report.getPhotoStoragePath(), R.drawable.ic_camera);
+        boolean hasVideo = !TextUtils.isEmpty(report.getFaultVideoUrl())
+                || !TextUtils.isEmpty(report.getVideoStoragePath());
         btnWatchFaultVideo.setEnabled(hasVideo);
 
         if (status == TicketStatus.RESOLVED) {
             sectionResolvedVerification.setVisibility(View.VISIBLE);
-            if (!TextUtils.isEmpty(report.getAfterRepairPhotoUrl())) {
-                Glide.with(this)
-                        .load(report.getAfterRepairPhotoUrl())
-                        .placeholder(R.drawable.bg_thumbnail_placeholder)
-                        .error(R.drawable.ic_photo_library)
-                        .centerCrop()
-                        .into(ivAfterRepairPhoto);
-            }
+            bindReportImage(ivAfterRepairPhoto, report.getAfterRepairPhotoUrl(),
+                    report.getAfterRepairPhotoStoragePath(), R.drawable.ic_photo_library);
             renderCommunityVerificationState(report);
         } else {
             sectionResolvedVerification.setVisibility(View.GONE);
         }
+    }
+
+    private void bindReportImage(@NonNull ImageView image, @Nullable String url,
+                                 @Nullable String storagePath, int fallbackDrawable) {
+        if (!TextUtils.isEmpty(url)) {
+            Glide.with(this).load(url).placeholder(R.drawable.bg_thumbnail_placeholder)
+                    .error(fallbackDrawable).centerCrop().into(image);
+            return;
+        }
+        image.setImageResource(fallbackDrawable);
+        if (TextUtils.isEmpty(storagePath)) return;
+        String expectedId = currentReport == null ? "" : currentReport.getReportId();
+        FirebaseStorage.getInstance().getReference().child(storagePath).getDownloadUrl()
+                .addOnSuccessListener(uri -> {
+                    if (isFinishing() || isDestroyed() || currentReport == null
+                            || !TextUtils.equals(expectedId, currentReport.getReportId())) return;
+                    Glide.with(this).load(uri).placeholder(R.drawable.bg_thumbnail_placeholder)
+                            .error(fallbackDrawable).centerCrop().into(image);
+                })
+                .addOnFailureListener(error -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    image.setImageResource(fallbackDrawable);
+                });
     }
 
     private void renderTimeline(@NonNull TicketStatus status) {
@@ -410,7 +470,31 @@ public class ReportDetailActivity extends AppCompatActivity {
     }
 
     private void openFaultVideoPlayer() {
-        if (currentReport == null || TextUtils.isEmpty(currentReport.getFaultVideoUrl())) {
+        if (currentReport == null) {
+            Snackbar.make(findViewById(android.R.id.content), R.string.no_video_available, Snackbar.LENGTH_SHORT)
+                    .show();
+            return;
+        }
+        String videoUrl = currentReport.getFaultVideoUrl();
+        if (TextUtils.isEmpty(videoUrl) && !TextUtils.isEmpty(currentReport.getVideoStoragePath())) {
+            String expectedId = currentReport.getReportId();
+            FirebaseStorage.getInstance().getReference().child(currentReport.getVideoStoragePath())
+                    .getDownloadUrl()
+                    .addOnSuccessListener(uri -> {
+                        if (isFinishing() || isDestroyed() || currentReport == null
+                                || !TextUtils.equals(expectedId, currentReport.getReportId())) return;
+                        currentReport.setFaultVideoUrl(uri.toString());
+                        openFaultVideoPlayer();
+                    })
+                    .addOnFailureListener(error -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            Snackbar.make(findViewById(android.R.id.content),
+                                    R.string.no_video_available, Snackbar.LENGTH_SHORT).show();
+                        }
+                    });
+            return;
+        }
+        if (TextUtils.isEmpty(videoUrl)) {
             Snackbar.make(findViewById(android.R.id.content), R.string.no_video_available, Snackbar.LENGTH_SHORT)
                     .show();
             return;
@@ -432,7 +516,7 @@ public class ReportDetailActivity extends AppCompatActivity {
         MediaController controller = new MediaController(this);
         controller.setAnchorView(videoView);
         videoView.setMediaController(controller);
-        videoView.setVideoURI(Uri.parse(currentReport.getFaultVideoUrl()));
+        videoView.setVideoURI(Uri.parse(videoUrl));
         videoView.setOnPreparedListener(mp -> {
             progressVideo.setVisibility(View.GONE);
             videoView.start();

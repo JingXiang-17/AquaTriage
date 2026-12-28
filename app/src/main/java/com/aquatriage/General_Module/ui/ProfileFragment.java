@@ -17,6 +17,8 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.General_Module.CoreApp;
 import com.aquatriage.R;
@@ -54,6 +56,8 @@ public class ProfileFragment extends Fragment {
     private TextView tvPasswordMessage;
     private MaterialButton btnUpdate;
     private View sectionPassword;
+    private UserAdapter adminUsersAdapter;
+    private TextView adminUsersMessage;
 
     /** Per-user avatar path (private app storage); survives sessions via prefs. */
     private ActivityResultLauncher<PickVisualMediaRequest> photoPicker;
@@ -99,6 +103,16 @@ public class ProfileFragment extends Fragment {
                         UiUtil.text(etNew), UiUtil.text(etConfirm)));
 
         bindUser(user);
+        View adminSection = view.findViewById(R.id.admin_manage_users_section);
+        if (user.isAdmin() && adminSection != null) {
+            adminSection.setVisibility(View.VISIBLE);
+            adminUsersMessage = view.findViewById(R.id.admin_manage_users_message);
+            RecyclerView users = view.findViewById(R.id.admin_manage_users_list);
+            users.setLayoutManager(new LinearLayoutManager(requireContext()));
+            adminUsersAdapter = new UserAdapter(user.getId(), this::toggleManagedUserRole);
+            users.setAdapter(adminUsersAdapter);
+            reloadManagedUsers();
+        }
 
         // Photo upload: system photo picker, no storage permission needed.
         photoPicker = registerForActivityResult(
@@ -346,5 +360,34 @@ public class ProfileFragment extends Fragment {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         requireActivity().finish();
+    }
+
+    private void reloadManagedUsers() {
+        Background.run(this, () -> CoreApp.auth().listUsers(), (users, error) -> {
+            if (!isAdded() || getView() == null) return;
+            if (error != null) adminUsersMessage.setText(UiUtil.messageOf(error));
+            else if (adminUsersAdapter != null) {
+                adminUsersMessage.setText("");
+                adminUsersAdapter.setUsers(users);
+            }
+        });
+    }
+
+    private void toggleManagedUserRole(@NonNull User target) {
+        com.aquatriage.General_Module.model.Role next = target.isAdmin()
+                ? com.aquatriage.General_Module.model.Role.STUDENT
+                : com.aquatriage.General_Module.model.Role.ADMIN;
+        Background.run(this, () -> {
+            CoreApp.auth().setRole(target.getUsername(), next);
+            return CoreApp.auth().listUsers();
+        }, (users, error) -> {
+            if (!isAdded() || getView() == null) return;
+            if (error != null) adminUsersMessage.setText(UiUtil.messageOf(error));
+            else {
+                adminUsersMessage.setText(getString(R.string.gm_role_changed,
+                        target.getUsername(), next.getLabel()));
+                adminUsersAdapter.setUsers(users);
+            }
+        });
     }
 }

@@ -32,15 +32,22 @@
         android:textColor="@color/aqua_charcoal"
         android:textSize="@dimen/text_body" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/m5_zone_overview_open_map"
-        style="@style/Widget.AquaTriage.Button.Outlined"
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
-        android:layout_height="@dimen/button_height"
-        android:layout_marginStart="@dimen/screen_padding_horizontal"
+        android:layout_height="192dp"
+        android:layout_marginStart="@dimen/space_16"
         android:layout_marginTop="@dimen/space_16"
-        android:layout_marginEnd="@dimen/screen_padding_horizontal"
-        android:text="@string/m5_zone_overview_open_map" />
+        android:layout_marginEnd="@dimen/space_16"
+        app:cardBackgroundColor="@color/aqua_blue_tint"
+        app:cardCornerRadius="@dimen/radius_card"
+        app:cardElevation="@dimen/elevation_none"
+        app:strokeColor="@color/aqua_neutral_tint"
+        app:strokeWidth="@dimen/stroke_width_thin">
+        <FrameLayout
+            android:id="@+id/m5_zone_overview_map_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+    </com.google.android.material.card.MaterialCardView>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/m5_zone_overview_list"

@@ -23,13 +23,19 @@ public class DefectReport {
     private String building;
     private String room;
     private String faultCategory;
+    // Module 1 currently persists this legacy field name.
+    private String category;
     private String flowClass;
     private double estimatedLitresPerDay;
     private String receivingDepartment;
     private String description;
     private String doorSignPhotoUrl;
     private String faultVideoUrl;
+    // Module 1 uploads these Storage paths before the report document is written.
+    private String photoStoragePath;
+    private String videoStoragePath;
     private String afterRepairPhotoUrl;
+    private String afterRepairPhotoStoragePath;
     private String status;
     private int meTooCount;
     private List<String> subscriberUids;
@@ -40,6 +46,13 @@ public class DefectReport {
     private double longitude;
     private long createdAt;
     private long updatedAt;
+    private long resolvedAt;
+    private boolean demo;
+
+    @Exclude
+    public boolean isDemo() { return demo; }
+
+    public void setDemo(boolean demo) { this.demo = demo; }
 
     public DefectReport() {
         this.status = TicketStatus.PENDING.getValue();
@@ -96,11 +109,20 @@ public class DefectReport {
     }
 
     public String getFaultCategory() {
-        return faultCategory;
+        return faultCategory != null && !faultCategory.trim().isEmpty() ? faultCategory : category;
     }
 
     public void setFaultCategory(String faultCategory) {
         this.faultCategory = faultCategory;
+    }
+
+    @Exclude
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
     }
 
     public String getFlowClass() {
@@ -151,12 +173,36 @@ public class DefectReport {
         this.faultVideoUrl = faultVideoUrl;
     }
 
+    public String getPhotoStoragePath() {
+        return photoStoragePath;
+    }
+
+    public void setPhotoStoragePath(String photoStoragePath) {
+        this.photoStoragePath = photoStoragePath;
+    }
+
+    public String getVideoStoragePath() {
+        return videoStoragePath;
+    }
+
+    public void setVideoStoragePath(String videoStoragePath) {
+        this.videoStoragePath = videoStoragePath;
+    }
+
     public String getAfterRepairPhotoUrl() {
         return afterRepairPhotoUrl;
     }
 
     public void setAfterRepairPhotoUrl(String afterRepairPhotoUrl) {
         this.afterRepairPhotoUrl = afterRepairPhotoUrl;
+    }
+
+    public String getAfterRepairPhotoStoragePath() {
+        return afterRepairPhotoStoragePath;
+    }
+
+    public void setAfterRepairPhotoStoragePath(String afterRepairPhotoStoragePath) {
+        this.afterRepairPhotoStoragePath = afterRepairPhotoStoragePath;
     }
 
     public String getStatus() {
@@ -245,6 +291,14 @@ public class DefectReport {
 
     public void setUpdatedAt(long updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public long getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public void setResolvedAt(long resolvedAt) {
+        this.resolvedAt = resolvedAt;
     }
 
     @Exclude

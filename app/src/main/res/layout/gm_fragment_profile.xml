@@ -307,5 +307,36 @@
             app:iconTint="@color/gm_error"
             app:strokeColor="@color/gm_error"
             app:strokeWidth="1dp" />
+
+        <LinearLayout
+            android:id="@+id/admin_manage_users_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_24"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/space_16"
+            android:paddingEnd="@dimen/space_16"
+            android:visibility="gone">
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/gm_manage_users"
+                android:textColor="@color/aqua_navy"
+                android:textSize="@dimen/text_section"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/admin_manage_users_message"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_8"
+                android:textColor="@color/aqua_charcoal"
+                android:textSize="@dimen/text_caption" />
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/admin_manage_users_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_8"
+                android:nestedScrollingEnabled="false" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

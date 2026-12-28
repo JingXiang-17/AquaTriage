@@ -4,7 +4,6 @@ import android.app.Application;
 
 import com.aquatriage.R;
 import com.aquatriage.General_Module.auth.AuthService;
-import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.General_Module.model.Role;
 import com.aquatriage.General_Module.shell.AppModule;
 import com.aquatriage.General_Module.shell.ModuleRegistry;
@@ -57,8 +56,7 @@ public class CoreApp extends Application {
         auth = new AuthService(new SqliteUserRepository(this), new PrefsSessionStore(this));
         // Runs in the background; later login attempts queue up behind it.
         Background.execute(() -> auth.ensureDefaultAdmin());
-        // Invisible anonymous Firebase session for modules 1/3; retries on every app start.
-        Background.execute(() -> FirebaseSession.ensureSignedIn(this, null));
+        // Firebase Auth is account-backed and is established by login/registration.
         // 15-minute background weather poll (README Module 5): refreshes risk and
         // dispatches alerts without opening the flood dashboard.
         scheduleFloodWeatherPoll();
@@ -68,13 +66,13 @@ public class CoreApp extends Application {
         // Registration order is the tab order per role.
         modules = new ModuleRegistry();
         modules.register(new AppModule(HOME_ID, getString(R.string.gm_nav_home), getString(R.string.gm_home_desc),
-                R.drawable.gm_ic_home, Role.STUDENT, HomeFragment::new));
+                R.drawable.gm_ic_home, EnumSet.of(Role.STUDENT, Role.STAFF), HomeFragment::new));
         modules.register(new AppModule("dashboard", getString(R.string.gm_nav_dashboard), getString(R.string.gm_dashboard_desc),
-                R.drawable.gm_ic_dashboard, Role.STUDENT, CampusDashboardFragment::new));
+                R.drawable.gm_ic_dashboard, EnumSet.of(Role.STUDENT, Role.STAFF), CampusDashboardFragment::new));
         modules.register(new AppModule(MY_REPORTS_ID, getString(R.string.gm_nav_my_reports), getString(R.string.gm_my_reports_desc),
-                R.drawable.gm_ic_reports, Role.STUDENT, MyReportsFragment::new));
+                R.drawable.gm_ic_reports, EnumSet.of(Role.STUDENT, Role.STAFF), MyReportsFragment::new));
         modules.register(new AppModule("rewards", getString(R.string.gm_nav_rewards), getString(R.string.gm_rewards_desc),
-                R.drawable.gm_ic_rewards, Role.STUDENT, RewardsFragment::new));
+                R.drawable.gm_ic_rewards, EnumSet.of(Role.STUDENT, Role.STAFF), RewardsFragment::new));
         modules.register(new AppModule("queue", getString(R.string.gm_nav_queue), getString(R.string.gm_queue_desc),
                 R.drawable.gm_ic_queue, Role.ADMIN, AdminQueueFragment::new));
         modules.register(new AppModule("map", getString(R.string.gm_nav_map), getString(R.string.gm_map_desc),
@@ -82,9 +80,7 @@ public class CoreApp extends Application {
         modules.register(new AppModule("stats", getString(R.string.gm_nav_stats), getString(R.string.gm_stats_desc),
                 R.drawable.gm_ic_stats, Role.ADMIN, AdminStatsFragment::new));
         modules.register(new AppModule("profile", getString(R.string.gm_nav_profile), getString(R.string.gm_profile_desc),
-                R.drawable.gm_ic_person, EnumSet.of(Role.STUDENT, Role.ADMIN), ProfileFragment::new));
-        modules.register(new AppModule("admin", getString(R.string.gm_nav_admin), getString(R.string.gm_admin_desc),
-                R.drawable.gm_ic_people, Role.ADMIN, AdminFragment::new));
+                R.drawable.gm_ic_person, EnumSet.allOf(Role.class), ProfileFragment::new));
     }
 
     /**

@@ -1,6 +1,8 @@
 package com.aquatriage.module3_tracking.data.repository;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +20,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageMetadata;
 import com.aquatriage.module3_tracking.data.local.AquaTriageDatabase;
 import com.aquatriage.module3_tracking.data.local.OfflineReportDao;
 import com.aquatriage.module3_tracking.data.local.OfflineReportEntity;
@@ -31,6 +35,11 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -228,6 +237,129 @@ public class CaseTrackingRepository {
     }
 
     /**
+     * Observes only reports assigned to one admin department. The query intentionally
+     * has one equality constraint; active/resolved splitting and priority sorting are client-side.
+     */
+    @NonNull
+    public ListenerRegistration observeDepartmentReports(
+            @Nullable String department,
+            @NonNull ReportsListener listener
+    ) {
+        String trimmedDepartment = department == null ? "" : department.trim();
+        if (trimmedDepartment.isEmpty()) {
+            mainHandler.post(() -> listener.onError(
+                    new IllegalArgumentException("Your admin account has no department assigned.")));
+            return () -> { };
+        }
+        FirebaseFirestore firestore = getFirestoreOrNull();
+        if (firestore == null) {
+            mainHandler.post(() -> listener.onError(
+                    new IllegalStateException("Firebase is not initialized.")));
+            return () -> { };
+        }
+        return firestore.collection(COLLECTION_REPORTS)
+                .whereEqualTo("receivingDepartment", trimmedDepartment)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        listener.onError(error);
+                        return;
+                    }
+                    List<DefectReport> reports = new ArrayList<>();
+                    if (snapshots != null) {
+                        for (DocumentSnapshot document : snapshots.getDocuments()) {
+                            DefectReport report = reportFromDocument(document);
+                            if (report != null) reports.add(report);
+                        }
+                    }
+                    listener.onReportsUpdated(reports);
+                });
+    }
+
+    private static String safeString(@Nullable String value) {
+        return value == null ? "" : value;
+    }
+
+    private static boolean isNextAdminStatus(@NonNull TicketStatus current,
+                                             @NonNull TicketStatus next) {
+        return (current == TicketStatus.PENDING && next == TicketStatus.VERIFIED)
+                || (current == TicketStatus.VERIFIED && next == TicketStatus.IN_PROGRESS)
+                || (current == TicketStatus.IN_PROGRESS && next == TicketStatus.RESOLVED)
+                || (current == TicketStatus.REOPENED && next == TicketStatus.VERIFIED);
+    }
+
+    @Nullable
+    private static DefectReport reportFromDocument(@NonNull DocumentSnapshot document) {
+        if (!document.exists()) return null;
+        try {
+            DefectReport report = new DefectReport();
+            report.setReportId(document.getId());
+            report.setReporterUid(firstString(document, "reporterUid", "reporterId"));
+            report.setLocationLabel(document.getString("locationLabel"));
+            report.setFaculty(document.getString("faculty"));
+            report.setBuilding(document.getString("building"));
+            report.setRoom(document.getString("room"));
+            report.setFaultCategory(firstString(document, "faultCategory", "category"));
+            report.setCategory(document.getString("category"));
+            report.setFlowClass(document.getString("flowClass"));
+            report.setEstimatedLitresPerDay(number(document, "estimatedLitresPerDay"));
+            report.setReceivingDepartment(document.getString("receivingDepartment"));
+            report.setDescription(document.getString("description"));
+            report.setDoorSignPhotoUrl(document.getString("doorSignPhotoUrl"));
+            report.setFaultVideoUrl(document.getString("faultVideoUrl"));
+            report.setPhotoStoragePath(document.getString("photoStoragePath"));
+            report.setVideoStoragePath(document.getString("videoStoragePath"));
+            report.setAfterRepairPhotoUrl(document.getString("afterRepairPhotoUrl"));
+            report.setAfterRepairPhotoStoragePath(document.getString("afterRepairPhotoStoragePath"));
+            report.setStatus(document.getString("status"));
+            report.setMeTooCount((int) number(document, "meTooCount"));
+            report.setSubscriberUids(stringList(document.get("subscriberUids")));
+            Object voters = document.get("notFixedVoterIds");
+            if (voters == null) voters = document.get("notFixedVoters");
+            report.setNotFixedVoterIds(stringList(voters));
+            report.setNotFixedCount((int) number(document, "notFixedCount"));
+            report.setFixedConfirmed(Boolean.TRUE.equals(document.getBoolean("fixedConfirmed")));
+            report.setLatitude(number(document, "latitude"));
+            report.setLongitude(number(document, "longitude"));
+            report.setCreatedAt(timeMillis(document.get("createdAt")));
+            report.setUpdatedAt(timeMillis(document.get("updatedAt")));
+            report.setResolvedAt(timeMillis(document.get("resolvedAt")));
+            return report;
+        } catch (RuntimeException error) {
+            android.util.Log.e("AquaTriage-Admin", "Unable to parse report " + document.getId(), error);
+            return null;
+        }
+    }
+
+    @Nullable
+    private static String firstString(@NonNull DocumentSnapshot document, String first, String second) {
+        String value = document.getString(first);
+        return TextUtils.isEmpty(value) ? document.getString(second) : value;
+    }
+
+    private static double number(@NonNull DocumentSnapshot document, String field) {
+        Object value = document.get(field);
+        return value instanceof Number ? ((Number) value).doubleValue() : 0d;
+    }
+
+    @NonNull
+    private static List<String> stringList(@Nullable Object value) {
+        List<String> result = new ArrayList<>();
+        if (value instanceof List<?>) {
+            for (Object item : (List<?>) value) if (item instanceof String) result.add((String) item);
+        }
+        return result;
+    }
+
+    private static long timeMillis(@Nullable Object value) {
+        if (value instanceof com.google.firebase.Timestamp) {
+            return ((com.google.firebase.Timestamp) value).toDate().getTime();
+        }
+        if (value instanceof java.util.Date) return ((java.util.Date) value).getTime();
+        if (value instanceof Number) return ((Number) value).longValue();
+        return 0L;
+    }
+
+    /**
      * Observes all cloud-synced reports submitted by or subscribed to by {@code uid} in real time.
      */
     @NonNull
@@ -260,13 +392,8 @@ public class CaseTrackingRepository {
                     }
                     List<DefectReport> reports = new ArrayList<>();
                     for (DocumentSnapshot doc : snapshots.getDocuments()) {
-                        DefectReport report = doc.toObject(DefectReport.class);
-                        if (report != null) {
-                            if (TextUtils.isEmpty(report.getReportId())) {
-                                report.setReportId(doc.getId());
-                            }
-                            reports.add(report);
-                        }
+                        DefectReport report = reportFromDocument(doc);
+                        if (report != null) reports.add(report);
                     }
                     reports.sort((a, b) -> {
                         int updatedCmp = Long.compare(b.getUpdatedAt(), a.getUpdatedAt());
@@ -311,10 +438,7 @@ public class CaseTrackingRepository {
                         listener.onReportUpdated(null);
                         return;
                     }
-                    DefectReport report = snapshot.toObject(DefectReport.class);
-                    if (report != null && TextUtils.isEmpty(report.getReportId())) {
-                        report.setReportId(snapshot.getId());
-                    }
+                    DefectReport report = reportFromDocument(snapshot);
                     listener.onReportUpdated(report);
                 });
     }
@@ -327,20 +451,94 @@ public class CaseTrackingRepository {
             @NonNull Uri afterRepairPhotoUri,
             @Nullable OperationCallback callback
     ) {
+        if (TextUtils.isEmpty(reportId)) {
+            postError(callback, new IllegalArgumentException("Report ID must not be empty."));
+            return;
+        }
         ioExecutor.execute(() -> {
+            File jpegFile = null;
             try {
-                String uploadedUrl = MediaUploadManager.uploadUri(
-                        appContext,
-                        afterRepairPhotoUri,
-                        "image/jpeg"
-                );
-                updateTicketStatusByAdmin(reportId, TicketStatus.RESOLVED, uploadedUrl, callback);
-            } catch (Exception e) {
-                if (callback != null) {
-                    mainHandler.post(() -> callback.onError(e));
+                jpegFile = createDownsampledJpeg(afterRepairPhotoUri, reportId);
+                String storagePath = "reports/" + reportId + "/after-repair/after.jpg";
+                Uri localJpeg = Uri.fromFile(jpegFile);
+                StorageMetadata metadata = new StorageMetadata.Builder()
+                        .setContentType("image/jpeg")
+                        .build();
+                File uploadFile = jpegFile;
+                FirebaseStorage.getInstance().getReference().child(storagePath)
+                        .putFile(localJpeg, metadata)
+                        .addOnSuccessListener(snapshot -> snapshot.getStorage().getDownloadUrl()
+                                .addOnSuccessListener(downloadUrl ->
+                                        updateTicketStatusByAdmin(reportId, TicketStatus.RESOLVED,
+                                                downloadUrl.toString(), callback))
+                                .addOnFailureListener(error -> postError(callback, error)))
+                        .addOnFailureListener(error -> postError(callback, error))
+                        .addOnCompleteListener(task -> {
+                            if (uploadFile.exists() && !uploadFile.delete()) {
+                                android.util.Log.w("AquaTriage-Admin",
+                                        "Could not delete temporary after-photo " + uploadFile.getName());
+                            }
+                        });
+            } catch (Exception error) {
+                if (jpegFile != null && jpegFile.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    jpegFile.delete();
                 }
+                postError(callback, error);
             }
         });
+    }
+
+    @NonNull
+    private File createDownsampledJpeg(@NonNull Uri source, @NonNull String reportId) throws IOException {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        try (InputStream input = appContext.getContentResolver().openInputStream(source)) {
+            if (input == null) throw new IOException("Could not open the selected after photo.");
+            BitmapFactory.decodeStream(input, null, bounds);
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw new IOException("The selected file is not a readable image.");
+        }
+        int sample = 1;
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sample;
+        Bitmap bitmap;
+        try (InputStream input = appContext.getContentResolver().openInputStream(source)) {
+            if (input == null) throw new IOException("Could not open the selected after photo.");
+            bitmap = BitmapFactory.decodeStream(input, null, options);
+        }
+        if (bitmap == null) throw new IOException("The selected image could not be decoded.");
+        File directory = new File(appContext.getCacheDir(), "admin_after_photos");
+        if (!directory.exists() && !directory.mkdirs()) {
+            bitmap.recycle();
+            throw new IOException("Could not create the temporary after-photo folder.");
+        }
+        File output = new File(directory, reportId + "_after.jpg");
+        try (FileOutputStream stream = new FileOutputStream(output)) {
+            boolean compressed = bitmap.compress(Bitmap.CompressFormat.JPEG, 82, stream);
+            stream.flush();
+            if (!compressed) throw new IOException("Could not encode the after photo as JPEG.");
+        } finally {
+            bitmap.recycle();
+        }
+        if (output.length() <= 0 || output.length() > 8L * 1024L * 1024L) {
+            // Re-encode at lower quality before rejecting a very large image.
+            Bitmap retryBitmap = BitmapFactory.decodeFile(output.getAbsolutePath());
+            if (retryBitmap == null) throw new IOException("The after photo could not be compressed.");
+            try (FileOutputStream stream = new FileOutputStream(output)) {
+                if (!retryBitmap.compress(Bitmap.CompressFormat.JPEG, 60, stream)) {
+                    throw new IOException("Could not compress the after photo.");
+                }
+            } finally {
+                retryBitmap.recycle();
+            }
+        }
+        if (output.length() <= 0 || output.length() > 8L * 1024L * 1024L) {
+            throw new IOException("The compressed after photo is still too large.");
+        }
+        return output;
     }
 
     /**
@@ -377,26 +575,104 @@ public class CaseTrackingRepository {
             return;
         }
 
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("status", newStatus.getValue());
-        updates.put("updatedAt", System.currentTimeMillis());
-
-        if (newStatus == TicketStatus.RESOLVED) {
-            updates.put("afterRepairPhotoUrl", afterRepairPhotoUrl.trim());
-            updates.put("notFixedVoterIds", Collections.emptyList());
-            updates.put("notFixedCount", 0);
-            updates.put("fixedConfirmed", false);
+        DocumentReference reportRef = firestore.collection(COLLECTION_REPORTS).document(reportId);
+        FirebaseUser admin = FirebaseAuth.getInstance().getCurrentUser();
+        if (admin == null || admin.isAnonymous()) {
+            postError(callback, new IllegalStateException("Please sign in again as an admin."));
+            return;
         }
-
-        firestore.collection(COLLECTION_REPORTS)
-                .document(reportId)
-                .update(updates)
-                .addOnSuccessListener(unused -> {
-                    if (callback != null) {
-                        callback.onSuccess();
+        DocumentReference userRef = firestore.collection("users").document(admin.getUid());
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot userSnapshot = transaction.get(userRef);
+                    DocumentSnapshot reportSnapshot = transaction.get(reportRef);
+                    if (!userSnapshot.exists() || !"admin".equalsIgnoreCase(
+                            safeString(userSnapshot.getString("role")))) {
+                        throw new IllegalStateException("Only an admin can update ticket status.");
                     }
+                    if (!reportSnapshot.exists()) {
+                        throw new IllegalStateException("This report no longer exists.");
+                    }
+                    String adminDepartment = safeString(userSnapshot.getString("department")).trim();
+                    String reportDepartment = safeString(reportSnapshot.getString("receivingDepartment")).trim();
+                    if (adminDepartment.isEmpty() || !adminDepartment.equals(reportDepartment)) {
+                        throw new IllegalStateException("This ticket is not assigned to your department.");
+                    }
+                    TicketStatus current = TicketStatus.fromValue(reportSnapshot.getString("status"));
+                    if (!isNextAdminStatus(current, newStatus)) {
+                        throw new IllegalStateException("The ticket status changed. Refresh and try the next action.");
+                    }
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("status", newStatus.getValue());
+                    updates.put("updatedAt", System.currentTimeMillis());
+                    if (newStatus == TicketStatus.RESOLVED) {
+                        updates.put("afterRepairPhotoUrl", afterRepairPhotoUrl.trim());
+                        updates.put("afterRepairPhotoStoragePath",
+                                "reports/" + reportId + "/after-repair/after.jpg");
+                        updates.put("resolvedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+                        updates.put("notFixedVoterIds", Collections.emptyList());
+                        updates.put("notFixedVoters", Collections.emptyList());
+                        updates.put("notFixedCount", 0);
+                        updates.put("fixedConfirmed", false);
+                    }
+                    transaction.update(reportRef, updates);
+                    return null;
                 })
-                .addOnFailureListener(e -> postError(callback, e));
+                .addOnSuccessListener(unused -> {
+                    if (callback != null) callback.onSuccess();
+                })
+                .addOnFailureListener(error -> postError(callback, error));
+    }
+
+    /** One unique reporter's Not Fixed vote; the second vote reopens the ticket atomically. */
+    public void submitNotFixed(@NonNull String reportId, @NonNull String uid,
+                               @Nullable VerificationCallback callback) {
+        if (TextUtils.isEmpty(reportId) || TextUtils.isEmpty(uid)) {
+            postVerificationError(callback, new IllegalArgumentException("Report ID and signed-in user are required."));
+            return;
+        }
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null || currentUser.isAnonymous() || !uid.equals(currentUser.getUid())) {
+            postVerificationError(callback, new IllegalStateException("Please sign in again to verify this report."));
+            return;
+        }
+        FirebaseFirestore firestore = getFirestoreOrNull();
+        if (firestore == null) {
+            postVerificationError(callback, new IllegalStateException("Firebase is not initialized."));
+            return;
+        }
+        DocumentReference reportRef = firestore.collection(COLLECTION_REPORTS).document(reportId);
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot snapshot = transaction.get(reportRef);
+                    if (!snapshot.exists()) {
+                        throw new IllegalStateException("This report no longer exists.");
+                    }
+                    TicketStatus status = TicketStatus.fromValue(snapshot.getString("status"));
+                    if (status != TicketStatus.RESOLVED) {
+                        throw new IllegalStateException("Not Fixed can only be submitted for a resolved report.");
+                    }
+                    Object rawVoters = snapshot.get("notFixedVoterIds");
+                    if (rawVoters == null) rawVoters = snapshot.get("notFixedVoters");
+                    List<String> voters = stringList(rawVoters);
+                    if (voters.contains(uid)) {
+                        throw new IllegalStateException("You have already submitted Not Fixed for this report.");
+                    }
+                    voters.add(uid);
+                    int updatedCount = (int) number(snapshot, "notFixedCount") + 1;
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("notFixedVoterIds", voters);
+                    updates.put("notFixedVoters", voters);
+                    updates.put("notFixedCount", updatedCount);
+                    updates.put("fixedConfirmed", false);
+                    updates.put("updatedAt", System.currentTimeMillis());
+                    boolean reopened = updatedCount >= REOPEN_VOTE_THRESHOLD;
+                    if (reopened) updates.put("status", TicketStatus.REOPENED.getValue());
+                    transaction.update(reportRef, updates);
+                    return new VerificationResult(false, reopened, updatedCount);
+                })
+                .addOnSuccessListener(result -> {
+                    if (callback != null) callback.onComplete(result);
+                })
+                .addOnFailureListener(error -> postVerificationError(callback, error));
     }
 
     /**
@@ -436,7 +712,7 @@ public class CaseTrackingRepository {
                         );
                     }
 
-                    DefectReport report = snapshot.toObject(DefectReport.class);
+                    DefectReport report = reportFromDocument(snapshot);
                     if (report == null) {
                         throw new FirebaseFirestoreException(
                                 "Unable to parse report.",
@@ -474,6 +750,7 @@ public class CaseTrackingRepository {
 
                     Map<String, Object> updates = new HashMap<>();
                     updates.put("notFixedVoterIds", voters);
+                    updates.put("notFixedVoters", voters);
                     updates.put("notFixedCount", updatedNotFixedCount);
                     updates.put("fixedConfirmed", false);
                     updates.put("updatedAt", now);

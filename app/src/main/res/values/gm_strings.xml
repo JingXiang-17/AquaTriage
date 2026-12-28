@@ -108,6 +108,12 @@
 %2$s</string>
     <string name="gm_account_created">Account created successfully. Please log in.</string>
     <string name="gm_account_created_notice">Account created. Please log in with your new credentials.</string>
+    <string name="gm_firebase_profile_setup_failed">Account saved locally, but online setup could not finish. Sign in with this account to retry setup.</string>
+    <string name="gm_firebase_signin_failed">Online sign-in failed. Check your connection and account password.</string>
+    <string name="gm_role_load_failed">We could not verify your account role. Please sign in again.</string>
+    <string name="gm_password_reset_prompt">Enter your account email or username. We will email you a secure password reset link.</string>
+    <string name="gm_password_reset_link_sent">Password reset link sent. Follow the email instructions, then sign in with your new password.</string>
+    <string name="gm_password_reset_failed">We could not send the reset email. Check the address and try again.</string>
     <string name="gm_change_password">Change password</string>
     <string name="gm_update_password">Update password</string>
     <string name="gm_password_updated_short">Password updated.</string>

@@ -12,7 +12,7 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.aquatriage.General_Module.CoreApp;
-import com.aquatriage.General_Module.auth.FirebaseSession;
+import com.aquatriage.General_Module.auth.FirestoreRoleStore;
 import com.aquatriage.General_Module.auth.GoogleSignInHelper;
 import com.aquatriage.R;
 import com.aquatriage.General_Module.util.Background;
@@ -186,16 +186,35 @@ public class SignupActivity extends AppCompatActivity {
                     if (error != null) {
                         routeError(UiUtil.messageOf(error));
                     } else {
-                        // Account created but NOT auto-signed-in: clear any session the
-                        // signup path may have stored, then return to the login screen.
-                        CoreApp.auth().logout();
-                        GoogleSignInHelper.signOut(this);
-                        Toast.makeText(this, R.string.gm_account_created, Toast.LENGTH_LONG).show();
-                        Intent intent = new Intent(this, LoginActivity.class);
-                        intent.putExtra(LoginActivity.EXTRA_NOTICE,
-                                getString(R.string.gm_account_created_notice));
-                        startActivity(intent);
-                        finish();
+                        FirestoreRoleStore.signInOrMigrate(user.getEmail(), password, fullName,
+                                new FirestoreRoleStore.AuthCallback() {
+                                    @Override public void onSuccess(
+                                            @NonNull com.google.firebase.auth.FirebaseUser firebaseUser,
+                                            boolean newlyCreated) {
+                                        FirestoreRoleStore.createReporterProfile(firebaseUser, fullName, profileError -> {
+                                            if (isFinishing() || isDestroyed()) return;
+                                            if (profileError != null) {
+                                                finishSignupWithError(profileError);
+                                                return;
+                                            }
+                                            CoreApp.auth().logout();
+                                            FirestoreRoleStore.signOut();
+                                            GoogleSignInHelper.signOut(SignupActivity.this);
+                                            Toast.makeText(SignupActivity.this, R.string.gm_account_created,
+                                                    Toast.LENGTH_LONG).show();
+                                            Intent intent = new Intent(SignupActivity.this, LoginActivity.class);
+                                            intent.putExtra(LoginActivity.EXTRA_NOTICE,
+                                                    getString(R.string.gm_account_created_notice));
+                                            startActivity(intent);
+                                            finish();
+                                        });
+                                    }
+
+                                    @Override public void onFailure(@NonNull Exception firebaseError) {
+                                        if (isFinishing() || isDestroyed()) return;
+                                        finishSignupWithError(firebaseError);
+                                    }
+                                });
                     }
                 });
     }
@@ -216,14 +235,27 @@ public class SignupActivity extends AppCompatActivity {
                         if (authError != null) {
                             UiUtil.error(tvMessage, UiUtil.messageOf(authError));
                         } else {
-                            CoreApp.auth().logout();
-                            GoogleSignInHelper.signOut(this);
-                            Toast.makeText(this, R.string.gm_account_created, Toast.LENGTH_LONG).show();
-                            Intent intent = new Intent(this, LoginActivity.class);
-                            intent.putExtra(LoginActivity.EXTRA_NOTICE,
-                                    getString(R.string.gm_account_created_notice));
-                            startActivity(intent);
-                            finish();
+                            com.google.firebase.auth.FirebaseUser firebaseUser =
+                                    com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+                            if (firebaseUser == null) {
+                                finishSignupWithError(new IllegalStateException("Google account is not signed in."));
+                                return;
+                            }
+                            FirestoreRoleStore.createReporterProfile(firebaseUser, user.getFullName(), profileError -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                if (profileError != null) {
+                                    finishSignupWithError(profileError);
+                                    return;
+                                }
+                                CoreApp.auth().logout();
+                                GoogleSignInHelper.signOut(SignupActivity.this);
+                                Toast.makeText(SignupActivity.this, R.string.gm_account_created, Toast.LENGTH_LONG).show();
+                                Intent intent = new Intent(SignupActivity.this, LoginActivity.class);
+                                intent.putExtra(LoginActivity.EXTRA_NOTICE,
+                                        getString(R.string.gm_account_created_notice));
+                                startActivity(intent);
+                                finish();
+                            });
                         }
                     });
         });
@@ -237,6 +269,17 @@ public class SignupActivity extends AppCompatActivity {
         }
         layout.setError(null);
         return true;
+    }
+
+    private void finishSignupWithError(@NonNull Exception error) {
+        CoreApp.auth().logout();
+        FirestoreRoleStore.signOut();
+        GoogleSignInHelper.signOut(this);
+        Toast.makeText(this, R.string.gm_firebase_profile_setup_failed, Toast.LENGTH_LONG).show();
+        Intent intent = new Intent(this, LoginActivity.class);
+        intent.putExtra(LoginActivity.EXTRA_NOTICE, getString(R.string.gm_firebase_profile_setup_failed));
+        startActivity(intent);
+        finish();
     }
 
     /** AuthService messages map to the specific offending field where possible. */

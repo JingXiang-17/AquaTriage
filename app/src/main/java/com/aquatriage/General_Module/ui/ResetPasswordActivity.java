@@ -11,6 +11,7 @@ import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.aquatriage.General_Module.CoreApp;
+import com.google.firebase.auth.FirebaseAuth;
 import com.aquatriage.R;
 import com.aquatriage.General_Module.util.Background;
 import com.aquatriage.General_Module.util.UiUtil;
@@ -42,14 +43,12 @@ public class ResetPasswordActivity extends AppCompatActivity {
         btnReset = findViewById(R.id.btn_reset);
         tvMessage = findViewById(R.id.tv_message);
 
-        // README: flag invalid fields inline as the user moves between them.
+        // Firebase owns the password now; reset through its verified email flow.
+        tilNewPassword.setVisibility(android.view.View.GONE);
+        tilConfirm.setVisibility(android.view.View.GONE);
+        tvMessage.setText(R.string.gm_password_reset_prompt);
         watchField(etUsername, tilUsername,
                 () -> FieldValidator.usernameOrEmail(UiUtil.text(etUsername)));
-        watchField(etNewPassword, tilNewPassword,
-                () -> FieldValidator.password(UiUtil.text(etNewPassword)));
-        watchField(etConfirm, tilConfirm,
-                () -> FieldValidator.confirmMatch(
-                        UiUtil.text(etNewPassword), UiUtil.text(etConfirm)));
 
         btnReset.setOnClickListener(v -> doReset());
         etConfirm.setOnEditorActionListener((v, actionId, event) -> {
@@ -86,44 +85,37 @@ public class ResetPasswordActivity extends AppCompatActivity {
 
     private void doReset() {
         final String usernameOrEmail = FieldValidator.trim(UiUtil.text(etUsername));
-        final String newPassword = UiUtil.text(etNewPassword);
-        final String confirm = UiUtil.text(etConfirm);
         UiUtil.clear(tvMessage);
-
-        boolean valid = true;
-        valid &= checkField(tilUsername, FieldValidator.usernameOrEmail(usernameOrEmail));
-        valid &= checkField(tilNewPassword, FieldValidator.password(newPassword));
-        valid &= checkField(tilConfirm, FieldValidator.confirmMatch(newPassword, confirm));
-        if (!valid) {
-            return;
-        }
+        int inputError = FieldValidator.usernameOrEmail(usernameOrEmail);
+        if (!checkField(tilUsername, inputError)) return;
 
         btnReset.setEnabled(false);
-        Background.run(this, () -> {
-            CoreApp.auth().resetPassword(usernameOrEmail, newPassword, confirm);
-            return Boolean.TRUE;
-        }, (ok, error) -> {
-            btnReset.setEnabled(true);
-            if (error != null) {
-                String message = UiUtil.messageOf(error);
-                String lower = message == null ? "" : message.toLowerCase();
-                if (lower.contains("account") || lower.contains("username") || lower.contains("email")) {
-                    tilUsername.setError(message);
-                    Shake.shake(this, tilUsername);
-                } else if (lower.contains("password")) {
-                    tilNewPassword.setError(message);
-                    Shake.shake(this, tilNewPassword);
-                } else {
-                    UiUtil.error(tvMessage, message);
-                }
-            } else {
-                Intent intent = new Intent(this, LoginActivity.class);
-                intent.putExtra(LoginActivity.EXTRA_NOTICE, getString(R.string.gm_password_updated));
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                startActivity(intent);
-                finish();
-            }
-        });
+        Background.run(this, () -> CoreApp.auth().resolveEmailForLogin(usernameOrEmail),
+                (email, resolveError) -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (resolveError != null || email == null || email.trim().isEmpty()) {
+                        btnReset.setEnabled(true);
+                        UiUtil.error(tvMessage, resolveError == null
+                                ? getString(R.string.gm_password_reset_failed)
+                                : UiUtil.messageOf(resolveError));
+                        return;
+                    }
+                    FirebaseAuth.getInstance().sendPasswordResetEmail(email.trim())
+                            .addOnCompleteListener(this, task -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                btnReset.setEnabled(true);
+                                if (!task.isSuccessful()) {
+                                    UiUtil.error(tvMessage, getString(R.string.gm_password_reset_failed));
+                                    return;
+                                }
+                                Intent intent = new Intent(this, LoginActivity.class);
+                                intent.putExtra(LoginActivity.EXTRA_NOTICE,
+                                        getString(R.string.gm_password_reset_link_sent));
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                                startActivity(intent);
+                                finish();
+                            });
+                });
     }
 
     private boolean checkField(@NonNull TextInputLayout layout, int errorRes) {

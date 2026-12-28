@@ -5,16 +5,16 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/m5_bg_gradient"
+    android:fitsSystemWindows="true"
     android:orientation="vertical"
     android:paddingTop="@dimen/space_16"
-    android:fitsSystemWindows="true"
     tools:context=".module2_priority.AdminQueueFragment">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
+        android:paddingStart="@dimen/screen_padding_horizontal"
+        android:paddingEnd="@dimen/screen_padding_horizontal"
         android:text="@string/priority_queue_title"
         android:textColor="@color/aqua_navy"
         android:textSize="@dimen/text_title"
@@ -23,67 +23,73 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
+        android:layout_marginTop="@dimen/space_8"
+        android:paddingStart="@dimen/screen_padding_horizontal"
+        android:paddingEnd="@dimen/screen_padding_horizontal"
         android:text="@string/priority_queue_subtitle"
         android:textColor="@color/aqua_charcoal"
-        android:textSize="16sp" />
+        android:textSize="@dimen/text_body" />
 
-    <HorizontalScrollView
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:clipToPadding="false"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:scrollbars="none">
+        android:layout_marginStart="@dimen/screen_padding_horizontal"
+        android:layout_marginTop="@dimen/space_16"
+        android:layout_marginEnd="@dimen/screen_padding_horizontal"
+        app:cardBackgroundColor="@color/aqua_surface"
+        app:cardCornerRadius="@dimen/radius_card"
+        app:cardElevation="@dimen/elevation_card"
+        app:strokeColor="@color/aqua_neutral_tint"
+        app:strokeWidth="@dimen/stroke_width_thin">
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/priority_department_chips"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:checkedChip="@+id/priority_chip_department_all"
-            app:selectionRequired="true"
-            app:singleLine="true"
-            app:singleSelection="true">
+            android:orientation="vertical"
+            android:padding="@dimen/space_16">
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_department_all"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/priority_summary_active_count"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/priority_filter_all_departments" />
+                android:textColor="@color/aqua_navy"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_department_jpphb"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/priority_summary_active_loss"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/priority_department_jpphb" />
+                android:layout_marginTop="@dimen/space_8"
+                android:textColor="@color/aqua_ink"
+                android:textSize="@dimen/text_body" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_department_faculty"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/priority_summary_resolved_count"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/priority_department_faculty" />
+                android:layout_marginTop="@dimen/space_8"
+                android:textColor="@color/aqua_navy"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_department_kolej"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/priority_summary_saved_loss"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/priority_department_kolej" />
-        </com.google.android.material.chip.ChipGroup>
-    </HorizontalScrollView>
+                android:layout_marginTop="@dimen/space_8"
+                android:textColor="@color/aqua_ink"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_8"
         android:clipToPadding="false"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
+        android:paddingStart="@dimen/screen_padding_horizontal"
+        android:paddingEnd="@dimen/screen_padding_horizontal"
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
@@ -100,28 +106,14 @@
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/priority_filter_all_active" />
+                android:text="@string/admin_queue_active" />
 
             <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_status_pending"
+                android:id="@+id/priority_chip_status_resolved"
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/priority_status_pending" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_status_reopened"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/priority_status_reopened" />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/priority_chip_status_in_progress"
-                style="@style/Widget.Material3.Chip.Filter"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/priority_status_in_progress" />
+                android:text="@string/admin_queue_resolved" />
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
@@ -129,12 +121,12 @@
         android:id="@+id/priority_queue_count"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
+        android:layout_marginTop="@dimen/space_4"
+        android:layout_marginBottom="@dimen/space_8"
+        android:paddingStart="@dimen/screen_padding_horizontal"
+        android:paddingEnd="@dimen/screen_padding_horizontal"
         android:textColor="@color/aqua_charcoal"
-        android:textSize="14sp" />
+        android:textSize="@dimen/text_caption" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -146,20 +138,27 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="24dp" />
+            android:paddingStart="@dimen/screen_padding_horizontal"
+            android:paddingEnd="@dimen/screen_padding_horizontal"
+            android:paddingBottom="@dimen/space_24" />
+
+        <ProgressBar
+            android:id="@+id/priority_queue_loading"
+            style="?android:attr/progressBarStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center" />
 
         <TextView
             android:id="@+id/priority_queue_empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
+            android:layout_marginTop="@dimen/space_32"
             android:gravity="center"
-            android:padding="24dp"
+            android:padding="@dimen/space_24"
             android:text="@string/priority_queue_empty"
             android:textColor="@color/aqua_charcoal"
-            android:textSize="16sp"
+            android:textSize="@dimen/text_body"
             android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

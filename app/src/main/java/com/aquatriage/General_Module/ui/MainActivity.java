@@ -25,6 +25,8 @@ import java.util.List;
  * Which tabs appear depends on the logged-in user's role.
  */
 public class MainActivity extends AppCompatActivity implements Navigator {
+    public static final String EXTRA_FIRESTORE_ROLE = "firestore_role";
+    public static final String EXTRA_DEPARTMENT = "firestore_department";
     private static final String KEY_MODULE_ID = "module_id";
     private static final int MAX_NAV_ITEMS = 5; // Material bottom bar limit
 
@@ -32,6 +34,8 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     private int navCount;
     private String currentModuleId;
     private BottomNavigationView bottomNav;
+    private String firestoreRole;
+    private String department;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -40,17 +44,27 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         AuthService auth = CoreApp.auth();
         auth.restoreSession(); // matters when Android restarts the app after killing it in the background
         User user = auth.getCurrentUser();
-        if (user == null) {
+        firestoreRole = getIntent().getStringExtra(EXTRA_FIRESTORE_ROLE);
+        department = getIntent().getStringExtra(EXTRA_DEPARTMENT);
+        if (user == null || !isKnownRole(firestoreRole)) {
+            android.widget.Toast.makeText(this, R.string.gm_role_load_failed, android.widget.Toast.LENGTH_LONG).show();
+            auth.logout();
+            com.aquatriage.General_Module.auth.FirestoreRoleStore.signOut();
             goToLogin();
             return;
         }
+        if (department == null) department = "";
+        department = department.trim();
 
         setContentView(R.layout.gm_activity_main);
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
         toolbar.setSubtitle(user.getFullName());
 
-        visible = CoreApp.modules().visibleFor(user.getRole());
+        com.aquatriage.General_Module.model.Role shellRole = roleForShell(firestoreRole);
+        // Keep the profile screen's in-memory role label aligned with the authoritative Firestore value.
+        user.setRole(shellRole);
+        visible = CoreApp.modules().visibleFor(shellRole);
         navCount = Math.min(visible.size(), MAX_NAV_ITEMS);
 
         bottomNav = findViewById(R.id.bottom_nav);
@@ -130,10 +144,27 @@ public class MainActivity extends AppCompatActivity implements Navigator {
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == R.id.action_logout) {
             CoreApp.auth().logout();
+            com.aquatriage.General_Module.auth.FirestoreRoleStore.signOut();
+            com.aquatriage.General_Module.auth.GoogleSignInHelper.signOut(this);
             goToLogin();
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    @NonNull
+    public String getAdminDepartment() {
+        return department == null ? "" : department.trim();
+    }
+
+    private static boolean isKnownRole(String role) {
+        return "student".equals(role) || "staff".equals(role) || "admin".equals(role);
+    }
+
+    private static com.aquatriage.General_Module.model.Role roleForShell(String role) {
+        if ("admin".equals(role)) return com.aquatriage.General_Module.model.Role.ADMIN;
+        if ("staff".equals(role)) return com.aquatriage.General_Module.model.Role.STAFF;
+        return com.aquatriage.General_Module.model.Role.STUDENT;
     }
 
     private void goToLogin() {

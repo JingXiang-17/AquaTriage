@@ -114,6 +114,35 @@ public class AuthService {
         return user;
     }
 
+    /** Resolves an email for Firebase Auth; a legacy username must exist in the local profile store. */
+    public String resolveEmailForLogin(String usernameOrEmail) throws AuthException {
+        String value = clean(usernameOrEmail);
+        if (value.isEmpty()) throw new AuthException("Please enter your username/email.");
+        if (value.contains("@")) {
+            validateEmail(value);
+            return value;
+        }
+        User user = repo.findByUsername(value);
+        if (user == null) throw new AuthException("No account matches that username. Sign in with your email.");
+        return user.getEmail();
+    }
+
+    /** Mirrors a Firebase-authenticated account into the existing local profile store. */
+    public synchronized User loginWithFirebase(String email) throws AuthException {
+        email = clean(email);
+        validateEmail(email);
+        User user = repo.findByEmail(email);
+        if (user == null) {
+            String fullName = email.substring(0, email.indexOf('@'));
+            String username = uniqueGoogleUsername(email);
+            user = User.create(username, email, fullName, Role.STUDENT,
+                    PasswordHasher.hash("firebase:" + java.util.UUID.randomUUID()));
+            repo.save(user);
+        }
+        startSession(user);
+        return user;
+    }
+
     /** Logs in with either username or email plus password. */
     public User login(String usernameOrEmail, String password) throws AuthException {
         usernameOrEmail = clean(usernameOrEmail);

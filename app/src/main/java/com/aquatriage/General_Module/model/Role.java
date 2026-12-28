@@ -3,6 +3,7 @@ package com.aquatriage.General_Module.model;
 /** User roles. Order matters: a higher ordinal means more privileges. */
 public enum Role {
     STUDENT("Student"),
+    STAFF("Staff"),
     ADMIN("Admin");
 
     private final String label;

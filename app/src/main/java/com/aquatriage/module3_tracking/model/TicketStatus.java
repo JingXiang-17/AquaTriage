@@ -176,15 +176,14 @@ public enum TicketStatus {
             case PENDING_SYNC:
                 return target == PENDING;
             case PENDING:
-                return target == VERIFIED || target == IN_PROGRESS || target == RESOLVED;
+                return target == VERIFIED;
             case VERIFIED:
-                return target == IN_PROGRESS || target == RESOLVED;
+                return target == IN_PROGRESS;
             case IN_PROGRESS:
                 return target == RESOLVED;
-            case RESOLVED:
-                return target == REOPENED;
             case REOPENED:
-                return target == VERIFIED || target == IN_PROGRESS || target == RESOLVED;
+                return target == VERIFIED;
+            case RESOLVED:
             default:
                 return false;
         }

@@ -203,36 +203,41 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
             return;
         }
 
+        Uri photoUri = selectedPhotoUri;
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.admin_action_confirm_title)
+                .setMessage(getString(R.string.admin_action_confirm_message,
+                        getString(R.string.priority_status_resolved)))
+                .setNegativeButton(R.string.admin_action_cancel, null)
+                .setPositiveButton(R.string.admin_action_confirm, (dialog, which) ->
+                        uploadAfterPhoto(photoUri))
+                .show();
+    }
+
+    private void uploadAfterPhoto(@NonNull Uri photoUri) {
         setLoadingState(true);
         repository.uploadAfterPhotoAndResolveTicket(
                 reportId,
-                selectedPhotoUri,
+                photoUri,
                 new CaseTrackingRepository.OperationCallback() {
-                    @Override
-                    public void onSuccess() {
-                        if (!isAdded()) return;
+                    @Override public void onSuccess() {
+                        if (!isAdded() || getView() == null) return;
                         setLoadingState(false);
-
                         Bundle result = new Bundle();
                         result.putString(KEY_REPORT_ID, reportId);
                         getParentFragmentManager().setFragmentResult(REQUEST_KEY_TICKET_RESOLVED, result);
-
-                        if (resolvedListener != null) {
-                            resolvedListener.onTicketResolved(reportId);
-                        }
+                        if (resolvedListener != null) resolvedListener.onTicketResolved(reportId);
                         dismissAllowingStateLoss();
                     }
 
-                    @Override
-                    public void onError(@NonNull Exception e) {
-                        if (!isAdded()) return;
+                    @Override public void onError(@NonNull Exception error) {
+                        if (!isAdded() || getView() == null) return;
                         setLoadingState(false);
-                        showError(e.getMessage() != null
-                                ? e.getMessage()
+                        showError(error.getMessage() != null
+                                ? error.getMessage()
                                 : getString(R.string.error_generic_retry));
                     }
-                }
-        );
+                });
     }
 
     private void setLoadingState(boolean loading) {
