@@ -219,7 +219,7 @@ final class FloodCampusMap {
             accuracy.getFillPaint().setColor(ColorUtils.setAlphaComponent(blue, 60));
             accuracy.getOutlinePaint().setColor(ColorUtils.setAlphaComponent(blue, 160));
             accuracy.getOutlinePaint().setStrokeWidth(2f);
-            accuracy.getOutlinePaint().setPathEffect(null); // solid, unlike zone circles
+            accuracy.getOutlinePaint().setPathEffect(null); // solid
             mapView.getOverlays().add(accuracy);
         }
         if (accuracyMeters > 0f) {
@@ -300,8 +300,7 @@ final class FloodCampusMap {
                 ContextCompat.getColor(context, fillRes), 110)); // semi-transparent
         circle.getOutlinePaint().setColor(ContextCompat.getColor(context, outlineRes));
         circle.getOutlinePaint().setStrokeWidth(4f);
-        circle.getOutlinePaint().setPathEffect(
-                new android.graphics.DashPathEffect(new float[]{20f, 12f}, 0f));
+        circle.getOutlinePaint().setPathEffect(null); // solid outline, matching Module 4 Campus map
         circle.setTitle(context.getString(R.string.m5_map_zone_title,
                 zone.name, context.getString(labelRes))); // text label, not colour alone (§14.9)
         circle.setOnClickListener((polygon, map, tapPoint) -> {
