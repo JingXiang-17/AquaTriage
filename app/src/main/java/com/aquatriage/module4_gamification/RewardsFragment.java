@@ -18,7 +18,6 @@ import com.aquatriage.R;
 import com.aquatriage.module5_flood.FloodWatch;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
@@ -170,8 +169,8 @@ public class RewardsFragment extends Fragment {
         int label = status == PointsTransaction.Status.CREDITED
                 ? R.string.rewards_log_report_validated
                 : R.string.rewards_log_report_submitted;
-        Timestamp createdAt = report.getTimestamp("createdAt");
-        long time = createdAt == null ? System.currentTimeMillis() : createdAt.toDate().getTime();
+        Long createdAt = ReportReader.millis(report, "createdAt");
+        long time = createdAt == null ? System.currentTimeMillis() : createdAt;
         return new PointsTransaction(
                 getString(label, placeOf(report)),
                 ReportPoints.POINTS_PER_REPORT,

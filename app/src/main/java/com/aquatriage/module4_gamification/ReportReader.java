@@ -36,14 +36,29 @@ final class ReportReader {
         return place.isEmpty() ? fallbackPlace : place;
     }
 
-    /** Module 3 saves "updatedAt" (millis) when it marks a report resolved. */
+    /** Days from report to repair: Module 3 writes "resolvedAt" (older reports only have "updatedAt"). */
     private static Double repairDays(DocumentSnapshot report) {
-        Timestamp createdAt = report.getTimestamp("createdAt");
-        Long updatedAt = report.getLong("updatedAt");
-        if (createdAt == null || updatedAt == null) {
+        Long created = millis(report, "createdAt");
+        Long resolved = millis(report, "resolvedAt");
+        if (resolved == null) {
+            resolved = millis(report, "updatedAt");
+        }
+        if (created == null || resolved == null) {
             return null;
         }
-        long millis = updatedAt - createdAt.toDate().getTime();
-        return millis < 0 ? null : millis / DAY_MILLIS;
+        long elapsed = resolved - created;
+        return elapsed < 0 ? null : elapsed / DAY_MILLIS;
+    }
+
+    /** Reads a time field saved either as a Firestore Timestamp (Module 1) or as epoch millis (Module 3). */
+    static Long millis(DocumentSnapshot report, String field) {
+        Object value = report.get(field);
+        if (value instanceof Timestamp) {
+            return ((Timestamp) value).toDate().getTime();
+        }
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        return null;
     }
 }
