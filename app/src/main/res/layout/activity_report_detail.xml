@@ -276,7 +276,7 @@
                         android:textColor="@color/aqua_navy"
                         android:textSize="@dimen/text_body"
                         android:textStyle="bold"
-                        tools:text="FSKTM â€¢ Block A â€¢ Bilik Kuliah 2" />
+                        tools:text="FSKTM • Block A • Bilik Kuliah 2" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -293,7 +293,7 @@
                         android:layout_marginTop="@dimen/space_4"
                         android:textColor="@color/aqua_navy"
                         android:textSize="@dimen/text_body"
-                        tools:text="Running Toilet â€¢ Steady Stream" />
+                        tools:text="Running Toilet • Steady Stream" />
 
                     <TextView
                         android:layout_width="match_parent"

@@ -333,11 +333,11 @@ public class DefectReport {
             sb.append(faculty.trim());
         }
         if (building != null && !building.trim().isEmpty()) {
-            if (sb.length() > 0) sb.append(" â€¢ ");
+            if (sb.length() > 0) sb.append(" • ");
             sb.append(building.trim());
         }
         if (room != null && !room.trim().isEmpty()) {
-            if (sb.length() > 0) sb.append(" â€¢ ");
+            if (sb.length() > 0) sb.append(" • ");
             sb.append(room.trim());
         }
         return sb.length() > 0 ? sb.toString() : "Unknown Location";

@@ -308,7 +308,7 @@ public class ReportDetailActivity extends AppCompatActivity {
             faultText.append("-");
         }
         if (!TextUtils.isEmpty(report.getFlowClass())) {
-            faultText.append(" â€¢ ").append(report.getFlowClass());
+            faultText.append(" • ").append(report.getFlowClass());
         }
         tvDetailFault.setText(faultText.toString());
 

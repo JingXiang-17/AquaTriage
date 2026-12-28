@@ -52,7 +52,7 @@
                     android:textColor="@color/aqua_navy"
                     android:textSize="@dimen/text_body"
                     android:textStyle="bold"
-                    tools:text="FSKTM â€¢ Block A â€¢ Bilik Kuliah 2" />
+                    tools:text="FSKTM • Block A • Bilik Kuliah 2" />
 
                 <TextView
                     android:id="@+id/tvOfflineFault"

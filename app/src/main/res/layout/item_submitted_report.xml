@@ -50,7 +50,7 @@
                 android:textColor="@color/aqua_navy"
                 android:textSize="@dimen/text_body"
                 android:textStyle="bold"
-                tools:text="FSKTM â€¢ Block A â€¢ Toilet L2" />
+                tools:text="FSKTM • Block A • Toilet L2" />
 
             <TextView
                 android:id="@+id/tvReportCategory"

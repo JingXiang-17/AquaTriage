@@ -101,14 +101,12 @@ public class MyReportsFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(MyReportsViewModel.class);
         viewModel.getOfflineReports().observe(getViewLifecycleOwner(), entities -> {
             List<OfflineReportEntity> safeList = entities != null ? entities : Collections.emptyList();
-            offlineAdapter.submitList(safeList);
-            updateSectionVisibility();
+            offlineAdapter.submitList(safeList, this::updateSectionVisibility);
         });
 
         viewModel.getSubmittedReports().observe(getViewLifecycleOwner(), reports -> {
             List<DefectReport> safeList = reports != null ? reports : Collections.emptyList();
-            submittedAdapter.submitList(safeList);
-            updateSectionVisibility();
+            submittedAdapter.submitList(safeList, this::updateSectionVisibility);
         });
 
         viewModel.getErrorMessage().observe(getViewLifecycleOwner(), message -> {
