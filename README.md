@@ -14,7 +14,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 1 — Smart Reporting | Working (AI backend live) | Camera capture, AI triage via Render proxy, duplicate check before submission, verification form, Firestore submission, offline fallback, queue bridge. | (start your xml files naming convension with m1_)
 | Module 2 — Duplicate Detection & Priority | Working (in-memory queue) | Duplicate check wired into the reporting flow, me-too flow, admin queue tab with detail taps, tickets linked to Firestore reports. | (start your xml files naming convension with m2_)
 | Module 3 — Tracking, Resolution & Offline | Working (Firestore) | Report detail, My Reports tab, community verification, admin resolve flow (after-repair photo), offline Room queue, background sync. | (start your xml files naming convension with m3_)
-| Module 4 — Gamification & Impact Dashboard | Working (live reports, sample fallback) | Rewards, Dashboard (osmdroid map), Admin Stats screens — all live tabs in the shell. | (start your xml files naming convension with m4_)
+| Module 4 — Gamification & Impact Dashboard | Working (live Firestore data) | Rewards, Dashboard (osmdroid map), Admin Stats screens — all live tabs in the shell. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Working (live server) | Hybrid forecast+report risk engine, student flood map with location dot + recenter, real FCM alerts via deployed Firebase Cloud Functions, 15-min background poll. | (start your xml files naming convension with m5_)
 
 ### Shared infrastructure — set up once, reused by every module
