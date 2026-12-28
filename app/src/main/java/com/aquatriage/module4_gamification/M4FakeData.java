@@ -8,12 +8,12 @@ final class M4FakeData {
 
     static final int LITRES_SAVED = 128400;
 
-    /** Placeholder water-loss target; the real value is to be agreed by the group. */
+    /** Team-set goal for total campus water loss (L/day), shown as the dashed line on the trend chart. */
     static final int LOSS_TARGET_PER_DAY = 3000;
 
-    /** Approximate map centre near UM. Placeholder until verified coordinates are collected. */
-    static final double CAMPUS_LAT = 3.1220;
-    static final double CAMPUS_LNG = 101.6560;
+    /** Map centre: Universiti Malaya main campus (same point used for emulator testing). */
+    static final double CAMPUS_LAT = 3.1209;
+    static final double CAMPUS_LNG = 101.6538;
 
     private M4FakeData() {
         // Not instantiable

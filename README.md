@@ -207,38 +207,44 @@ endpoint to the same Render service.
 
 - **Rewards** (`RewardsFragment`): AquaPoints balance and pending total
   calculated from the points log. Points come from the user's real reports in
-  Firestore (+20 each: Pending until an admin verifies, then Credited), plus a
-  +100 welcome bonus. Unlockable titles (Water Watcher, Leak Hunter, Campus
-  Guardian) are saved per user (`TitleStore`, on the device) and shown on the
-  balance card and leaderboard, with a "more rewards coming soon" note.
+  Firestore (+20 each: Pending until an admin verifies, then Credited), the
+  user's own Module 5 flood tags (+15 each, through `FloodWatch`), and a +100
+  welcome bonus, so there is one AquaPoints balance. A Me Too does not earn
+  points (no new report). Unlockable titles (Water Watcher, Leak Hunter,
+  Campus Guardian) are saved per user (`TitleStore`, on the device) and shown
+  on the balance card and leaderboard, with a "more rewards coming soon" note.
 - **Leaderboard**: the user's row shows their real name, @username, current
   title and earned points (spending on titles does not lower the rank).
 - **Dashboard** (`CampusDashboardFragment`): KPI cards, faculty/college
-  breakdown and map pins calculated from all Firestore reports; flood zones
-  and risk come from Module 5 (`FloodWatch`). Shows sample data, labelled
-  "Sample data", until reports load.
+  breakdown (grouped regardless of letter case) and map pins calculated from
+  all Firestore reports; flood zones and risk come from Module 5
+  (`FloodWatch`). Shows sample data, labelled "Sample data", until reports
+  load, then "Live · N reports". The map is centred on the UM main campus,
+  and the trend chart shows the team's goal of 3,000 L/day total water loss.
 - **Admin Stats** (`AdminStatsFragment`): same report data as the Dashboard;
-  resolved tickets and average repair days per receiving department.
+  resolved tickets and average repair days per receiving department. Repair
+  time uses `resolvedAt` (falls back to `updatedAt` for older reports).
+- Report times are read whether they are saved as a Firestore Timestamp
+  (Module 1) or as millis (Module 3 offline sync).
 - **Unit tests** (JUnit, 18): points totals, earned points, report points,
   weighted repair time, campus totals, report/department stats and current
   title, in `app/src/test/java/com/aquatriage/module4_gamification/`.
 - All three screens are **live shell tabs** (Dashboard / Rewards for students,
   Stats for admins). The Dashboard also has a Flood Watch button into Module 5.
+- **Tested with live data (29 Dec):** per-user Pending points for submitted
+  reports, flood-tag points per account, and the live Dashboard count.
 - Shared files (additions only): M4 strings, `aqua_success_tint` colour,
-  and the MPAndroidChart (JitPack) and osmdroid Gradle dependencies.
+  the app colour theme in `themes.xml`, and the MPAndroidChart (JitPack) and
+  osmdroid Gradle dependencies.
 
 **pending:**
-- Add flood-tag points once Module 5's `FloodWatch` exposes credited/pending
-  tag points, so there is one AquaPoints balance.
-- Per-user points depend on the General module linking app accounts to
-  Firebase (all accounts on one phone currently share one Firebase ID).
+- Credited points and Admin Stats still to be tested with a real admin
+  account (needs a Firestore `users` doc with role `admin` and a department).
+- Flood tags are stored on each phone (Module 5), so flood-tag points do not
+  follow the user to another phone.
 - Other students on the leaderboard and the 8-week trend history are still
   sample data (no shared user list or saved history yet).
 - Titles are saved on the device only; move to Firestore to sync across phones.
-- Average repair time uses `updatedAt`, which can also change after
-  resolution (e.g. "fixed" confirmations).
-- Replace the placeholder map centre and the 3,000 L/day target with agreed values.
-- Purple dialogs and nav highlight until `themes.xml` sets the app colours (shared theme).
 
 ### Module 5
 
