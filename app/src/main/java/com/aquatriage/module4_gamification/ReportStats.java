@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 
 /** Turns real reports into Dashboard numbers. Plain Java so it can be unit tested. */
 final class ReportStats {
@@ -23,7 +24,7 @@ final class ReportStats {
         Map<String, int[]> totals = new LinkedHashMap<>(); // name -> {litres lost, active, resolved}
         for (ReportSummary report : reports) {
             String name = report.faculty == null || report.faculty.trim().isEmpty()
-                    ? unknownFaculty : report.faculty.trim();
+                    ? unknownFaculty : report.faculty.trim().toUpperCase(Locale.ROOT);
             int[] row = totals.get(name);
             if (row == null) {
                 row = new int[3];
