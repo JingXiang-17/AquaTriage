@@ -21,6 +21,8 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.aquatriage.General_Module.CoreApp;
+import com.aquatriage.General_Module.auth.FirestoreRoleStore;
+import com.aquatriage.General_Module.model.Role;
 import com.aquatriage.R;
 import com.aquatriage.General_Module.model.User;
 import com.aquatriage.General_Module.storage.PrefsSessionStore;
@@ -29,10 +31,15 @@ import com.aquatriage.General_Module.util.UiUtil;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Profile screen: avatar upload, change password, log out. Name and email are
@@ -58,6 +65,7 @@ public class ProfileFragment extends Fragment {
     private View sectionPassword;
     private UserAdapter adminUsersAdapter;
     private TextView adminUsersMessage;
+    private ListenerRegistration adminUsersRegistration;
 
     /** Per-user avatar path (private app storage); survives sessions via prefs. */
     private ActivityResultLauncher<PickVisualMediaRequest> photoPicker;
@@ -109,9 +117,12 @@ public class ProfileFragment extends Fragment {
             adminUsersMessage = view.findViewById(R.id.admin_manage_users_message);
             RecyclerView users = view.findViewById(R.id.admin_manage_users_list);
             users.setLayoutManager(new LinearLayoutManager(requireContext()));
-            adminUsersAdapter = new UserAdapter(user.getId(), this::toggleManagedUserRole);
+            com.google.firebase.auth.FirebaseUser firebaseUser =
+                    FirebaseAuth.getInstance().getCurrentUser();
+            String currentUid = firebaseUser == null ? "" : firebaseUser.getUid();
+            adminUsersAdapter = new UserAdapter(currentUid, this::toggleManagedUserRole);
             users.setAdapter(adminUsersAdapter);
-            reloadManagedUsers();
+            observeManagedUsers();
         }
 
         // Photo upload: system photo picker (no storage permission needed),
@@ -400,31 +411,64 @@ public class ProfileFragment extends Fragment {
         requireActivity().finish();
     }
 
-    private void reloadManagedUsers() {
-        Background.run(this, () -> CoreApp.auth().listUsers(), (users, error) -> {
-            if (!isAdded() || getView() == null) return;
-            if (error != null) adminUsersMessage.setText(UiUtil.messageOf(error));
-            else if (adminUsersAdapter != null) {
-                adminUsersMessage.setText("");
-                adminUsersAdapter.setUsers(users);
-            }
-        });
+    private void observeManagedUsers() {
+        adminUsersMessage.setText(R.string.gm_admin_users_loading);
+        adminUsersRegistration = FirestoreRoleStore.observeUsers(
+                new FirestoreRoleStore.UsersListener() {
+                    @Override
+                    public void onUsersUpdated(@NonNull List<User> users) {
+                        if (!isAdded() || getView() == null || adminUsersMessage == null) return;
+                        if (adminUsersAdapter != null) adminUsersAdapter.setUsers(users);
+                        if (users.isEmpty()) {
+                            adminUsersMessage.setText(R.string.gm_admin_users_empty);
+                        } else {
+                            adminUsersMessage.setText("");
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception error) {
+                        if (!isAdded() || getView() == null || adminUsersMessage == null) return;
+                        android.util.Log.e("ProfileFragment",
+                                "Failed to load the Firestore user directory.", error);
+                        if (adminUsersAdapter != null) {
+                            adminUsersAdapter.setUsers(Collections.emptyList());
+                        }
+                        adminUsersMessage.setText(userDirectoryErrorMessage(error));
+                    }
+                });
+    }
+
+    private String userDirectoryErrorMessage(@NonNull Exception error) {
+        if (error instanceof FirebaseFirestoreException
+                && ((FirebaseFirestoreException) error).getCode()
+                == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+            return getString(R.string.gm_admin_users_permission_denied);
+        }
+        return UiUtil.messageOf(error);
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (adminUsersRegistration != null) {
+            adminUsersRegistration.remove();
+            adminUsersRegistration = null;
+        }
+        adminUsersAdapter = null;
+        adminUsersMessage = null;
+        super.onDestroyView();
     }
 
     private void toggleManagedUserRole(@NonNull User target) {
-        com.aquatriage.General_Module.model.Role next = target.isAdmin()
-                ? com.aquatriage.General_Module.model.Role.STUDENT
-                : com.aquatriage.General_Module.model.Role.ADMIN;
-        Background.run(this, () -> {
-            CoreApp.auth().setRole(target.getUsername(), next);
-            return CoreApp.auth().listUsers();
-        }, (users, error) -> {
-            if (!isAdded() || getView() == null) return;
-            if (error != null) adminUsersMessage.setText(UiUtil.messageOf(error));
-            else {
+        Role next = target.isAdmin() ? Role.STUDENT : Role.ADMIN;
+        FirestoreRoleStore.updateUserRole(target.getId(), next, error -> {
+            if (!isAdded() || getView() == null || adminUsersMessage == null) return;
+            if (error != null) {
+                android.util.Log.e("ProfileFragment", "Failed to update a Firestore user role.", error);
+                adminUsersMessage.setText(userDirectoryErrorMessage(error));
+            } else {
                 adminUsersMessage.setText(getString(R.string.gm_role_changed,
                         target.getUsername(), next.getLabel()));
-                adminUsersAdapter.setUsers(users);
             }
         });
     }

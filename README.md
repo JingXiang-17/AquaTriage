@@ -46,6 +46,13 @@ endpoint to the same Render service.
 - SQLite-backed authentication (`AuthService` + `SqliteUserRepository`):
   login, signup (always Student role), password reset, stay-logged-in sessions
   (`PrefsSessionStore`). A default admin is seeded (username `admin`).
+- Admin Manage Users reads and updates shared Firestore `users/{uid}` profiles,
+  rather than the phone-local SQLite directory. Legacy local-only accounts are
+  added to the shared directory when they next complete Firebase-backed sign-in.
+- For the demo, the seeded `admin@example.com` Firebase Auth identity is the
+  bootstrap admin in Firestore rules even if its profile role is `student`.
+  This fixed seed identity is demo-only; replace it with trusted role
+  provisioning before production.
 - **Google Sign-In (one-tap, done):** "Continue with Google" buttons on the
   login and signup screens (`GoogleSignInHelper` + `play-services-auth`).
   Firebase handles the account picker, token exchange and account creation;
@@ -239,8 +246,9 @@ endpoint to the same Render service.
   osmdroid Gradle dependencies.
 
 **pending:**
-- Credited points and Admin Stats still to be tested with a real admin
-  account (needs a Firestore `users` doc with role `admin` and a department).
+- Credited points and Admin Stats still to be tested with an admin account
+  (the demo seed is recognized by email; department-scoped actions still need
+  the matching `department` value in its Firestore profile).
 - Flood tags are stored on each phone (Module 5), so flood-tag points do not
   follow the user to another phone.
 - Other students on the leaderboard and the 8-week trend history are still
@@ -387,7 +395,7 @@ from Home's Flood Watch card, the Dashboard tab, and the admin Map tab.
 - **Admin queue**: Firestore-backed live queue (all reports, cross-device), approve (→ VERIFIED), reject (→ REJECTED with a mandatory reason shown to the student), status transitions, Rejected filter, per-side clear of rejected tickets (student clear and admin clear are independent flags).
 - **Flood tags**: admin verify tick per pending tag, admin-only note field surfaced as the 4th advice bullet, reporting card hidden for admins.
 - **Shimmer loading**: `ShimmerRowView` skeleton with left-to-right sweep on Queue, My Reports and Home recent reports while Firestore listeners load.
-- **Login polish**: spinner + fade on LOG IN during authentication; login self-heals a missing `users/{uid}` profile; logout also signs out Firebase.
+- **Login polish**: spinner + fade on LOG IN during authentication; reporter login self-heals a missing `users/{uid}` profile while the built-in demo admin is not created as a student; logout also signs out Firebase.
 - **Session persistence**: role and department stored on successful login; cold starts restore straight into the correct shell (Firebase session persists for real accounts).
 - **Fires tore rules** (`server/firestore.rules`): `users/{uid}` profiles, report status transitions, withdraw deletes — deploy with `firebase deploy --only firestore:rules`.
 

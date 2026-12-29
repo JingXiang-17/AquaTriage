@@ -87,7 +87,12 @@ public class LoginActivity extends AppCompatActivity {
             UiUtil.success(tvMessage, notice);
         }
         if (resumeAccount) {
-            routeByFirestoreRole();
+            com.aquatriage.General_Module.model.User restoredUser = auth.getCurrentUser();
+            if (restoredUser != null && restoredUser.isAdmin()) {
+                routeLegacyAdminFromProfile();
+            } else {
+                routeByFirestoreRole();
+            }
         }
     }
 
@@ -204,43 +209,42 @@ public class LoginActivity extends AppCompatActivity {
                 FirestoreRoleStore.signInOrCreateAdminIdentity(localUser.getEmail(), password, callback);
             } else {
                 FirestoreRoleStore.signInOrMigrate(
-                        localUser.getEmail(), password, localUser.getFullName(), callback);
+                        localUser.getEmail(), password, localUser.getFullName(),
+                        localUser.getUsername(), callback);
             }
         });
     }
 
-    /** Keeps the built-in local Admin usable if its old Firebase email credential is absent. */
+    /** A local admin must authenticate with Firebase before accessing cloud-backed admin tools. */
     private void continueLegacyAdminLogin() {
         if (isFinishing() || isDestroyed()) return;
-        com.google.firebase.auth.FirebaseAuth auth =
-                com.google.firebase.auth.FirebaseAuth.getInstance();
-        auth.signOut();
-        auth.signInAnonymously()
-                .addOnSuccessListener(result -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    routeLegacyAdminFromProfile();
-                })
-                .addOnFailureListener(error -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    // Local admin sign-in still opens the Admin shell. Firebase Console
-                    // provisioning is needed for the department-scoped cloud queue/actions.
-                    routeLegacyAdmin("");
-                });
+        failAdminLogin(getString(R.string.gm_admin_firebase_auth_required));
     }
 
-    /** Uses the Firestore department if this UID is already provisioned as an admin. */
+    /** Requires the remote profile to confirm admin privileges before opening the shell. */
     private void routeLegacyAdminFromProfile() {
-        FirestoreRoleStore.readCurrentProfile(new FirestoreRoleStore.ProfileCallback() {
+        setLoginBusy(true);
+        FirestoreRoleStore.readCurrentAdminProfile(new FirestoreRoleStore.ProfileCallback() {
             @Override public void onSuccess(@NonNull String role, @Nullable String department) {
                 if (isFinishing() || isDestroyed()) return;
-                routeLegacyAdmin("admin".equals(role) && department != null ? department.trim() : "");
+                routeLegacyAdmin(department == null ? "" : department.trim());
             }
 
             @Override public void onFailure(@NonNull Exception error) {
                 if (isFinishing() || isDestroyed()) return;
-                routeLegacyAdmin("");
+                String message = error instanceof IllegalStateException
+                        ? getString(R.string.gm_admin_profile_not_provisioned)
+                        : UiUtil.messageOf(error);
+                failAdminLogin(message);
             }
         });
+    }
+
+    private void failAdminLogin(@NonNull String message) {
+        CoreApp.auth().logout();
+        FirestoreRoleStore.signOut();
+        setLoginBusy(false);
+        UiUtil.error(tvMessage, message);
     }
 
     private void routeLegacyAdmin(@NonNull String department) {
@@ -272,6 +276,8 @@ public class LoginActivity extends AppCompatActivity {
                         if (authError != null) {
                             FirestoreRoleStore.signOut();
                             UiUtil.error(tvMessage, UiUtil.messageOf(authError));
+                        } else if (user.isAdmin()) {
+                            routeLegacyAdminFromProfile();
                         } else if (newLocalAccount) {
                             com.google.firebase.auth.FirebaseUser firebaseUser =
                                     com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
@@ -282,6 +288,7 @@ public class LoginActivity extends AppCompatActivity {
                             }
                             FirestoreRoleStore.createReporterProfile(firebaseUser,
                                     account.getDisplayName() == null ? account.getEmail() : account.getDisplayName(),
+                                    user.getUsername(),
                                     profileError -> {
                                         if (isFinishing() || isDestroyed()) return;
                                         if (profileError != null) {

@@ -102,7 +102,7 @@
                 android:layout_marginTop="@dimen/space_4"
                 android:textColor="@color/m3_aqua_slate"
                 android:textSize="@dimen/text_caption"
-                tools:text="â‰ˆ 1,200 L/day" />
+                tools:text="≈ 1,200 L/day" />
         </LinearLayout>
 
     </LinearLayout>

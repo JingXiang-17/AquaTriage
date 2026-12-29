@@ -186,12 +186,14 @@ public class SignupActivity extends AppCompatActivity {
                     if (error != null) {
                         routeError(UiUtil.messageOf(error));
                     } else {
-                        FirestoreRoleStore.signInOrMigrate(user.getEmail(), password, fullName,
+                        FirestoreRoleStore.signInOrMigrate(
+                                user.getEmail(), password, fullName, user.getUsername(),
                                 new FirestoreRoleStore.AuthCallback() {
                                     @Override public void onSuccess(
                                             @NonNull com.google.firebase.auth.FirebaseUser firebaseUser,
                                             boolean newlyCreated) {
-                                        FirestoreRoleStore.createReporterProfile(firebaseUser, fullName, profileError -> {
+                                        FirestoreRoleStore.createReporterProfile(
+                                                firebaseUser, fullName, user.getUsername(), profileError -> {
                                             if (isFinishing() || isDestroyed()) return;
                                             if (profileError != null) {
                                                 finishSignupWithError(profileError);
@@ -241,7 +243,8 @@ public class SignupActivity extends AppCompatActivity {
                                 finishSignupWithError(new IllegalStateException("Google account is not signed in."));
                                 return;
                             }
-                            FirestoreRoleStore.createReporterProfile(firebaseUser, user.getFullName(), profileError -> {
+                            FirestoreRoleStore.createReporterProfile(
+                                    firebaseUser, user.getFullName(), user.getUsername(), profileError -> {
                                 if (isFinishing() || isDestroyed()) return;
                                 if (profileError != null) {
                                     finishSignupWithError(profileError);

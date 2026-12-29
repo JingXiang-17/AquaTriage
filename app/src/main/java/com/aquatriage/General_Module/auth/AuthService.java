@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
  */
 public class AuthService {
     public static final String DEFAULT_ADMIN_USERNAME = "admin";
+    public static final String DEFAULT_ADMIN_EMAIL = "admin@example.com";
     public static final String DEFAULT_ADMIN_PASSWORD = "Admin@1234";
 
     private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9_]{3,20}$");
@@ -35,7 +36,7 @@ public class AuthService {
     /** Creates a first admin account when the store is empty, so you can always log in. */
     public synchronized void ensureDefaultAdmin() {
         if (repo.findAll().isEmpty()) {
-            repo.save(User.create(DEFAULT_ADMIN_USERNAME, "admin@example.com", "Administrator",
+            repo.save(User.create(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_EMAIL, "Administrator",
                     Role.ADMIN, PasswordHasher.hash(DEFAULT_ADMIN_PASSWORD)));
         }
     }

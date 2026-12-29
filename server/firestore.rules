@@ -9,9 +9,21 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(uid));
     }
 
-    function isAdminForDepartment(department) {
+    // Demo bootstrap only. Replace with trusted role provisioning before production.
+    function isSeedAdmin() {
       return signedIn()
-        && userDoc(request.auth.uid).data.role == 'admin'
+        && request.auth.token.get('email', '') == 'admin@example.com';
+    }
+
+    function isAdmin() {
+      return isSeedAdmin()
+        || (signedIn()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && userDoc(request.auth.uid).data.role == 'admin');
+    }
+
+    function isAdminForDepartment(department) {
+      return isAdmin()
         && userDoc(request.auth.uid).data.department is string
         && userDoc(request.auth.uid).data.department == department;
     }
@@ -80,7 +92,7 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       // Self-registration can create reporter accounts only. Admin promotion and department
       // assignment are performed by a trusted administrator in Firebase Console/Admin SDK.
       allow create: if signedIn()
@@ -88,7 +100,12 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.role in ['student', 'staff']
         && request.resource.data.department == '';
-      allow update, delete: if false;
+      // An authenticated admin may change another account's role, but not its identity fields.
+      allow update: if isAdmin()
+        && request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+        && request.resource.data.role in ['student', 'staff', 'admin'];
+      allow delete: if false;
     }
 
     match /reports/{reportId} {

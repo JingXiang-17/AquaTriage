@@ -411,6 +411,6 @@ public class DefectReport {
         if (estimatedLitresPerDay <= 0d) {
             return "0 L/day (Operational fault, no water loss)";
         }
-        return String.format(Locale.US, "â‰ˆ %,.0f L/day", estimatedLitresPerDay);
+        return String.format(Locale.US, "≈ %,.0f L/day", estimatedLitresPerDay);
     }
 }

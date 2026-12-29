@@ -48,6 +48,6 @@ public class TicketLifecycleTest {
         assertEquals("0 L/day (Operational fault, no water loss)", report.getFormattedWaterLoss());
 
         report.setEstimatedLitresPerDay(1200d);
-        assertEquals("â‰ˆ 1,200 L/day", report.getFormattedWaterLoss());
+        assertEquals("≈ 1,200 L/day", report.getFormattedWaterLoss());
     }
 }
