@@ -15,7 +15,7 @@
         <View android:layout_width="match_parent" android:layout_height="200dp"
             android:background="@drawable/bg_camera_framing_guide" />
         <TextView android:id="@+id/record_timer" android:layout_width="wrap_content" android:layout_height="48dp"
-            android:layout_marginTop="24dp" android:gravity="center" android:text="00:00 / 00:10"
+            android:layout_marginTop="24dp" android:gravity="center" android:text="@string/record_timer_initial"
             android:textColor="@color/white" android:textSize="16sp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/record_button"
             android:layout_width="match_parent" android:layout_height="72dp" android:layout_marginTop="8dp"

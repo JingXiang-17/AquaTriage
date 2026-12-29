@@ -51,28 +51,28 @@
 
     <style name="Text.Gm" parent="" />
     <style name="Text.Gm.Title">
-        <item name="android:textSize">26sp</item>
+        <item name="android:textSize">24sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/gm_text</item>
     </style>
 
     <style name="Text.Gm.Heading">
-        <item name="android:textSize">18sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/gm_text</item>
     </style>
 
     <style name="Text.Gm.Body">
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">16sp</item>
         <item name="android:textColor">@color/gm_text</item>
     </style>
 
     <style name="Text.Gm.Muted">
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/gm_muted</item>
     </style>
 
     <style name="Text.Gm.Message">
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">12sp</item>
     </style>
 </resources>

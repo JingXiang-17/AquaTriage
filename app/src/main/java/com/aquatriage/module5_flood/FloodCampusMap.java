@@ -69,12 +69,6 @@ final class FloodCampusMap {
         mapView.getController().setZoom(15.5);
         mapView.getController().setCenter(new GeoPoint(CAMPUS_LAT, CAMPUS_LNG));
 
-        // Let the map handle drags instead of the scrolling page
-        mapView.setOnTouchListener((v, event) -> {
-            v.getParent().requestDisallowInterceptTouchEvent(true);
-            return false;
-        });
-
         // Fresh render: drop every overlay from the previous pass so circles and
         // pins never stack up on repeated renders (stacked fills read darker)
         mapView.getOverlays().clear();
@@ -126,11 +120,6 @@ final class FloodCampusMap {
         // Fresh render: drop overlays from the previous pass
         mapView.getOverlays().clear();
         mapView.invalidate();
-
-        mapView.setOnTouchListener((v, event) -> {
-            v.getParent().requestDisallowInterceptTouchEvent(true);
-            return false;
-        });
 
         Context context = mapView.getContext();
         FloodForecast forecast = forecasts.get(zone.id);

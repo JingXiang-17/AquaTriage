@@ -37,7 +37,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:textColor="@color/aqua_charcoal"
-                android:textSize="14sp" />
+                android:textSize="@dimen/text_caption" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

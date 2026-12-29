@@ -46,18 +46,19 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="-0.02"
-                android:text="Spot a "
+                android:paddingEnd="8dp"
+                android:text="@string/gm_home_headline_spot"
                 android:textColor="@color/gm_primary"
-                android:textSize="40sp"
+                android:textSize="@dimen/text_display"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="-0.02"
-                android:text="Leak."
+                android:text="@string/gm_home_headline_leak"
                 android:textColor="@color/gm_focus"
-                android:textSize="40sp"
+                android:textSize="@dimen/text_display"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -66,9 +67,9 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="24dp"
             android:layout_marginEnd="24dp"
-            android:text="Report It."
+            android:text="@string/gm_home_headline_report"
             android:textColor="@color/gm_primary"
-            android:textSize="40sp"
+            android:textSize="@dimen/text_display"
             android:textStyle="bold" />
 
         <!-- One autosizing TextView for the whole line: colored spans keep
@@ -83,7 +84,7 @@
             android:letterSpacing="-0.02"
             android:maxLines="1"
             android:textStyle="bold"
-            android:textSize="40sp"
+            android:textSize="@dimen/text_display"
             app:autoSizeMaxTextSize="40sp"
             app:autoSizeMinTextSize="24sp"
             app:autoSizeTextType="uniform" />

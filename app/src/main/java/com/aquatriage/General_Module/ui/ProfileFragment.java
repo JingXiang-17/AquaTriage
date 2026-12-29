@@ -38,6 +38,7 @@ import com.aquatriage.module4_gamification.GamificationLeaderboardStore;
 import com.aquatriage.module4_gamification.GamificationScore;
 import com.aquatriage.module4_gamification.LeaderboardAdapter;
 import com.aquatriage.module4_gamification.LeaderboardEntry;
+import com.aquatriage.module4_gamification.LeaderboardPreview;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -69,12 +70,17 @@ public class ProfileFragment extends Fragment {
     private MaterialButton btnUpdate;
     private View sectionPassword;
     private UserAdapter adminUsersAdapter;
+    private MaterialButton adminUsersSeeAll;
     private TextView adminUsersMessage;
     private ListenerRegistration adminUsersRegistration;
     private LeaderboardAdapter adminLeaderboardAdapter;
+    private MaterialButton adminLeaderboardSeeAll;
     private TextView adminLeaderboardMessage;
+    private List<User> adminUsers = Collections.emptyList();
     private ListenerRegistration adminLeaderboardRegistration;
     private List<GamificationScore> adminScores = Collections.emptyList();
+    private boolean showAllAdminUsers;
+    private boolean showAllAdminLeaderboard;
 
     /** Per-user avatar path (private app storage); survives sessions via prefs. */
     private ActivityResultLauncher<PickVisualMediaRequest> photoPicker;
@@ -127,6 +133,11 @@ public class ProfileFragment extends Fragment {
             if (leaderboardSection != null) {
                 leaderboardSection.setVisibility(View.VISIBLE);
                 adminLeaderboardMessage = view.findViewById(R.id.admin_leaderboard_message);
+                adminLeaderboardSeeAll = view.findViewById(R.id.admin_leaderboard_see_all);
+                adminLeaderboardSeeAll.setOnClickListener(v -> {
+                    showAllAdminLeaderboard = !showAllAdminLeaderboard;
+                    renderAdminLeaderboard();
+                });
                 RecyclerView leaderboard = view.findViewById(R.id.admin_leaderboard_list);
                 leaderboard.setLayoutManager(new LinearLayoutManager(requireContext()));
                 adminLeaderboardAdapter =
@@ -135,6 +146,11 @@ public class ProfileFragment extends Fragment {
                 observeAdminLeaderboard();
             }
             adminUsersMessage = view.findViewById(R.id.admin_manage_users_message);
+            adminUsersSeeAll = view.findViewById(R.id.admin_manage_users_see_all);
+            adminUsersSeeAll.setOnClickListener(v -> {
+                showAllAdminUsers = !showAllAdminUsers;
+                renderManagedUsers();
+            });
             RecyclerView users = view.findViewById(R.id.admin_manage_users_list);
             users.setLayoutManager(new LinearLayoutManager(requireContext()));
             com.google.firebase.auth.FirebaseUser firebaseUser =
@@ -438,7 +454,8 @@ public class ProfileFragment extends Fragment {
                     @Override
                     public void onUsersUpdated(@NonNull List<User> users) {
                         if (!isAdded() || getView() == null || adminUsersMessage == null) return;
-                        if (adminUsersAdapter != null) adminUsersAdapter.setUsers(users);
+                        adminUsers = new ArrayList<>(users);
+                        renderManagedUsers();
                         GamificationLeaderboardStore.ensureEntriesForUsers(users, error -> {
                             if (!isAdded() || getView() == null
                                     || adminLeaderboardMessage == null) return;
@@ -459,12 +476,21 @@ public class ProfileFragment extends Fragment {
                         if (!isAdded() || getView() == null || adminUsersMessage == null) return;
                         android.util.Log.e("ProfileFragment",
                                 "Failed to load the Firestore user directory.", error);
-                        if (adminUsersAdapter != null) {
-                            adminUsersAdapter.setUsers(Collections.emptyList());
-                        }
+                        adminUsers = Collections.emptyList();
+                        renderManagedUsers();
                         adminUsersMessage.setText(userDirectoryErrorMessage(error));
                     }
                 });
+    }
+
+    private void renderManagedUsers() {
+        if (adminUsersAdapter == null || adminUsersSeeAll == null) return;
+        int visibleCount = showAllAdminUsers
+                ? adminUsers.size() : Math.min(5, adminUsers.size());
+        adminUsersAdapter.setUsers(adminUsers.subList(0, visibleCount));
+        adminUsersSeeAll.setVisibility(adminUsers.size() > 5 ? View.VISIBLE : View.GONE);
+        adminUsersSeeAll.setText(showAllAdminUsers
+                ? R.string.gm_show_less : R.string.gm_see_all);
     }
 
     private void observeAdminLeaderboard() {
@@ -478,12 +504,7 @@ public class ProfileFragment extends Fragment {
                         if (!isAdded() || getView() == null
                                 || adminLeaderboardMessage == null) return;
                         adminScores = new ArrayList<>(scores);
-                        String currentUid = currentFirebaseUid();
-                        if (adminLeaderboardAdapter != null) {
-                            adminLeaderboardAdapter.setEntries(
-                                    GamificationLeaderboardStore.toLeaderboardEntries(
-                                            requireContext(), adminScores, currentUid));
-                        }
+                        renderAdminLeaderboard();
                         if (scores.isEmpty()) {
                             adminLeaderboardMessage.setText(
                                     R.string.gm_admin_leaderboard_empty);
@@ -499,13 +520,24 @@ public class ProfileFragment extends Fragment {
                         android.util.Log.e("ProfileFragment",
                                 "Failed to load the gamification leaderboard.", error);
                         adminScores = Collections.emptyList();
-                        if (adminLeaderboardAdapter != null) {
-                            adminLeaderboardAdapter.setEntries(Collections.emptyList());
-                        }
+                        renderAdminLeaderboard();
                         adminLeaderboardMessage.setText(
                                 R.string.gm_admin_leaderboard_error);
                     }
                 });
+    }
+
+    private void renderAdminLeaderboard() {
+        if (adminLeaderboardAdapter == null || adminLeaderboardSeeAll == null
+                || !isAdded()) return;
+        List<LeaderboardEntry> entries =
+                GamificationLeaderboardStore.toLeaderboardEntries(
+                        requireContext(), adminScores, currentFirebaseUid());
+        adminLeaderboardAdapter.setEntries(showAllAdminLeaderboard
+                ? entries : LeaderboardPreview.topFive(entries));
+        adminLeaderboardSeeAll.setVisibility(entries.size() > 5 ? View.VISIBLE : View.GONE);
+        adminLeaderboardSeeAll.setText(showAllAdminLeaderboard
+                ? R.string.gm_show_less : R.string.gm_see_all);
     }
 
     @Nullable
@@ -535,10 +567,15 @@ public class ProfileFragment extends Fragment {
             adminLeaderboardRegistration = null;
         }
         adminUsersAdapter = null;
+        adminUsersSeeAll = null;
         adminUsersMessage = null;
         adminLeaderboardAdapter = null;
+        adminLeaderboardSeeAll = null;
         adminLeaderboardMessage = null;
+        adminUsers = Collections.emptyList();
         adminScores = Collections.emptyList();
+        showAllAdminUsers = false;
+        showAllAdminLeaderboard = false;
         super.onDestroyView();
     }
 

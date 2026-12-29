@@ -87,6 +87,9 @@ public class ReportingActivity extends AppCompatActivity {
                         || fragment instanceof MediaPreviewFragment ? android.view.View.GONE : android.view.View.VISIBLE);
         androidx.fragment.app.FragmentTransaction transaction = getSupportFragmentManager()
                 .beginTransaction().replace(R.id.reporting_fragment_container, fragment);
+        transaction.setCustomAnimations(
+                R.anim.fade_through_enter, R.anim.fade_through_exit,
+                R.anim.fade_through_enter, R.anim.fade_through_exit);
         if (addToBackStack) transaction.addToBackStack(null);
         transaction.commit();
     }

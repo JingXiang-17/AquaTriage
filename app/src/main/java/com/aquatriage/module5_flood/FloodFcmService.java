@@ -67,7 +67,14 @@ public class FloodFcmService extends FirebaseMessagingService {
         // server once accounts are wired to Firebase Auth.
     }
 
-    private void postNotification(String zoneId, String title, String body) {
+    private boolean postNotification(String zoneId, String title, String body) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(
+                this, android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            Log.w(TAG, "Flood alert received but not shown because notification permission is denied.");
+            return false;
+        }
         ensureChannel();
         Intent intent = new Intent(this, FloodZoneDetailActivity.class);
         if (zoneId != null) {
@@ -89,6 +96,7 @@ public class FloodFcmService extends FirebaseMessagingService {
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent);
         NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, builder.build());
+        return true;
     }
 
     /** Same high-importance channel as the local dispatcher (skill R8.1). */

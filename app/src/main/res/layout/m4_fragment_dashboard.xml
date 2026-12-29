@@ -37,7 +37,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
             android:textColor="@color/aqua_charcoal"
-            android:textSize="13sp"
+            android:textSize="@dimen/text_caption"
             android:textStyle="italic" />
 
         <!-- Flood Watch entry (module 5 add-on, DESIGN.md §14.9) -->
@@ -71,7 +71,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/dashboard_kpi_lost_label"
                     android:textColor="@color/aqua_amber_ink"
-                    android:textSize="14sp" />
+                    android:textSize="@dimen/text_caption" />
 
                 <TextView
                     android:id="@+id/m4_dashboard_lost_value"
@@ -79,7 +79,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:textColor="@color/aqua_amber_ink"
-                    android:textSize="40sp"
+                    android:textSize="@dimen/text_display"
                     android:textStyle="bold" />
 
                 <TextView
@@ -120,7 +120,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/dashboard_kpi_saved_label"
                         android:textColor="@color/aqua_navy"
-                        android:textSize="14sp" />
+                        android:textSize="@dimen/text_caption" />
 
                     <TextView
                         android:id="@+id/m4_dashboard_saved_value"
@@ -155,7 +155,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/dashboard_kpi_active_label"
                         android:textColor="@color/aqua_charcoal"
-                        android:textSize="14sp" />
+                        android:textSize="@dimen/text_caption" />
 
                     <TextView
                         android:id="@+id/m4_dashboard_active_value"
@@ -241,7 +241,7 @@
                     android:textColor="@color/aqua_charcoal"
                     android:textSize="12sp" />
 
-                <org.osmdroid.views.MapView
+                <com.aquatriage.General_Module.ui.AccessibleMapView
                     android:id="@+id/m4_dashboard_map"
                     android:layout_width="match_parent"
                     android:layout_height="280dp"
@@ -265,7 +265,7 @@
             android:layout_marginBottom="16dp"
             android:text="@string/dashboard_breakdown_caption"
             android:textColor="@color/aqua_charcoal"
-            android:textSize="14sp" />
+            android:textSize="@dimen/text_caption" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/m4_dashboard_breakdown"

@@ -83,7 +83,7 @@ public final class QueueSkeletonCardView extends MaterialCardView {
     }
 
     private void updateAnimation() {
-        if (isShown()) {
+        if (isShown() && ValueAnimator.areAnimatorsEnabled()) {
             startAnimation();
         } else {
             stopAnimation();

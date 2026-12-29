@@ -92,6 +92,14 @@ final class FloodAlertDispatcher {
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent);
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.util.Log.w("FloodAlertDispatcher",
+                    "Flood alert not posted because notification permission is denied.");
+            return 0;
+        }
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
 
         long dispatchedAt = System.currentTimeMillis();

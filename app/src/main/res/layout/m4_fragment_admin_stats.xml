@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
             android:textColor="@color/aqua_charcoal"
-            android:textSize="13sp"
+            android:textSize="@dimen/text_caption"
             android:textStyle="italic" />
 
         <!-- Total water lost (amber = warning) -->
@@ -59,7 +59,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/dashboard_kpi_lost_label"
                     android:textColor="@color/aqua_amber_ink"
-                    android:textSize="14sp" />
+                    android:textSize="@dimen/text_caption" />
 
                 <TextView
                     android:id="@+id/m4_admin_lost_value"
@@ -67,7 +67,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:textColor="@color/aqua_amber_ink"
-                    android:textSize="40sp"
+                    android:textSize="@dimen/text_display"
                     android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -100,7 +100,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/dashboard_kpi_saved_label"
                         android:textColor="@color/aqua_navy"
-                        android:textSize="14sp" />
+                        android:textSize="@dimen/text_caption" />
 
                     <TextView
                         android:id="@+id/m4_admin_saved_value"
@@ -135,7 +135,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/admin_stats_turnaround_label"
                         android:textColor="@color/aqua_charcoal"
-                        android:textSize="14sp" />
+                        android:textSize="@dimen/text_caption" />
 
                     <TextView
                         android:id="@+id/m4_admin_turnaround_value"
@@ -165,7 +165,7 @@
             android:layout_marginBottom="16dp"
             android:text="@string/admin_stats_leaderboard_caption"
             android:textColor="@color/aqua_charcoal"
-            android:textSize="14sp" />
+            android:textSize="@dimen/text_caption" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/m4_admin_leaderboard"

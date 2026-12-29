@@ -49,7 +49,7 @@
                     android:layout_height="112dp"
                     android:gravity="center"
                     android:textColor="@color/gm_white"
-                    android:textSize="44sp"
+                    android:textSize="@dimen/text_display"
                     android:textStyle="bold" />
             </FrameLayout>
 
@@ -318,13 +318,36 @@
             android:paddingEnd="@dimen/space_16"
             android:visibility="gone">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/gm_admin_leaderboard_title"
-                android:textColor="@color/aqua_navy"
-                android:textSize="@dimen/text_section"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/gm_admin_leaderboard_title"
+                    android:textColor="@color/aqua_navy"
+                    android:textSize="@dimen/text_section"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/admin_leaderboard_see_all"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="@dimen/space_8"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
+                    android:paddingStart="@dimen/space_8"
+                    android:paddingEnd="@dimen/space_8"
+                    android:text="@string/gm_see_all"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_caption"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <TextView
                 android:layout_width="match_parent"
@@ -359,13 +382,36 @@
             android:paddingStart="@dimen/space_16"
             android:paddingEnd="@dimen/space_16"
             android:visibility="gone">
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/gm_manage_users"
-                android:textColor="@color/aqua_navy"
-                android:textSize="@dimen/text_section"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/gm_manage_users"
+                    android:textColor="@color/aqua_navy"
+                    android:textSize="@dimen/text_section"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/admin_manage_users_see_all"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="@dimen/space_8"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
+                    android:paddingStart="@dimen/space_8"
+                    android:paddingEnd="@dimen/space_8"
+                    android:text="@string/gm_see_all"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_caption"
+                    android:visibility="gone" />
+            </LinearLayout>
             <TextView
                 android:id="@+id/admin_manage_users_message"
                 android:layout_width="match_parent"

@@ -579,8 +579,11 @@ public class RewardsFragment extends Fragment {
             leaderboardAdapter.setEntries(Collections.emptyList());
             leaderboardMessage.setText(R.string.rewards_leaderboard_empty);
         } else {
-            leaderboardAdapter.setEntries(GamificationLeaderboardStore.toLeaderboardEntries(
-                    requireContext(), leaderboardScores, FirebaseSession.currentUid()));
+            List<LeaderboardEntry> entries =
+                    GamificationLeaderboardStore.toLeaderboardEntries(
+                            requireContext(), leaderboardScores, FirebaseSession.currentUid());
+            leaderboardAdapter.setEntries(
+                    LeaderboardPreview.topFiveAndCurrentUser(entries));
             leaderboardMessage.setText("");
         }
     }

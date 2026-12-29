@@ -263,7 +263,7 @@
                         android:textSize="@dimen/text_body"
                         android:textStyle="bold" />
 
-                    <org.osmdroid.views.MapView
+                    <com.aquatriage.General_Module.ui.AccessibleMapView
                         android:id="@+id/m5_campus_map"
                         android:layout_width="match_parent"
                         android:layout_height="280dp"

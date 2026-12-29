@@ -124,6 +124,9 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         currentModuleId = module.id;
         setTitle(module.title);
         getSupportFragmentManager().beginTransaction()
+                .setCustomAnimations(
+                        R.anim.fade_through_enter, R.anim.fade_through_exit,
+                        R.anim.fade_through_enter, R.anim.fade_through_exit)
                 .replace(R.id.fragment_container, module.factory.get(), module.id)
                 .commit();
     }

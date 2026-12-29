@@ -8,7 +8,8 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:layout_marginTop="24dp">
         <ImageView android:id="@+id/preview_photo" android:layout_width="match_parent"
-            android:layout_height="match_parent" android:scaleType="centerCrop" android:visibility="gone" />
+            android:layout_height="match_parent" android:scaleType="centerCrop"
+            android:contentDescription="@string/captured_media_preview" android:visibility="gone" />
         <VideoView android:id="@+id/preview_video" android:layout_width="match_parent"
             android:layout_height="match_parent" android:visibility="gone" />
     </FrameLayout>

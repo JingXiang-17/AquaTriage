@@ -12,6 +12,7 @@ import android.util.AttributeSet;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.ViewConfiguration;
 
 import androidx.annotation.Nullable;
 
@@ -33,6 +34,10 @@ public class RoundCropView extends android.view.View {
 
     private final ScaleGestureDetector scaleDetector;
     private final GestureDetector dragDetector;
+    private final int touchSlop;
+    private float touchDownX;
+    private float touchDownY;
+    private boolean touchMoved;
     private boolean laidOut;
 
     public RoundCropView(Context context) {
@@ -41,6 +46,8 @@ public class RoundCropView extends android.view.View {
 
     public RoundCropView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
+        setClickable(true);
+        touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         maskPaint.setColor(0xB3000000); // dimmed outside the circle
         maskPaint.setStyle(Paint.Style.FILL);
         circlePaint.setStyle(Paint.Style.STROKE);
@@ -74,6 +81,12 @@ public class RoundCropView extends android.view.View {
                         return true;
                     }
                 });
+    }
+
+    @Override
+    public boolean performClick() {
+                super.performClick();
+                return true;
     }
 
     /** Loads an image file fitted to the view, centred. */
@@ -162,9 +175,30 @@ public class RoundCropView extends android.view.View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            touchDownX = event.getX();
+            touchDownY = event.getY();
+            touchMoved = false;
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            float deltaX = event.getX() - touchDownX;
+            float deltaY = event.getY() - touchDownY;
+            touchMoved |= deltaX * deltaX + deltaY * deltaY > touchSlop * touchSlop;
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            touchMoved = true;
+        }
+        boolean isClick = action == MotionEvent.ACTION_UP
+                && !touchMoved && !scaleDetector.isInProgress();
         boolean scaled = scaleDetector.onTouchEvent(event);
         boolean dragged = dragDetector.onTouchEvent(event);
-        return scaled || dragged || super.onTouchEvent(event);
+        boolean handledByView = super.onTouchEvent(event);
+        if (isClick && !handledByView) {
+            performClick();
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            touchMoved = false;
+        }
+        return isClick || scaled || dragged || handledByView;
     }
 
     @Override

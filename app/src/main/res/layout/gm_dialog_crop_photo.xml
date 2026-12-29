@@ -10,7 +10,8 @@
     <com.aquatriage.General_Module.ui.RoundCropView
         android:id="@+id/round_crop_view"
         android:layout_width="match_parent"
-        android:layout_height="320dp" />
+        android:layout_height="320dp"
+        android:contentDescription="@string/gm_crop_hint" />
 
     <TextView
         android:layout_width="match_parent"

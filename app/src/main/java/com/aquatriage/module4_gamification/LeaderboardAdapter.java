@@ -49,7 +49,7 @@ public class LeaderboardAdapter extends RecyclerView.Adapter<LeaderboardAdapter.
     public void onBindViewHolder(@NonNull EntryViewHolder holder, int position) {
         LeaderboardEntry entry = entries.get(position);
         Context context = holder.itemView.getContext();
-        int rank = position + 1; // list is pre-sorted
+        int rank = entry.getRank() > 0 ? entry.getRank() : position + 1;
 
         holder.rank.setText(String.valueOf(rank));
         holder.name.setText(entry.getName());

@@ -45,6 +45,8 @@ import retrofit2.Response;
 public class AiProcessingFragment extends Fragment {
     private static final java.util.concurrent.ExecutorService PENDING_DB_EXECUTOR =
             java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final java.util.concurrent.ExecutorService TRIAGE_PREPARATION_EXECUTOR =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private static volatile PendingDb pendingDb;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -53,6 +55,7 @@ public class AiProcessingFragment extends Fragment {
     private Runnable timeout;
     private TextView status;
     private View fallback;
+    private int viewGeneration;
 
     public AiProcessingFragment() { super(R.layout.fragment_ai_processing); }
 
@@ -95,6 +98,9 @@ public class AiProcessingFragment extends Fragment {
     }
 
     private void startTriage() {
+        if (triageInFlight) {
+            return;
+        }
         status.setText(R.string.ai_stage_reading);
         handler.postDelayed(() -> status.setText(R.string.ai_stage_fault), 2500);
         handler.postDelayed(() -> status.setText(R.string.ai_stage_loss), 5000);
@@ -114,60 +120,103 @@ public class AiProcessingFragment extends Fragment {
             showVerificationFallback();
             return;
         }
-        try {
+        triageInFlight = true;
         Uri photoUri = flow.getPhotoUri();
-        File uploadPhoto = compressedPhoto(photo);
-        MultipartBody.Part photoPart = part("doorSign", uploadPhoto, "image/jpeg");
-        MultipartBody.Part videoPart = part("faultVideo", video, "video/mp4");
-        android.util.Log.d("AI_DEBUG", "Starting triage request: photo=" + uploadPhoto.getName()
-                + ", mime=image/jpeg, bytes=" + uploadPhoto.length()
-                + " (original " + photo.length() + ")"
-                + ", video=" + video.getName() + ", bytes=" + video.length());
+        String imageType = imageMimeType(photoUri);
         double lat = flow.getLocation() == null ? 0 : flow.getLocation().getLatitude();
         double lng = flow.getLocation() == null ? 0 : flow.getLocation().getLongitude();
-        call = AiApiService.create(requireContext()).triage(photoPart, videoPart, text(String.valueOf(lat)), text(String.valueOf(lng)));
-        triageInFlight = true;
-        call.enqueue(new Callback<AiDetectionResult>() {
-            @Override public void onResponse(@NonNull Call<AiDetectionResult> c, @NonNull Response<AiDetectionResult> response) {
-                cancelTimeout();
-                triageInFlight = false;
-                if (!isAdded()) return;
-                if (response.isSuccessful() && response.body() != null) {
-                    AiDetectionResult result = response.body();
-                    result.applyOperationalFaultDefault();
-                    flow.setResult(result);
-                    flow.setFaculty(result.faculty == null ? "" : result.faculty);
-                    flow.setBuilding(result.building == null ? "" : result.building);
-                    flow.setRoom(result.room == null ? "" : result.room);
-                    flow.setCategory(result.category == null ? "" : result.category);
-                    flow.setFlowClass(result.flowClass == null ? "" : result.flowClass);
-                    flow.setDepartment(result.receivingDepartment == null ? "" : result.receivingDepartment);
-                    flow.setDescription(result.description == null ? "" : result.description);
-                    flow.setLocationId(result.locationId);
-                    handleAiResult(result);
-                } else {
-                    // Raw JSON is logged by AiApiService's non-consuming OkHttp peekBody interceptor.
-                    android.util.Log.e("AI_DEBUG", "AI proxy returned HTTP " + response.code()
-                            + " " + response.message());
-                    status.setText(R.string.ai_service_error);
-                    showVerificationFallback();
+        Context appContext = requireContext().getApplicationContext();
+        File cacheDir = appContext.getCacheDir();
+        int generation = viewGeneration;
+        TRIAGE_PREPARATION_EXECUTOR.execute(() -> {
+            MultipartBody.Part photoPart;
+            MultipartBody.Part videoPart;
+            File uploadPhoto;
+            String uploadMimeType;
+            try {
+                uploadPhoto = compressedPhoto(photo, cacheDir);
+                uploadMimeType = uploadPhoto.equals(photo) ? imageType : "image/jpeg";
+                photoPart = part("doorSign", uploadPhoto, uploadMimeType);
+                videoPart = part("faultVideo", video, "video/mp4");
+            } catch (RuntimeException error) {
+                handler.post(() -> showTriagePreparationError(generation, error));
+                return;
+            }
+            handler.post(() -> {
+                if (generation != viewGeneration || !isAdded() || getView() == null) {
+                    return;
                 }
-            }
-            @Override public void onFailure(@NonNull Call<AiDetectionResult> c, @NonNull Throwable error) {
-                cancelTimeout();
-                triageInFlight = false;
-                android.util.Log.e("AI_DEBUG", "AI proxy request failed: "
-                        + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), error);
-                if (isAdded() && !c.isCanceled()) showVerificationFallback();
-            }
+                try {
+                    android.util.Log.d("AI_DEBUG", "Starting triage request: photo=" + uploadPhoto.getName()
+                            + ", mime=" + uploadMimeType + ", bytes=" + uploadPhoto.length()
+                            + " (original " + photo.length() + ")"
+                            + ", video=" + video.getName() + ", bytes=" + video.length());
+                    call = AiApiService.create(appContext).triage(
+                            photoPart, videoPart, text(String.valueOf(lat)), text(String.valueOf(lng)));
+                    call.enqueue(new Callback<AiDetectionResult>() {
+                        @Override
+                        public void onResponse(@NonNull Call<AiDetectionResult> c,
+                                               @NonNull Response<AiDetectionResult> response) {
+                            if (generation != viewGeneration || !isAdded() || getView() == null) {
+                                return;
+                            }
+                            cancelTimeout();
+                            triageInFlight = false;
+                            if (response.isSuccessful() && response.body() != null) {
+                                AiDetectionResult result = response.body();
+                                result.applyOperationalFaultDefault();
+                                flow.setResult(result);
+                                flow.setFaculty(result.faculty == null ? "" : result.faculty);
+                                flow.setBuilding(result.building == null ? "" : result.building);
+                                flow.setRoom(result.room == null ? "" : result.room);
+                                flow.setCategory(result.category == null ? "" : result.category);
+                                flow.setFlowClass(result.flowClass == null ? "" : result.flowClass);
+                                flow.setDepartment(result.receivingDepartment == null
+                                        ? "" : result.receivingDepartment);
+                                flow.setDescription(result.description == null ? "" : result.description);
+                                flow.setLocationId(result.locationId);
+                                handleAiResult(result);
+                            } else {
+                                android.util.Log.e("AI_DEBUG", "AI proxy returned HTTP " + response.code()
+                                        + " " + response.message());
+                                status.setText(R.string.ai_service_error);
+                                showVerificationFallback();
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(@NonNull Call<AiDetectionResult> c,
+                                              @NonNull Throwable error) {
+                            if (generation != viewGeneration || !isAdded() || getView() == null) {
+                                return;
+                            }
+                            cancelTimeout();
+                            triageInFlight = false;
+                            android.util.Log.e("AI_DEBUG", "AI proxy request failed: "
+                                    + (error.getMessage() == null
+                                    ? error.getClass().getSimpleName() : error.getMessage()), error);
+                            if (!c.isCanceled()) {
+                                showVerificationFallback();
+                            }
+                        }
+                    });
+                } catch (RuntimeException error) {
+                    showTriagePreparationError(generation, error);
+                }
+            });
         });
-        } catch (Exception error) {
-            triageInFlight = false;
-            cancelTimeout();
-            android.util.Log.e("AI_DEBUG", "Could not prepare AI request: "
-                    + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), error);
-            showVerificationFallback();
+    }
+
+    private void showTriagePreparationError(int generation, @NonNull RuntimeException error) {
+        if (generation != viewGeneration || !isAdded() || getView() == null) {
+            return;
         }
+        triageInFlight = false;
+        cancelTimeout();
+        android.util.Log.e("AI_DEBUG", "Could not prepare AI request: "
+                + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()), error);
+        status.setText(R.string.ai_service_error);
+        showVerificationFallback();
     }
 
     /**
@@ -365,7 +414,7 @@ public class AiProcessingFragment extends Fragment {
      * text stays legible at 1280 px on the long edge. Falls back to the
      * original file if decoding or compression fails.
      */
-    private File compressedPhoto(File original) {
+    private File compressedPhoto(File original, File cacheDir) {
         try {
             android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -385,7 +434,7 @@ public class AiProcessingFragment extends Fragment {
                 return original;
             }
             File scaled = File.createTempFile("triage_photo", ".jpg",
-                    requireContext().getCacheDir());
+                    cacheDir);
             try (java.io.FileOutputStream out = new java.io.FileOutputStream(scaled)) {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
             }
@@ -435,9 +484,14 @@ public class AiProcessingFragment extends Fragment {
     private String path(Uri uri) { return uri == null ? "" : uri.getPath(); }
 
     @Override public void onDestroyView() {
+        viewGeneration++;
         cancelTimeout();
         handler.removeCallbacksAndMessages(null);
         if (call != null && !call.isCanceled()) call.cancel();
+        call = null;
+        triageInFlight = false;
+        status = null;
+        fallback = null;
         super.onDestroyView();
     }
 

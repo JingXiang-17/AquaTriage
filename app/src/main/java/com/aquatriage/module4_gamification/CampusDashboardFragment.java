@@ -235,12 +235,6 @@ public class CampusDashboardFragment extends Fragment {
         mapView.getController().setZoom(15.5);
         mapView.getController().setCenter(new GeoPoint(M4FakeData.CAMPUS_LAT, M4FakeData.CAMPUS_LNG));
 
-        // Let the map handle drags instead of the scrolling page
-        mapView.setOnTouchListener((v, event) -> {
-            v.getParent().requestDisallowInterceptTouchEvent(true);
-            return false;
-        });
-
         // Real flood zones and their risk come from Module 5, drawn under the defect pins
         FloodWatch floodWatch = new FloodWatch(requireContext());
         List<FloodZone> zones = floodWatch.zones();

@@ -12,6 +12,7 @@ import android.view.animation.LinearInterpolator;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 
 import com.aquatriage.R;
 
@@ -33,7 +34,7 @@ public class ShimmerRowView extends View {
 
     public ShimmerRowView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
-        blockPaint.setColor(0xFFD9DFE7); // darker base: sweep must be visible
+        blockPaint.setColor(ContextCompat.getColor(context, R.color.aqua_neutral_tint));
     }
 
     @Override
@@ -51,6 +52,23 @@ public class ShimmerRowView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        updateAnimation();
+    }
+
+    @Override
+    protected void onVisibilityChanged(@NonNull View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        updateAnimation();
+    }
+
+    private void updateAnimation() {
+        if (!isShown() || !ValueAnimator.areAnimatorsEnabled()) {
+            stopAnimation();
+            return;
+        }
+        if (animator != null) {
+            return;
+        }
         animator = ValueAnimator.ofFloat(-1f, 2f);
         animator.setDuration(1300);
         animator.setRepeatCount(ValueAnimator.INFINITE);
@@ -64,11 +82,15 @@ public class ShimmerRowView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        stopAnimation();
+        super.onDetachedFromWindow();
+    }
+
+    private void stopAnimation() {
         if (animator != null) {
             animator.cancel();
             animator = null;
         }
-        super.onDetachedFromWindow();
     }
 
     @Override
@@ -79,18 +101,21 @@ public class ShimmerRowView extends View {
         if (w == 0 || h == 0) return;
 
         // Card background
-        canvas.drawRoundRect(0, 0, w, h, 24f, 24f, blockPaint);
+        float cardRadius = getResources().getDimension(R.dimen.radius_card);
+        canvas.drawRoundRect(0, 0, w, h, cardRadius, cardRadius, blockPaint);
 
         // Skeleton blocks mirroring the queue/report card structure
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
         int inner = w - 2 * pad;
-        drawBlock(canvas, pad, pad, inner * 0.55f, 18);
+        drawBlock(canvas, pad, pad, inner * 0.55f, 16);
         drawBlock(canvas, w - pad - 72, pad, 72, 24);
-        drawBlock(canvas, pad, pad + 34, inner * 0.5f, 14);
-        drawBlock(canvas, pad, pad + 56, inner * 0.42f, 14);
-        drawBlock(canvas, pad, pad + 78, inner * 0.34f, 14);
+        drawBlock(canvas, pad, pad + 40, inner * 0.5f, 16);
+        drawBlock(canvas, pad, pad + 64, inner * 0.42f, 16);
+        drawBlock(canvas, pad, pad + 88, inner * 0.34f, 16);
 
-        // Left-to-right highlight sweep across the whole card
+        if (animator == null) {
+            return;
+        }
         float sweepW = w * 0.6f;
         float x = sweepFraction * (w + sweepW) - sweepW;
         if (sweepPaint.getShader() == null) {
@@ -106,6 +131,7 @@ public class ShimmerRowView extends View {
     }
 
     private void drawBlock(Canvas canvas, float left, float top, float width, float height) {
-        canvas.drawRoundRect(left, top, left + width, top + height, 8f, 8f, blockPaint);
+        float radius = 8f * getResources().getDisplayMetrics().density;
+        canvas.drawRoundRect(left, top, left + width, top + height, radius, radius, blockPaint);
     }
 }

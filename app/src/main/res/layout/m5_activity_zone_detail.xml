@@ -139,7 +139,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
 
-                    <org.osmdroid.views.MapView
+                    <com.aquatriage.General_Module.ui.AccessibleMapView
                         android:id="@+id/m5_detail_map"
                         android:layout_width="match_parent"
                         android:layout_height="240dp" />

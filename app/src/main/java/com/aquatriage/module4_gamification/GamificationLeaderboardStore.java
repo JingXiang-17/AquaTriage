@@ -108,7 +108,8 @@ public final class GamificationLeaderboardStore {
             @NonNull Context context, @NonNull List<GamificationScore> scores,
             String currentUserId) {
         List<LeaderboardEntry> entries = new ArrayList<>(scores.size());
-        for (GamificationScore score : scores) {
+        for (int i = 0; i < scores.size(); i++) {
+            GamificationScore score = scores.get(i);
             boolean isCurrentUser = currentUserId != null
                     && currentUserId.equals(score.getUserId());
             String name = isCurrentUser
@@ -120,7 +121,7 @@ public final class GamificationLeaderboardStore {
                     : context.getString(R.string.rewards_leaderboard_badges,
                             TextUtils.join(", ", score.getBadges()));
             entries.add(new LeaderboardEntry(name, subtitle,
-                    score.getPoints(), isCurrentUser));
+                    score.getPoints(), isCurrentUser, i + 1));
         }
         return entries;
     }

@@ -3,7 +3,7 @@
     <string name="ai_proxy_base_url">https://aquatriage-m1-backend-1.onrender.com/</string>
     <string name="capture_permission_title">Capture report evidence</string>
     <string name="capture_permission_reason">Camera captures the door sign and fault video. Location adds coordinates to your report.</string>
-    <string name="cancel">CANCEL</string>
+    <string name="cancel">Cancel</string>
     <string name="continue_label">CONTINUE</string>
     <string name="camera_required">Camera permission is required to capture report evidence.</string>
     <string name="camera_unavailable">CAMERA UNAVAILABLE</string>
@@ -19,6 +19,8 @@
     <string name="use_this">USE THIS</string>
     <string name="step_two">STEP 2 OF 2</string>
     <string name="record_fault">Record the water defect</string>
+    <string name="record_timer_initial">00:00 / 00:10</string>
+    <string name="captured_media_preview">Captured report media preview</string>
     <string name="start_recording">START RECORDING</string>
     <string name="stop_recording">STOP RECORDING</string>
     <string name="min_video_notice">Record at least 5 seconds. Recording stops at 10 seconds.</string>
