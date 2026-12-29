@@ -113,8 +113,20 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
 
         if (isAdmin) {
             findViewById(R.id.m5_detail_admin_control).setVisibility(View.VISIBLE);
+            findViewById(R.id.m5_detail_reporting_card).setVisibility(View.GONE);
+            findViewById(R.id.m5_detail_admin_note_card).setVisibility(View.VISIBLE);
+            com.google.android.material.textfield.TextInputEditText noteInput =
+                    findViewById(R.id.m5_detail_admin_note_input);
+            noteInput.setText(store.getAdminZoneNote(zoneId));
+            findViewById(R.id.m5_detail_admin_note_save).setOnClickListener(v -> {
+                store.saveAdminZoneNote(zoneId, noteInput.getText().toString());
+                Toast.makeText(this, R.string.m5_detail_admin_note_saved, Toast.LENGTH_SHORT).show();
+                render(); // re-render the student-visible advice bullets
+            });
         } else {
             findViewById(R.id.m5_detail_admin_control).setVisibility(View.GONE);
+            findViewById(R.id.m5_detail_reporting_card).setVisibility(View.VISIBLE);
+            findViewById(R.id.m5_detail_admin_note_card).setVisibility(View.GONE);
         }
 
         if (zoneId == null || store.findZone(zoneId) == null) {
@@ -163,10 +175,16 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         double mm = forecast == null ? 0.0 : forecast.worstRainfallMmPerHour();
 
         zoneNameView.setText(zone.name);
-        adviceView.setText(zone.notes.isEmpty()
-                ? getString(R.string.m5_detail_default_advice) : zone.notes);
-        rainfallView.setText(getString(R.string.m5_detail_rainfall_tags,
-                mm, forecast == null ? 0 : forecast.worstProbabilityPercent(), observations.size()));
+        // Advice is composed from live data: forecast, report counts, nearby
+        // amenities (fetched off-thread) + the admin's note if one was left
+        FloodAdviceEngine.Inputs inputs = new FloodAdviceEngine.Inputs(
+                zone, forecast, countPending(observations), countConfirmed(observations),
+                null, store.getAdminZoneNote(zoneId));
+        FloodAdviceEngine.composeAsync(this, inputs, advice ->
+                adviceView.setText(advice));
+        rainfallView.setText(android.text.Html.fromHtml(getString(R.string.m5_detail_rainfall_tags,
+                mm, forecast == null ? 0 : forecast.worstProbabilityPercent(), observations.size()),
+                android.text.Html.FROM_HTML_MODE_LEGACY));
 
         FloodRiskCalculator.RiskLevel level = FloodRiskCalculator.zoneRiskLevel(
                 zone, forecast, store.getObservations());
@@ -197,7 +215,14 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         updateReportDistance();
 
         nearbyList.setLayoutManager(new LinearLayoutManager(this));
-        nearbyList.setAdapter(new FloodObservationsAdapter(false, null));
+        if (isAdmin) {
+            // Admins verify tags from their cards; no withdraw, no +pts display
+            nearbyList.setAdapter(new FloodObservationsAdapter(false, null,
+                    (FloodObservationsAdapter.VerifyListener) this::verifyObservation));
+        } else {
+            nearbyList.setAdapter(new FloodObservationsAdapter(false, null,
+                    (FloodObservationsAdapter.WithdrawListener) this::confirmWithdrawObservation));
+        }
         ((FloodObservationsAdapter) nearbyList.getAdapter())
                 .submit(observations, store.getZones());
 
@@ -315,8 +340,24 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
             @Override
             public void onLocation(Location location) {
                 runOnUiThread(() -> {
+                    FloodZone currentZone = store.findZone(zoneId);
+                    if (currentZone == null) {
+                        return;
+                    }
                     lastKnownLatitude = location.getLatitude();
                     lastKnownLongitude = location.getLongitude();
+                    // The report point must lie inside THIS zone's circle: a GPS
+                    // fix from another area must not file a tag under this zone
+                    double toZone = FloodRiskCalculator.distanceMeters(
+                            reportLatitude, reportLongitude,
+                            currentZone.latitude, currentZone.longitude);
+                    if (toZone > currentZone.radiusMeters) {
+                        Toast.makeText(FloodZoneDetailActivity.this,
+                                getString(R.string.m5_tag_outside_zone, Math.round(toZone),
+                                        currentZone.name, currentZone.radiusMeters),
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     if (FloodRiskCalculator.distanceMeters(lastKnownLatitude,
                             lastKnownLongitude, reportLatitude, reportLongitude)
                             > FloodObservation.CONFIRM_RADIUS_METERS) {
@@ -356,10 +397,14 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         store.saveObservations(updated);
         render();
         FloodObservation saved = findObservation(updated, observation.id);
-        Toast.makeText(this, saved != null && saved.isConfirmed()
-                        ? getString(R.string.m5_tag_saved_confirmed, FloodObservation.POINTS_PER_TAG)
-                        : getString(R.string.m5_tag_saved_pending),
-                Toast.LENGTH_LONG).show();
+        // Toast waits for the reverse geocode so it always names the spot
+        FloodPlaceName.resolve(this, reportLatitude, reportLongitude, placeName -> {
+            String message = saved != null && saved.isConfirmed()
+                    ? getString(R.string.m5_tag_saved_confirmed, placeName,
+                            FloodObservation.POINTS_PER_TAG)
+                    : getString(R.string.m5_tag_saved_pending, placeName);
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        });
     }
 
     /** Finds the updated copy of an observation by id in a list. */
@@ -371,6 +416,26 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
             }
         }
         return null;
+    }
+
+    private static int countPending(List<FloodObservation> observations) {
+        int count = 0;
+        for (FloodObservation observation : observations) {
+            if (!observation.isConfirmed()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int countConfirmed(List<FloodObservation> observations) {
+        int count = 0;
+        for (FloodObservation observation : observations) {
+            if (observation.isConfirmed()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Firebase UID of the signed-in user, so tags and points belong to that account. */
@@ -386,6 +451,33 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
     }
 
     // ---------- Admin zone control ----------
+
+    /** Admin verifies one pending tag from the Nearby Crowdsourced Tags list. */
+    private void verifyObservation(FloodObservation observation) {
+        if (store.confirmObservation(observation.id)) {
+            Toast.makeText(this, R.string.m5_verify_done, Toast.LENGTH_SHORT).show();
+            render();
+        }
+    }
+
+    /** Confirms, then hard-deletes the user's own pending tag from this list. */
+    private void confirmWithdrawObservation(FloodObservation observation) {
+        if (observation.isConfirmed()) {
+            return; // confirmed tags earned points and are locked
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.m5_withdraw_title)
+                .setMessage(R.string.m5_withdraw_message)
+                .setNegativeButton(R.string.m5_withdraw_cancel, null)
+                .setPositiveButton(R.string.m5_withdraw_confirm, (dialog, which) -> {
+                    if (store.removeObservation(observation.id)) {
+                        render();
+                        Toast.makeText(this, R.string.m5_withdraw_done,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
+    }
 
     private void confirmPendingTags() {
         int confirmed = store.confirmObservationsForZone(zoneId);

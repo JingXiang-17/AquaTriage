@@ -80,6 +80,17 @@ public enum TicketStatus {
             R.dimen.stroke_width_none,
             R.drawable.ic_refresh,
             1
+    ),
+    REJECTED(
+            "REJECTED",
+            "Rejected",
+            R.string.status_rejected,
+            R.color.chip_reopened_bg,
+            R.color.aqua_error,
+            R.color.chip_reopened_bg,
+            R.dimen.stroke_width_none,
+            R.drawable.ic_close,
+            1
     );
 
     private final String value;
@@ -176,7 +187,7 @@ public enum TicketStatus {
             case PENDING_SYNC:
                 return target == PENDING;
             case PENDING:
-                return target == VERIFIED;
+                return target == VERIFIED || target == REJECTED;
             case VERIFIED:
                 return target == IN_PROGRESS;
             case IN_PROGRESS:

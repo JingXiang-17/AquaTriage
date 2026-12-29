@@ -15,7 +15,6 @@ import com.aquatriage.General_Module.auth.AuthService;
 import com.aquatriage.General_Module.model.User;
 import com.aquatriage.General_Module.shell.AppModule;
 import com.aquatriage.General_Module.shell.Navigator;
-import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
 import java.util.List;
@@ -44,8 +43,17 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         AuthService auth = CoreApp.auth();
         auth.restoreSession(); // matters when Android restarts the app after killing it in the background
         User user = auth.getCurrentUser();
+        com.aquatriage.General_Module.storage.PrefsSessionStore sessionStore =
+                new com.aquatriage.General_Module.storage.PrefsSessionStore(this);
         firestoreRole = getIntent().getStringExtra(EXTRA_FIRESTORE_ROLE);
         department = getIntent().getStringExtra(EXTRA_DEPARTMENT);
+        // Cold-start session restore: the login flow routed us once; remember it.
+        if (!isKnownRole(firestoreRole) && user != null) {
+            firestoreRole = sessionStore.getLastRole();
+            if (department == null || department.trim().isEmpty()) {
+                department = sessionStore.getLastDepartment();
+            }
+        }
         if (user == null || !isKnownRole(firestoreRole)) {
             android.widget.Toast.makeText(this, R.string.gm_role_load_failed, android.widget.Toast.LENGTH_LONG).show();
             auth.logout();
@@ -55,11 +63,9 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         }
         if (department == null) department = "";
         department = department.trim();
+        sessionStore.setLastSession(firestoreRole, department);
 
         setContentView(R.layout.gm_activity_main);
-        MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        toolbar.setSubtitle(user.getFullName());
 
         com.aquatriage.General_Module.model.Role shellRole = roleForShell(firestoreRole);
         // Keep the profile screen's in-memory role label aligned with the authoritative Firestore value.
@@ -79,7 +85,7 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         });
 
         if (savedInstanceState == null) {
-            navigateTo(CoreApp.HOME_ID);
+            navigateTo(CoreApp.modules().initialFor(shellRole, CoreApp.HOME_ID).id);
         } else {
             // Fragments are restored by Android; just restore the title.
             String id = savedInstanceState.getString(KEY_MODULE_ID);

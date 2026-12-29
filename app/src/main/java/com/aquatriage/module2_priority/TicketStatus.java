@@ -9,10 +9,11 @@ public enum TicketStatus {
     VERIFIED,
     IN_PROGRESS,
     RESOLVED,
-    REOPENED;
+    REOPENED,
+    REJECTED;
 
     /** Open tickets take part in duplicate checks and appear in the admin queue. */
     public boolean isActive() {
-        return this != RESOLVED;
+        return this != RESOLVED && this != REJECTED;
     }
 }

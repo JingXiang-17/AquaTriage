@@ -8,14 +8,17 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.aquatriage.R;
 import com.aquatriage.module3_tracking.model.DefectReport;
+import com.aquatriage.module3_tracking.model.TicketStatus;
 import com.aquatriage.module3_tracking.ui.common.StatusChipHelper;
 
 import java.util.Objects;
@@ -29,11 +32,34 @@ public class SubmittedReportAdapter extends ListAdapter<DefectReport, SubmittedR
         void onReportClick(@NonNull DefectReport report);
     }
 
+    public interface OnWithdrawClickListener {
+        void onWithdrawClick(@NonNull DefectReport report);
+    }
+
     private final OnReportClickListener reportClickListener;
+    private final OnWithdrawClickListener withdrawClickListener;
+    @Nullable
+    private String currentUserUid;
 
     public SubmittedReportAdapter(@NonNull OnReportClickListener reportClickListener) {
+        this(reportClickListener, null, null);
+    }
+
+    public SubmittedReportAdapter(@NonNull OnReportClickListener reportClickListener,
+                                  @Nullable OnWithdrawClickListener withdrawClickListener,
+                                  @Nullable String currentUserUid) {
         super(DIFF_CALLBACK);
         this.reportClickListener = reportClickListener;
+        this.withdrawClickListener = withdrawClickListener;
+        this.currentUserUid = currentUserUid;
+    }
+
+    /** Re-binds the uid once the ViewModel is available (fragment construction order). */
+    public void updateCurrentUserUid(@Nullable String uid) {
+        if (!Objects.equals(currentUserUid, uid)) {
+            this.currentUserUid = uid;
+            notifyDataSetChanged();
+        }
     }
 
     private static final DiffUtil.ItemCallback<DefectReport> DIFF_CALLBACK =
@@ -70,7 +96,7 @@ public class SubmittedReportAdapter extends ListAdapter<DefectReport, SubmittedR
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.bind(getItem(position), reportClickListener);
+        holder.bind(getItem(position), reportClickListener, withdrawClickListener, currentUserUid);
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
@@ -80,6 +106,7 @@ public class SubmittedReportAdapter extends ListAdapter<DefectReport, SubmittedR
         private final TextView tvCategory;
         private final TextView tvWaterLoss;
         private final Chip chipStatus;
+        private final MaterialButton btnWithdraw;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -88,9 +115,13 @@ public class SubmittedReportAdapter extends ListAdapter<DefectReport, SubmittedR
             tvCategory = itemView.findViewById(R.id.tvReportCategory);
             tvWaterLoss = itemView.findViewById(R.id.tvReportWaterLoss);
             chipStatus = itemView.findViewById(R.id.chipReportStatus);
+            btnWithdraw = itemView.findViewById(R.id.btnWithdrawReport);
         }
 
-        void bind(@NonNull DefectReport report, @NonNull OnReportClickListener listener) {
+        void bind(@NonNull DefectReport report,
+                  @NonNull OnReportClickListener listener,
+                  @Nullable OnWithdrawClickListener withdrawListener,
+                  @Nullable String currentUserUid) {
             tvLocation.setText(report.getDisplayLocation());
             tvCategory.setText(!TextUtils.isEmpty(report.getFaultCategory())
                     ? report.getFaultCategory()
@@ -109,6 +140,19 @@ public class SubmittedReportAdapter extends ListAdapter<DefectReport, SubmittedR
             } else {
                 ivThumbnail.setImageResource(R.drawable.ic_water_drop);
             }
+
+            // Withdraw only the user's own still-pending reports; subscribed or
+            // already-actioned reports are locked
+            boolean withdrawable = withdrawListener != null
+                    && currentUserUid != null
+                    && currentUserUid.equals(report.getReporterUid())
+                    && report.getTicketStatus() == TicketStatus.PENDING;
+            btnWithdraw.setVisibility(withdrawable ? View.VISIBLE : View.GONE);
+            btnWithdraw.setOnClickListener(v -> {
+                if (withdrawListener != null) {
+                    withdrawListener.onWithdrawClick(report);
+                }
+            });
 
             itemView.setOnClickListener(v -> listener.onReportClick(report));
         }

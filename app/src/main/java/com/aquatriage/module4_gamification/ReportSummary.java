@@ -16,9 +16,17 @@ final class ReportSummary {
     final Double latitude;
     @Nullable
     final Double longitude;
+    @Nullable
+    final String reportId;
 
     ReportSummary(String faculty, String place, String department, int litresPerDay, boolean resolved,
                   @Nullable Double repairDays, @Nullable Double latitude, @Nullable Double longitude) {
+        this(faculty, place, department, litresPerDay, resolved, repairDays, latitude, longitude, null);
+    }
+
+    ReportSummary(String faculty, String place, String department, int litresPerDay, boolean resolved,
+                  @Nullable Double repairDays, @Nullable Double latitude, @Nullable Double longitude,
+                  @Nullable String reportId) {
         this.faculty = faculty;
         this.place = place;
         this.department = department;
@@ -27,5 +35,6 @@ final class ReportSummary {
         this.repairDays = repairDays;
         this.latitude = latitude;
         this.longitude = longitude;
+        this.reportId = reportId;
     }
 }

@@ -31,6 +31,7 @@ public class LoginActivity extends AppCompatActivity {
     private TextInputEditText etUsername;
     private TextInputEditText etPassword;
     private MaterialButton btnLogin;
+    private android.widget.ProgressBar loginSpinner;
     private TextView tvMessage;
 
     @Override
@@ -60,6 +61,7 @@ public class LoginActivity extends AppCompatActivity {
         etUsername = findViewById(R.id.et_username);
         etPassword = findViewById(R.id.et_password);
         btnLogin = findViewById(R.id.btn_login);
+        loginSpinner = findViewById(R.id.login_spinner);
         tvMessage = findViewById(R.id.tv_message);
 
         // README: validate inline as focus moves between fields, not only on submit.
@@ -117,6 +119,17 @@ public class LoginActivity extends AppCompatActivity {
         }
     }
 
+    /** Busy state: fade + spinner inside the button, taps disabled. */
+    private void setLoginBusy(boolean busy) {
+        if (btnLogin != null) {
+            btnLogin.setEnabled(!busy);
+            btnLogin.setAlpha(busy ? 0.5f : 1f);
+        }
+        if (loginSpinner != null) {
+            loginSpinner.setVisibility(busy ? android.view.View.VISIBLE : android.view.View.GONE);
+        }
+    }
+
     private void doLogin() {
         final String username = FieldValidator.trim(UiUtil.text(etUsername));
         final String password = UiUtil.text(etPassword);
@@ -139,13 +152,13 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        btnLogin.setEnabled(false);
+        setLoginBusy(true);
         // Preserve the app's original username/password validation first. Firestore remains
         // the authority for the role after the account is authenticated with Firebase.
         Background.run(this, () -> CoreApp.auth().login(username, password), (localUser, localError) -> {
             if (isFinishing() || isDestroyed()) return;
             if (localError != null || localUser == null) {
-                btnLogin.setEnabled(true);
+                setLoginBusy(false);
                 UiUtil.error(tvMessage, localError == null
                         ? getString(R.string.gm_firebase_signin_failed)
                         : UiUtil.messageOf(localError));
@@ -165,7 +178,7 @@ public class LoginActivity extends AppCompatActivity {
                     } catch (Exception error) {
                         CoreApp.auth().logout();
                         FirestoreRoleStore.signOut();
-                        btnLogin.setEnabled(true);
+                        setLoginBusy(false);
                         UiUtil.error(tvMessage, getString(R.string.gm_firebase_signin_failed));
                     }
                 }
@@ -178,7 +191,7 @@ public class LoginActivity extends AppCompatActivity {
                     }
                     CoreApp.auth().logout();
                     FirestoreRoleStore.signOut();
-                    btnLogin.setEnabled(true);
+                    setLoginBusy(false);
                     UiUtil.error(tvMessage, getString(R.string.gm_firebase_signin_failed));
                     etPassword.setText("");
                 }
@@ -232,6 +245,8 @@ public class LoginActivity extends AppCompatActivity {
 
     private void routeLegacyAdmin(@NonNull String department) {
         if (isFinishing() || isDestroyed()) return;
+        new com.aquatriage.General_Module.storage.PrefsSessionStore(this)
+                .setLastSession("admin", department);
         Intent intent = new Intent(LoginActivity.this, MainActivity.class);
         intent.putExtra(MainActivity.EXTRA_FIRESTORE_ROLE, "admin");
         intent.putExtra(MainActivity.EXTRA_DEPARTMENT, department);
@@ -243,9 +258,9 @@ public class LoginActivity extends AppCompatActivity {
     /** One-tap Google sign-in: Firebase handles the account; we mirror a local user. */
     private void doGoogleSignIn() {
         UiUtil.clear(tvMessage);
-        btnLogin.setEnabled(false);
+        setLoginBusy(true);
         new GoogleSignInHelper(this).signIn((account, error) -> {
-            btnLogin.setEnabled(true);
+            setLoginBusy(false);
             if (error != null || account == null) {
                 UiUtil.error(tvMessage, error != null ? error : "Google sign-in was cancelled.");
                 return;
@@ -289,10 +304,13 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void routeByFirestoreRole() {
-        if (btnLogin != null) btnLogin.setEnabled(false);
+        setLoginBusy(true);
         FirestoreRoleStore.readCurrentProfile(new FirestoreRoleStore.ProfileCallback() {
             @Override public void onSuccess(@NonNull String role, @Nullable String department) {
                 if (isFinishing() || isDestroyed()) return;
+                // Remember for cold-start session restore (incl. admin role)
+                new com.aquatriage.General_Module.storage.PrefsSessionStore(LoginActivity.this)
+                        .setLastSession(role, department);
                 Intent intent = new Intent(LoginActivity.this, MainActivity.class);
                 intent.putExtra(MainActivity.EXTRA_FIRESTORE_ROLE, role);
                 intent.putExtra(MainActivity.EXTRA_DEPARTMENT, department == null ? "" : department.trim());
@@ -305,7 +323,7 @@ public class LoginActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 CoreApp.auth().logout();
                 FirestoreRoleStore.signOut();
-                if (btnLogin != null) btnLogin.setEnabled(true);
+                setLoginBusy(false);
                 String message = error.getMessage();
                 android.widget.Toast.makeText(LoginActivity.this,
                         TextUtils.isEmpty(message) ? getString(R.string.gm_role_load_failed) : message,

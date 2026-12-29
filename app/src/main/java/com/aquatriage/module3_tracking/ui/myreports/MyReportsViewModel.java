@@ -52,9 +52,16 @@ public class MyReportsViewModel extends AndroidViewModel {
         return errorMessage;
     }
 
+    /** Current Firebase auth uid (null when signed out); used to gate withdraw buttons. */
+    @Nullable
+    public String getCurrentUserUid() {
+        return repository.getCurrentUserUid();
+    }
+
     public void startObservingCloudReports(@Nullable String overrideUid) {
         stopObservingCloudReports();
         String uid = overrideUid != null ? overrideUid : repository.getCurrentUserUid();
+        android.util.Log.i("AquaTriage-M3", "MyReports: start observing with uid=" + uid);
         if (uid == null || uid.trim().isEmpty()) {
             submittedReports.setValue(Collections.emptyList());
             return;
@@ -64,11 +71,14 @@ public class MyReportsViewModel extends AndroidViewModel {
                 new CaseTrackingRepository.ReportsListener() {
                     @Override
                     public void onReportsUpdated(@NonNull List<DefectReport> reports) {
+                        android.util.Log.i("AquaTriage-M3",
+                                "MyReports: listener delivered " + reports.size() + " reports");
                         submittedReports.postValue(reports);
                     }
 
                     @Override
                     public void onError(@NonNull Exception e) {
+                        android.util.Log.e("AquaTriage-M3", "MyReports: listener error", e);
                         errorMessage.postValue(e.getMessage());
                     }
                 }
@@ -84,6 +94,26 @@ public class MyReportsViewModel extends AndroidViewModel {
 
     public void retryOfflineReport(long localId) {
         repository.retryOfflineReportNow(localId);
+    }
+
+    /** Deletes a queued offline report that has not been uploaded yet. */
+    public void deleteOfflineReport(long localId) {
+        repository.deleteOfflineReport(localId, null);
+    }
+
+    /** Hard-deletes a pending cloud report the user submitted (withdraw). */
+    public void withdrawReport(@NonNull DefectReport report) {
+        repository.withdrawReport(report, new CaseTrackingRepository.OperationCallback() {
+            @Override
+            public void onSuccess() {
+                // The snapshot listener refreshes the list automatically
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                errorMessage.postValue(e.getMessage());
+            }
+        });
     }
 
     public void triggerAutoSync() {

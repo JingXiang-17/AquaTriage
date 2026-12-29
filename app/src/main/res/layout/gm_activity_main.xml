@@ -6,16 +6,6 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/gm_primary"
-        android:theme="@style/ThemeOverlay.Gm.Toolbar"
-        app:subtitleTextColor="@color/gm_white"
-        app:titleTextColor="@color/gm_white"
-        app:popupTheme="@style/ThemeOverlay.Material3.Light" />
-
     <FrameLayout
         android:id="@+id/fragment_container"
         android:layout_width="match_parent"

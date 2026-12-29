@@ -73,6 +73,8 @@ public class FloodDashboardActivity extends AppCompatActivity {
     /** Nearest zone to the user's last known GPS position. */
     private FloodZone nearestZone;
     private double nearestZoneDistance = Double.MAX_VALUE;
+    /** Reverse-geocoded place name of the user's GPS fix; null while resolving. */
+    private String herePlaceName;
     private Location lastKnownLocation;
 
     private final ActivityResultLauncher<String> locationPermissionLauncher =
@@ -180,6 +182,7 @@ public class FloodDashboardActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         FloodCampusMap.onDestroy(mapView);
+        mapView = null; // late GPS callbacks must not render into a dead map
         if (executor != null) {
             executor.shutdownNow();
         }
@@ -253,6 +256,9 @@ public class FloodDashboardActivity extends AppCompatActivity {
     // ---------- Rendering ----------
 
     private void render() {
+        if (mapView == null || isFinishing() || isDestroyed()) {
+            return; // activity torn down; a late GPS callback arrived
+        }
         List<FloodZone> zones = store.getZones();
         List<FloodObservation> observations = store.getObservations();
         Map<String, FloodForecast> forecasts = store.getForecasts();
@@ -331,13 +337,17 @@ public class FloodDashboardActivity extends AppCompatActivity {
     private void renderHereCard(List<FloodObservation> observations) {
         Map<String, FloodForecast> forecasts = store.getForecasts();
         if (nearestZone == null) {
-            hereZoneView.setText(getString(R.string.m5_here_zone_checking));
+            hereZoneView.setText(herePlaceName != null
+                    ? herePlaceName
+                    : getString(R.string.m5_here_zone_checking));
             hereDistanceView.setText(getString(R.string.m5_geofence_unknown));
             hereRainfallView.setText(getString(R.string.m5_stat_weather_waiting));
             applyRiskToView(hereRiskView, null, null);
             return;
         }
-        hereZoneView.setText(getString(R.string.m5_here_zone_format, nearestZone.name));
+        hereZoneView.setText(herePlaceName != null
+                ? herePlaceName
+                : getString(R.string.m5_here_zone_format, nearestZone.name));
         if (nearestZoneDistance > 100_000.0) {
             hereDistanceView.setText(getString(R.string.m5_geofence_off_campus));
         } else {
@@ -347,9 +357,14 @@ public class FloodDashboardActivity extends AppCompatActivity {
         FloodForecast forecast = forecasts.get(nearestZone.id);
         hereRainfallView.setText(forecast == null
                 ? getString(R.string.m5_stat_weather_waiting)
-                : getString(R.string.m5_here_forecast,
-                        forecast.worstRainfallMmPerHour(), forecast.worstProbabilityPercent()));
+                : boldNumbers(getString(R.string.m5_here_forecast,
+                        forecast.worstRainfallMmPerHour(), forecast.worstProbabilityPercent())));
         applyRiskToView(hereRiskView, nearestZone, forecast);
+    }
+
+    /** Renders the forecast string's <b> spans so only the numbers draw bold. */
+    private android.text.Spanned boldNumbers(String html) {
+        return android.text.Html.fromHtml(html, android.text.Html.FROM_HTML_MODE_LEGACY);
     }
 
     /** §15 risk badge on the here-card: colour + label, never colour alone. */
@@ -398,6 +413,7 @@ public class FloodDashboardActivity extends AppCompatActivity {
                     boolean firstFix = lastKnownLocation == null;
                     lastKnownLocation = location;
                     findNearestZone(location.getLatitude(), location.getLongitude());
+                    resolveHerePlaceName(location.getLatitude(), location.getLongitude());
                     if (firstFix) {
                         // Show the user where they are immediately
                         FloodCampusMap.centerOn(mapView,
@@ -430,6 +446,15 @@ public class FloodDashboardActivity extends AppCompatActivity {
                 nearestZoneDistance = distance;
             }
         }
+    }
+
+    /** Resolves the GPS fix to a real place name for the here-card heading. */
+    private void resolveHerePlaceName(double latitude, double longitude) {
+        hereZoneView.setText(getString(R.string.m5_here_zone_checking));
+        FloodPlaceName.resolve(this, latitude, longitude, placeName -> {
+            herePlaceName = placeName;
+            renderHereCard(store.getObservations());
+        });
     }
 
     private void setHereStatus(String text) {
@@ -511,14 +536,17 @@ public class FloodDashboardActivity extends AppCompatActivity {
         alertDispatcher.dispatchCriticalAlerts(store.getZones(), store.getForecasts());
         render();
         FloodObservation saved = findObservation(updated, observation.id);
-        String message = saved != null && saved.isConfirmed()
-                ? getString(R.string.m5_tag_saved_confirmed, zone.name,
-                        FloodObservation.POINTS_PER_TAG)
-                : getString(R.string.m5_tag_saved_pending, zone.name);
-        if (zone.lowLying) {
-            message += " " + getString(R.string.m5_low_lying_reported, zone.name);
-        }
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        // Toast waits for the reverse geocode so it always names the exact spot
+        FloodPlaceName.resolve(this, latitude, longitude, placeName -> {
+            String message = saved != null && saved.isConfirmed()
+                    ? getString(R.string.m5_tag_saved_confirmed, placeName,
+                            FloodObservation.POINTS_PER_TAG)
+                    : getString(R.string.m5_tag_saved_pending, placeName);
+            if (zone.lowLying) {
+                message += " " + getString(R.string.m5_low_lying_reported, zone.name);
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        });
     }
 
     /** Finds the updated copy of an observation by id in a list. */

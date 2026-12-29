@@ -121,11 +121,13 @@ public class FloodMyTagsActivity extends AppCompatActivity {
         tagsEmptyView.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
         if (tagsList.getAdapter() == null) {
             tagsList.setLayoutManager(new LinearLayoutManager(this));
-            tagsList.setAdapter(new FloodObservationsAdapter(true, observation -> {
+            FloodObservationsAdapter.Listener openDetail = observation -> {
                 Intent intent = new Intent(this, FloodZoneDetailActivity.class);
                 intent.putExtra(FloodZoneDetailActivity.EXTRA_ZONE_ID, observation.zoneId);
                 startActivity(intent);
-            }));
+            };
+            tagsList.setAdapter(new FloodObservationsAdapter(true, openDetail,
+                    (FloodObservationsAdapter.WithdrawListener) this::confirmWithdraw));
         }
         ((FloodObservationsAdapter) tagsList.getAdapter())
                 .submit(filtered, store.getZones());
@@ -143,6 +145,22 @@ public class FloodMyTagsActivity extends AppCompatActivity {
             }));
         }
         ((FloodAlertsAdapter) alertsList.getAdapter()).submit(alerts);
+    }
+
+    /** Confirms, then hard-deletes the pending tag (admins lose all access). */
+    private void confirmWithdraw(FloodObservation observation) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.m5_withdraw_title)
+                .setMessage(R.string.m5_withdraw_message)
+                .setNegativeButton(R.string.m5_withdraw_cancel, null)
+                .setPositiveButton(R.string.m5_withdraw_confirm, (dialog, which) -> {
+                    if (store.removeObservation(observation.id)) {
+                        render();
+                        android.widget.Toast.makeText(this,
+                                R.string.m5_withdraw_done, android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
     }
 
 }

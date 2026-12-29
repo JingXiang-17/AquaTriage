@@ -370,14 +370,28 @@
         </LinearLayout>
     </ScrollView>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/submit_report_button"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_margin="24dp"
-        android:backgroundTint="@color/aqua_navy"
-        android:text="@string/submit_report"
-        android:textColor="@color/white"
-        android:textStyle="bold"
-        app:cornerRadius="28dp" />
+        android:layout_height="wrap_content"
+        android:layout_margin="24dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/submit_report_button"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:backgroundTint="@color/aqua_navy"
+            android:text="@string/submit_report"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            app:cornerRadius="28dp" />
+
+        <ProgressBar
+            android:id="@+id/submit_spinner"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="24dp"
+            android:indeterminateTint="@color/white"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>

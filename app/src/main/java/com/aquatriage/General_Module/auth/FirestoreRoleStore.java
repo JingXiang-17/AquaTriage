@@ -170,7 +170,19 @@ public final class FirestoreRoleStore {
                 .get()
                 .addOnSuccessListener(snapshot -> {
                     if (!snapshot.exists()) {
-                        callback.onFailure(new IllegalStateException("Your account profile is missing. Contact an administrator."));
+                        // Self-heal: accounts created before the profile system get a
+                        // default student profile on their first login (rules allow
+                        // self-creation with uid match + student role only).
+                        createReporterProfile(user,
+                                user.getEmail() == null ? "" : user.getEmail(),
+                                profileError -> {
+                                    if (profileError != null) {
+                                        callback.onFailure(new IllegalStateException(
+                                                "Your account profile is missing. Contact an administrator."));
+                                        return;
+                                    }
+                                    callback.onSuccess("student", "");
+                                });
                         return;
                     }
                     String role = snapshot.getString("role");

@@ -28,6 +28,7 @@
                 android:src="@drawable/ic_water_drop" />
         </FrameLayout>
 
+        <!-- Right column: title across the full top, then details + delete + status -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -44,28 +45,58 @@
                 android:textSize="@dimen/text_body"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/m5_observation_details"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_4"
-                android:text="@string/m5_observation_details_zone"
-                android:textColor="@color/aqua_slate"
-                android:textSize="@dimen/text_caption" />
-        </LinearLayout>
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/m5_observation_status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/space_8"
-            android:background="@drawable/m5_bg_risk_badge"
-            android:minHeight="@dimen/chip_min_height"
-            android:gravity="center"
-            android:paddingStart="@dimen/space_8"
-            android:paddingEnd="@dimen/space_8"
-            android:text="@string/m5_status_pending"
-            android:textSize="@dimen/text_caption"
-            android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/m5_observation_details"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/m5_observation_details_zone"
+                    android:textColor="@color/aqua_slate"
+                    android:textSize="@dimen/text_caption" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/m5_observation_verify"
+                    style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@string/admin_approve"
+                    app:icon="@drawable/ic_check_circle"
+                    app:iconTint="@color/aqua_success"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/m5_observation_withdraw"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="@dimen/space_48"
+                    android:minHeight="@dimen/space_48"
+                    android:contentDescription="@string/m5_withdraw"
+                    app:icon="@drawable/ic_delete"
+                    app:iconTint="@color/aqua_error"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/m5_observation_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_4"
+                    android:background="@drawable/m5_bg_risk_badge"
+                    android:minHeight="@dimen/chip_min_height"
+                    android:gravity="center"
+                    android:paddingStart="@dimen/space_8"
+                    android:paddingEnd="@dimen/space_8"
+                    android:text="@string/m5_status_pending"
+                    android:textSize="@dimen/text_caption"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

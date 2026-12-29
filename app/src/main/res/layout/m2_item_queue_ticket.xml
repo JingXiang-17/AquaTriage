@@ -131,5 +131,52 @@
                 android:textColor="@color/aqua_slate"
                 android:textSize="@dimen/text_caption" />
         </LinearLayout>
+
+        <!-- Admin quick actions: approve / reject / change status -->
+        <LinearLayout
+            android:id="@+id/priority_row_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_8"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/priority_row_approve"
+                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/admin_approve"
+                app:icon="@drawable/ic_check_circle"
+                app:iconTint="@color/aqua_success" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/priority_row_reject"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/admin_reject"
+                app:icon="@drawable/ic_close"
+                app:iconTint="@color/aqua_error" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/priority_row_set_status"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/admin_change_status"
+                app:icon="@drawable/ic_build"
+                app:iconTint="@color/aqua_navy" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/priority_row_clear_rejected"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/admin_clear_rejected"
+                app:icon="@drawable/ic_delete"
+                app:iconTint="@color/aqua_navy"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

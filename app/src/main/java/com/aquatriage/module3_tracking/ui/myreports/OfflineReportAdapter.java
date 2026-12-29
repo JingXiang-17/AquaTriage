@@ -8,6 +8,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -32,11 +33,22 @@ public class OfflineReportAdapter extends ListAdapter<OfflineReportEntity, Offli
         void onRetryClick(@NonNull OfflineReportEntity entity);
     }
 
+    public interface OnDiscardClickListener {
+        void onDiscardClick(@NonNull OfflineReportEntity entity);
+    }
+
     private final OnRetryClickListener retryClickListener;
+    private final OnDiscardClickListener discardClickListener;
 
     public OfflineReportAdapter(@NonNull OnRetryClickListener retryClickListener) {
+        this(retryClickListener, null);
+    }
+
+    public OfflineReportAdapter(@NonNull OnRetryClickListener retryClickListener,
+                                @Nullable OnDiscardClickListener discardClickListener) {
         super(DIFF_CALLBACK);
         this.retryClickListener = retryClickListener;
+        this.discardClickListener = discardClickListener;
     }
 
     private static final DiffUtil.ItemCallback<OfflineReportEntity> DIFF_CALLBACK =
@@ -71,7 +83,7 @@ public class OfflineReportAdapter extends ListAdapter<OfflineReportEntity, Offli
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.bind(getItem(position), retryClickListener);
+        holder.bind(getItem(position), retryClickListener, discardClickListener);
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
@@ -82,6 +94,7 @@ public class OfflineReportAdapter extends ListAdapter<OfflineReportEntity, Offli
         private final TextView tvMeta;
         private final Chip chipPendingSync;
         private final MaterialButton btnRetryNow;
+        private final MaterialButton btnDiscard;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -91,9 +104,12 @@ public class OfflineReportAdapter extends ListAdapter<OfflineReportEntity, Offli
             tvMeta = itemView.findViewById(R.id.tvOfflineMeta);
             chipPendingSync = itemView.findViewById(R.id.chipPendingSync);
             btnRetryNow = itemView.findViewById(R.id.btnRetryNow);
+            btnDiscard = itemView.findViewById(R.id.btnDiscardOffline);
         }
 
-        void bind(@NonNull OfflineReportEntity entity, @NonNull OnRetryClickListener listener) {
+        void bind(@NonNull OfflineReportEntity entity,
+                  @NonNull OnRetryClickListener listener,
+                  @Nullable OnDiscardClickListener discardListener) {
             tvLocation.setText(entity.getDisplayLocation());
             tvFault.setText(!TextUtils.isEmpty(entity.getFaultCategory())
                     ? entity.getFaultCategory()
@@ -126,6 +142,16 @@ public class OfflineReportAdapter extends ListAdapter<OfflineReportEntity, Offli
             }
 
             btnRetryNow.setOnClickListener(v -> listener.onRetryClick(entity));
+
+            // Discard only before upload starts; a syncing report is already on its way
+            boolean discardable = discardListener != null
+                    && !OfflineReportEntity.SYNC_STATE_SYNCING.equals(entity.getSyncState());
+            btnDiscard.setVisibility(discardable ? View.VISIBLE : View.GONE);
+            btnDiscard.setOnClickListener(v -> {
+                if (discardListener != null) {
+                    discardListener.onDiscardClick(entity);
+                }
+            });
         }
     }
 }

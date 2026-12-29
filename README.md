@@ -16,6 +16,7 @@ specifications are in [`essential_documents/PRD.md`](essential_documents/PRD.md)
 | Module 3 — Tracking, Resolution & Offline | Working (Firestore) | Report detail, My Reports tab, community verification, admin resolve flow (after-repair photo), offline Room queue, background sync. | (start your xml files naming convension with m3_)
 | Module 4 — Gamification & Impact Dashboard | Working (live Firestore data) | Rewards, Dashboard (osmdroid map), Admin Stats screens — all live tabs in the shell. | (start your xml files naming convension with m4_)
 | Module 5 — Flood Prediction & Early Warning | Working (live server) | Hybrid forecast+report risk engine, student flood map with location dot + recenter, real FCM alerts via deployed Firebase Cloud Functions, 15-min background poll. | (start your xml files naming convension with m5_)
+| Session persistence & loading polish | Working | Login button with spinner + fade, session restore on cold start (role + department remembered), shimmer skeletons on Queue / My Reports / Home recent reports, login self-heals missing user profiles. |
 
 ### Shared infrastructure — set up once, reused by every module
 
@@ -379,6 +380,16 @@ The real launcher is the General Module's `LoginActivity` — the app installs
 with a single icon and every module is reachable from the shell. Report a
 fault (Module 1) opens from Home's CTA; the flood dashboard (Module 5) opens
 from Home's Flood Watch card, the Dashboard tab, and the admin Map tab.
+
+## Recent session changes (Dec 2026)
+
+- **Withdraw / unsubmit**: students can withdraw pending reports (Module 1) and pending flood tags (Module 5); hard delete including Storage media and queue ticket. Withdraw is restricted to the reporter's own still-pending submissions.
+- **Admin queue**: Firestore-backed live queue (all reports, cross-device), approve (→ VERIFIED), reject (→ REJECTED with a mandatory reason shown to the student), status transitions, Rejected filter, per-side clear of rejected tickets (student clear and admin clear are independent flags).
+- **Flood tags**: admin verify tick per pending tag, admin-only note field surfaced as the 4th advice bullet, reporting card hidden for admins.
+- **Shimmer loading**: `ShimmerRowView` skeleton with left-to-right sweep on Queue, My Reports and Home recent reports while Firestore listeners load.
+- **Login polish**: spinner + fade on LOG IN during authentication; login self-heals a missing `users/{uid}` profile; logout also signs out Firebase.
+- **Session persistence**: role and department stored on successful login; cold starts restore straight into the correct shell (Firebase session persists for real accounts).
+- **Fires tore rules** (`server/firestore.rules`): `users/{uid}` profiles, report status transitions, withdraw deletes — deploy with `firebase deploy --only firestore:rules`.
 
 ## Build and tests
 

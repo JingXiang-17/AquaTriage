@@ -232,6 +232,71 @@ public class CaseTrackingRepository {
         OfflineSyncScheduler.enqueueImmediateSyncForReport(appContext, localId);
     }
 
+    /** Deletes a not-yet-synced offline report row (user withdraw before upload). */
+    public void deleteOfflineReport(long localId, @Nullable OperationCallback callback) {
+        ioExecutor.execute(() -> {
+            try {
+                offlineReportDao.deleteById(localId);
+                if (callback != null) {
+                    mainHandler.post(callback::onSuccess);
+                }
+            } catch (Exception e) {
+                postError(callback, e);
+            }
+        });
+    }
+
+    /**
+     * Hard-deletes a cloud report the user submitted (withdraw). The Firestore document,
+     * its uploaded media, and the module 2 queue ticket are all removed, so admins no
+     * longer see the report in any queue, dashboard, or stat.
+     */
+    public void withdrawReport(@NonNull DefectReport report, @Nullable OperationCallback callback) {
+        FirebaseFirestore firestore = getFirestoreOrNull();
+        if (firestore == null) {
+            postError(callback, new IllegalStateException("Firebase is not available."));
+            return;
+        }
+        String reportId = report.getReportId();
+        // Queue ticket first so the admin queue never outlives the report
+        com.aquatriage.module2_priority.TicketRepositoryProvider.get().removeByReportId(reportId);
+        firestore.collection(COLLECTION_REPORTS).document(reportId).delete()
+                .addOnSuccessListener(unused -> deleteWithdrawnMedia(report, callback))
+                .addOnFailureListener(e -> postError(callback, e));
+    }
+
+    /** Best-effort Storage cleanup after the report doc is gone. */
+    private void deleteWithdrawnMedia(@NonNull DefectReport report,
+                                      @Nullable OperationCallback callback) {
+        com.google.firebase.storage.FirebaseStorage storage =
+                com.google.firebase.storage.FirebaseStorage.getInstance("gs://aquatriage.firebasestorage.app");
+        java.util.List<com.google.android.gms.tasks.Task<?>> deletions = new ArrayList<>();
+        deletions.add(deleteStorageFile(storage, report.getDoorSignPhotoUrl()));
+        deletions.add(deleteStorageFile(storage, report.getFaultVideoUrl()));
+        com.google.android.gms.tasks.Tasks.whenAll(deletions)
+                .addOnSuccessListener(unused -> notifyWithdrawn(callback))
+                .addOnFailureListener(e -> {
+                    // Media cleanup is best-effort; the report itself is already gone
+                    notifyWithdrawn(callback);
+                });
+    }
+
+    @NonNull
+    private static com.google.android.gms.tasks.Task<?> deleteStorageFile(
+            @NonNull com.google.firebase.storage.FirebaseStorage storage,
+            @Nullable String url) {
+        if (TextUtils.isEmpty(url)) {
+            return com.google.android.gms.tasks.Tasks.forResult(null);
+        }
+        return storage.getReferenceFromUrl(url).delete();
+    }
+
+    private void notifyWithdrawn(@Nullable OperationCallback callback) {
+        if (callback != null) {
+            mainHandler.post(callback::onSuccess);
+        }
+    }
+
     public void triggerAutoSync() {
         OfflineSyncScheduler.enqueueAutoSync(appContext);
     }
@@ -268,9 +333,14 @@ public class CaseTrackingRepository {
                     if (snapshots != null) {
                         for (DocumentSnapshot document : snapshots.getDocuments()) {
                             DefectReport report = reportFromDocument(document);
+                            android.util.Log.i("AquaTriage-Q", "doc " + document.getId()
+                                    + " -> " + (report == null ? "PARSE FAILED"
+                                    : report.getBuilding() + "/" + report.getStatus()));
                             if (report != null) reports.add(report);
                         }
                     }
+                    android.util.Log.i("AquaTriage-Q",
+                            "department listener delivering " + reports.size() + " reports");
                     listener.onReportsUpdated(reports);
                 });
     }
@@ -294,6 +364,7 @@ public class CaseTrackingRepository {
             DefectReport report = new DefectReport();
             report.setReportId(document.getId());
             report.setReporterUid(firstString(document, "reporterUid", "reporterId"));
+            report.setReporterName(document.getString("reporterName"));
             report.setLocationLabel(document.getString("locationLabel"));
             report.setFaculty(document.getString("faculty"));
             report.setBuilding(document.getString("building"));
@@ -311,6 +382,7 @@ public class CaseTrackingRepository {
             report.setAfterRepairPhotoUrl(document.getString("afterRepairPhotoUrl"));
             report.setAfterRepairPhotoStoragePath(document.getString("afterRepairPhotoStoragePath"));
             report.setStatus(document.getString("status"));
+            report.setRejectionReason(document.getString("rejectionReason"));
             report.setMeTooCount((int) number(document, "meTooCount"));
             report.setSubscriberUids(stringList(document.get("subscriberUids")));
             Object voters = document.get("notFixedVoterIds");
@@ -407,6 +479,102 @@ public class CaseTrackingRepository {
     }
 
     /**
+     * Observes every report in Firestore in real time — the cross-device source
+     * of truth for the admin queue (no per-user filter).
+     */
+    @NonNull
+    public ListenerRegistration observeAllReports(@NonNull ReportsListener listener) {
+        FirebaseFirestore firestore = getFirestoreOrNull();
+        if (firestore == null) {
+            mainHandler.post(() -> listener.onError(
+                    new IllegalStateException("Firebase is not initialized.")));
+            return () -> {
+            };
+        }
+        return firestore.collection(COLLECTION_REPORTS)
+                .addSnapshotListener((snapshots, error) -> {
+                    if (error != null) {
+                        listener.onError(error);
+                        return;
+                    }
+                    List<DefectReport> reports = new ArrayList<>();
+                    if (snapshots != null) {
+                        for (DocumentSnapshot doc : snapshots.getDocuments()) {
+                            DefectReport report = doc.toObject(DefectReport.class);
+                            // An admin-cleared rejected ticket disappears from the
+                            // admin's Rejected queue (the student's view is unaffected)
+                            if (report != null && !(report.getTicketStatus() == TicketStatus.REJECTED
+                                    && report.isRejectedClearedByAdmin())) {
+                                if (TextUtils.isEmpty(report.getReportId())) {
+                                    report.setReportId(doc.getId());
+                                }
+                                reports.add(report);
+                            }
+                        }
+                    }
+                    reports.sort((a, b) -> Long.compare(b.getCreatedAt(), a.getCreatedAt()));
+                    listener.onReportsUpdated(reports);
+                });
+    }
+
+    /** Admin approval: marks the report VERIFIED and clears any rejection reason. */
+    public void approveReport(@NonNull String reportId, @Nullable OperationCallback callback) {
+        updateStatusFields(reportId, callback, map -> {
+            map.put("status", "VERIFIED");
+            map.put("rejectionReason", null);
+        });
+    }
+
+    /** Admin rejection: marks the report REJECTED with a mandatory reason. */
+    public void rejectReport(@NonNull String reportId, @NonNull String reason,
+                             @Nullable OperationCallback callback) {
+        updateStatusFields(reportId, callback, map -> {
+            map.put("status", "REJECTED");
+            map.put("rejectionReason", reason);
+        });
+    }
+
+    /** Generic status write (Pending / In Progress / Reopened / Resolved). */
+    public void setReportStatus(@NonNull String reportId, @NonNull TicketStatus newStatus,
+                                @Nullable OperationCallback callback) {
+        updateStatusFields(reportId, callback, map -> map.put("status", newStatus.getValue()));
+    }
+
+    /**
+     * "Clear" a rejected ticket: sets a per-side dismissed flag. Student clearing
+     * hides it in the student's lists only; admin clearing hides it in the admin
+     * Rejected queue only. The document stays for the other side.
+     */
+    public void clearRejectedTicket(@NonNull String reportId, boolean byAdmin,
+                                    @Nullable OperationCallback callback) {
+        updateStatusFields(reportId, callback, map ->
+                map.put(byAdmin ? "rejectedClearedByAdmin" : "rejectedClearedByStudent", true));
+    }
+
+    private interface FieldMutator {
+        void apply(@NonNull Map<String, Object> updates);
+    }
+
+    private void updateStatusFields(@NonNull String reportId, @Nullable OperationCallback callback,
+                                    @NonNull FieldMutator mutator) {
+        FirebaseFirestore firestore = getFirestoreOrNull();
+        if (firestore == null) {
+            postError(callback, new IllegalStateException("Firebase is not available."));
+            return;
+        }
+        Map<String, Object> updates = new java.util.HashMap<>();
+        mutator.apply(updates);
+        updates.put("updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+        firestore.collection(COLLECTION_REPORTS).document(reportId).update(updates)
+                .addOnSuccessListener(unused -> {
+                    if (callback != null) {
+                        mainHandler.post(callback::onSuccess);
+                    }
+                })
+                .addOnFailureListener(e -> postError(callback, e));
+    }
+
+    /**
      * Observes a single defect report document in real time.
      */
     @NonNull
@@ -439,8 +607,53 @@ public class CaseTrackingRepository {
                         return;
                     }
                     DefectReport report = reportFromDocument(snapshot);
+                    if (report != null) {
+                        resolveMediaUrls(report, () -> listener.onReportUpdated(report));
+                        return;
+                    }
                     listener.onReportUpdated(report);
                 });
+    }
+
+    /**
+     * The submit flow stores opaque Storage paths (photoStoragePath /
+     * videoStoragePath) but the detail screen displays download URLs. Resolve
+     * the URLs once, off the Firestore callback thread, then deliver.
+     */
+    private void resolveMediaUrls(@NonNull DefectReport report, @NonNull Runnable done) {
+        // Prefer explicit storage paths written at submit time
+        String photoPath = report.getDoorSignPhotoPath();
+        String videoPath = report.getFaultVideoStoragePath();
+        java.util.concurrent.atomic.AtomicInteger remaining =
+                new java.util.concurrent.atomic.AtomicInteger(0);
+        Runnable step = () -> {
+            if (remaining.decrementAndGet() == 0) {
+                mainHandler.post(done);
+            }
+        };
+        if (!TextUtils.isEmpty(photoPath)) {
+            remaining.incrementAndGet();
+            com.google.firebase.storage.FirebaseStorage.getInstance("gs://aquatriage.firebasestorage.app")
+                    .getReference(photoPath)
+                    .getDownloadUrl()
+                    .addOnSuccessListener(url -> report.setDoorSignPhotoUrl(url.toString()))
+                    .addOnFailureListener(e -> android.util.Log.w("AquaTriage-M3",
+                            "Could not resolve photo URL for " + photoPath, e))
+                    .addOnCompleteListener(t -> step.run());
+        }
+        if (!TextUtils.isEmpty(videoPath)) {
+            remaining.incrementAndGet();
+            com.google.firebase.storage.FirebaseStorage.getInstance("gs://aquatriage.firebasestorage.app")
+                    .getReference(videoPath)
+                    .getDownloadUrl()
+                    .addOnSuccessListener(url -> report.setFaultVideoUrl(url.toString()))
+                    .addOnFailureListener(e -> android.util.Log.w("AquaTriage-M3",
+                            "Could not resolve video URL for " + videoPath, e))
+                    .addOnCompleteListener(t -> step.run());
+        }
+        if (remaining.get() == 0) {
+            mainHandler.post(done);
+        }
     }
 
     /**

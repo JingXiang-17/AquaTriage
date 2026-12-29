@@ -25,6 +25,12 @@ public final class InMemoryTicketRepository implements TicketRepository {
         ticketsById.put(ticket.getId(), ticket);
     }
 
+    /** Drops the queue ticket linked to a withdrawn report (no longer active). */
+    public synchronized void removeByReportId(String reportId) {
+        ticketsById.values().removeIf(
+                ticket -> reportId.equals(ticket.getReportId()));
+    }
+
     @Override
     public void getActiveTickets(Callback<List<Ticket>> callback) {
         List<Ticket> active = new ArrayList<>();

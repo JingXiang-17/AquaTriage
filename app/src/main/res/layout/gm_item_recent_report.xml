@@ -19,8 +19,6 @@
             android:id="@+id/tv_recent_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
             android:textColor="@color/aqua_navy"
             android:textSize="@dimen/text_caption"
             android:textStyle="bold" />

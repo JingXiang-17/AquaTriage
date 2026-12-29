@@ -39,4 +39,20 @@ public class PrefsSessionStore implements SessionStore {
     public void setAvatarPath(String userId, String path) {
         prefs.edit().putString("avatar_" + userId, path).apply();
     }
+
+    /** Remembers the last routed role so cold starts restore the session
+     *  (including the admin role) without re-querying Firestore. */
+    public String getLastRole() {
+        return prefs.getString("last_role", null);
+    }
+
+    public String getLastDepartment() {
+        return prefs.getString("last_department", null);
+    }
+
+    public void setLastSession(String role, String department) {
+        prefs.edit().putString("last_role", role)
+                .putString("last_department", department == null ? "" : department)
+                .apply();
+    }
 }

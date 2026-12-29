@@ -110,7 +110,8 @@ final class ReportStats {
         List<MapDefect> pins = new ArrayList<>();
         for (ReportSummary report : reports) {
             if (!report.resolved && report.latitude != null && report.longitude != null) {
-                pins.add(new MapDefect(report.place, report.latitude, report.longitude, report.litresPerDay));
+                pins.add(new MapDefect(report.place, report.latitude, report.longitude,
+                        report.litresPerDay, report.reportId));
             }
         }
         return pins;

@@ -11,7 +11,6 @@ import com.aquatriage.General_Module.storage.PrefsSessionStore;
 import com.aquatriage.General_Module.storage.SqliteUserRepository;
 import com.aquatriage.General_Module.ui.HomeFragment;
 import com.aquatriage.General_Module.ui.ProfileFragment;
-import com.aquatriage.General_Module.ui.AdminFragment;
 import com.aquatriage.General_Module.util.Background;
 import com.aquatriage.module2_priority.AdminQueueFragment;
 import com.aquatriage.module3_tracking.ui.myreports.MyReportsFragment;
@@ -57,6 +56,9 @@ public class CoreApp extends Application {
         // Runs in the background; later login attempts queue up behind it.
         Background.execute(() -> auth.ensureDefaultAdmin());
         // Firebase Auth is account-backed and is established by login/registration.
+        // Admin queue reads Firestore: every admin device sees all reports live.
+        Background.execute(() -> com.aquatriage.module2_priority.TicketRepositoryProvider
+                .set(new com.aquatriage.module2_priority.FirestoreTicketRepository(this)));
         // 15-minute background weather poll (README Module 5): refreshes risk and
         // dispatches alerts without opening the flood dashboard.
         scheduleFloodWeatherPoll();

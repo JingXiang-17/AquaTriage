@@ -22,7 +22,8 @@ final class ReportReader {
                 resolved,
                 resolved ? repairDays(report) : null,
                 report.getDouble("latitude"),
-                report.getDouble("longitude"));
+                report.getDouble("longitude"),
+                report.getId());
     }
 
     /** "Building · Room", or the fallback when both are blank. */

@@ -10,7 +10,8 @@ public final class QueueFilter {
         ALL_ACTIVE,
         PENDING,
         REOPENED,
-        IN_PROGRESS;
+        IN_PROGRESS,
+        REJECTED;
 
         boolean matches(TicketStatus status) {
             switch (this) {
@@ -20,6 +21,8 @@ public final class QueueFilter {
                     return status == TicketStatus.REOPENED;
                 case IN_PROGRESS:
                     return status == TicketStatus.IN_PROGRESS;
+                case REJECTED:
+                    return status == TicketStatus.REJECTED;
                 case ALL_ACTIVE:
                 default:
                     return status.isActive();
@@ -32,7 +35,8 @@ public final class QueueFilter {
 
     /**
      * @param department {@code null} means "All"
-     * @return active tickets matching both chips, in the admin queue order
+     * @param includeInactive when true (Rejected tab) inactive tickets are matched too
+     * @return tickets matching both chips, in the admin queue order
      */
     public static List<Ticket> apply(Iterable<Ticket> tickets,
                                      Department department,
@@ -40,7 +44,10 @@ public final class QueueFilter {
         StatusFilter status = statusFilter == null ? StatusFilter.ALL_ACTIVE : statusFilter;
         List<Ticket> matching = new ArrayList<>();
         for (Ticket ticket : tickets) {
-            if (!ticket.isActive() || !status.matches(ticket.getStatus())) {
+            boolean statusMatched = statusFilter == StatusFilter.REJECTED
+                    ? ticket.getStatus() == TicketStatus.REJECTED
+                    : ticket.isActive() && status.matches(ticket.getStatus());
+            if (!statusMatched) {
                 continue;
             }
             if (department != null && ticket.getDepartment() != department) {

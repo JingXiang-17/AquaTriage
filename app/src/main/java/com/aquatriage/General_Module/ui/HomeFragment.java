@@ -40,10 +40,11 @@ import java.util.List;
  */
 public class HomeFragment extends Fragment {
 
-    private static final int RECENT_REPORTS_SHOWN = 3;
+    private static final int RECENT_REPORTS_SHOWN = 5;
 
     private ListenerRegistration reportsListener;
     private LinearLayout recentContainer;
+    private android.view.View recentShimmer;
     private View recentSeeAll;
 
     public HomeFragment() {
@@ -70,18 +71,9 @@ public class HomeFragment extends Fragment {
 
         bindFloodWatchCard(view);
 
-        // Recent reports: header tap toggles the section, "See all" opens the tab
+        // Recent reports: always visible (5 most recent), "See all" opens the tab
         recentContainer = view.findViewById(R.id.container_recent_reports);
-        View recentHeader = view.findViewById(R.id.row_recent_header);
-        recentHeader.setOnClickListener(v -> {
-            boolean expanded = recentContainer.getVisibility() == View.VISIBLE;
-            recentContainer.setVisibility(expanded ? View.GONE : View.VISIBLE);
-            ImageView chevron = view.findViewById(R.id.iv_recent_chevron);
-            chevron.setRotation(expanded ? 0f : 90f);
-            if (!expanded && recentContainer.getChildCount() == 0) {
-                startObservingReports();
-            }
-        });
+        recentShimmer = view.findViewById(R.id.shimmer_recent_reports);
         recentSeeAll = view.findViewById(R.id.tv_recent_see_all);
         recentSeeAll.setOnClickListener(v ->
                 ((Navigator) requireActivity()).navigateTo(CoreApp.MY_REPORTS_ID));
@@ -89,6 +81,7 @@ public class HomeFragment extends Fragment {
         if (user.isAdmin()) {
             recentSeeAll.setVisibility(View.GONE);
         }
+        startObservingReports();
     }
 
     private void bindFloodWatchCard(View view) {
@@ -161,14 +154,21 @@ public class HomeFragment extends Fragment {
                 new CaseTrackingRepository.ReportsListener() {
                     @Override
                     public void onReportsUpdated(@NonNull List<DefectReport> reports) {
+                        android.util.Log.i("AquaTriage-Home",
+                                "Recent reports updated: " + reports.size());
                         if (getView() == null) {
                             return;
+                        }
+                        if (recentShimmer != null) {
+                            recentShimmer.setVisibility(android.view.View.GONE);
                         }
                         renderRecentReports(reports);
                     }
 
                     @Override
                     public void onError(@NonNull Exception error) {
+                        android.util.Log.e("AquaTriage-Home",
+                                "Recent reports listener failed.", error);
                         if (getView() != null) {
                             showEmptyRecent();
                         }
@@ -211,7 +211,16 @@ public class HomeFragment extends Fragment {
 
         TextView status = row.findViewById(R.id.tv_recent_status);
         TicketStatus ticketStatus = TicketStatus.fromValue(report.getStatus());
+        // §15 status tokens: background colour + icon, never colour alone
         status.setText(ticketStatus.getDisplayLabel());
+        status.setBackgroundResource(bgResOf(ticketStatus));
+        android.graphics.drawable.Drawable icon = ContextCompat.getDrawable(
+                requireContext(), iconResOf(ticketStatus));
+        if (icon != null) {
+            icon.setTint(ContextCompat.getColor(requireContext(), iconTintOf(ticketStatus)));
+            status.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, null, null, null);
+            status.setCompoundDrawablePadding((int) (6 * getResources().getDisplayMetrics().density));
+        }
 
         TextView time = row.findViewById(R.id.tv_recent_time);
         long timestamp = report.getUpdatedAt() > 0
@@ -228,7 +237,67 @@ public class HomeFragment extends Fragment {
         });
     }
 
+    /** §15 chip colours per status (same tokens as My Reports / Case Tracking). */
+    private static int bgResOf(TicketStatus status) {
+        switch (status) {
+            case VERIFIED:
+                return R.color.chip_verified_bg;   // blue-green tint
+            case IN_PROGRESS:
+                return R.color.chip_in_progress_bg;
+            case RESOLVED:
+                return R.color.chip_resolved_bg;   // green
+            case REOPENED:
+            case REJECTED:
+                return R.color.chip_reopened_bg;   // red tint
+            case PENDING_SYNC:
+            case PENDING:
+            default:
+                return R.color.chip_pending_bg;    // yellow-grey tint
+        }
+    }
+
+    private static int iconResOf(TicketStatus status) {
+        switch (status) {
+            case VERIFIED:
+                return R.drawable.ic_check_circle;
+            case IN_PROGRESS:
+                return R.drawable.ic_build;
+            case RESOLVED:
+                return R.drawable.ic_done_all;
+            case REOPENED:
+                return R.drawable.ic_refresh;
+            case REJECTED:
+                return R.drawable.ic_close;
+            case PENDING_SYNC:
+                return R.drawable.ic_schedule;
+            case PENDING:
+            default:
+                return R.drawable.ic_schedule;
+        }
+    }
+
+    private static int iconTintOf(TicketStatus status) {
+        switch (status) {
+            case VERIFIED:
+                return R.color.m3_aqua_blue;
+            case IN_PROGRESS:
+                return R.color.aqua_teal;
+            case RESOLVED:
+                return R.color.aqua_success;
+            case REOPENED:
+            case REJECTED:
+                return R.color.aqua_error;
+            case PENDING_SYNC:
+            case PENDING:
+            default:
+                return R.color.m3_aqua_slate;
+        }
+    }
+
     private void showEmptyRecent() {
+        if (recentShimmer != null) {
+            recentShimmer.setVisibility(android.view.View.GONE);
+        }
         recentContainer.removeAllViews();
         TextView empty = new TextView(requireContext());
         empty.setText(R.string.gm_home_recent_reports_empty);

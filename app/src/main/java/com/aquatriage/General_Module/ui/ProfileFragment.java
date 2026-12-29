@@ -114,11 +114,12 @@ public class ProfileFragment extends Fragment {
             reloadManagedUsers();
         }
 
-        // Photo upload: system photo picker, no storage permission needed.
+        // Photo upload: system photo picker (no storage permission needed),
+        // then an in-app round cropper before anything is saved.
         photoPicker = registerForActivityResult(
                 new ActivityResultContracts.PickVisualMedia(), uri -> {
                     if (uri != null) {
-                        saveAvatar(uri, user);
+                        showCropDialog(uri, user);
                     }
                 });
         view.findViewById(R.id.btn_upload_photo).setOnClickListener(v ->
@@ -229,18 +230,53 @@ public class ProfileFragment extends Fragment {
                 .show();
     }
 
-    /** Copies the picked image into private storage and shows it. */
-    private void saveAvatar(@NonNull Uri uri, @NonNull User user) {
+    /**
+     * Round-crop step: shows the picked photo in an interactive circular mask
+     * (drag to pan, pinch to zoom); confirming writes the cropped square to
+     * private storage and updates the avatar.
+     */
+    private void showCropDialog(@NonNull Uri uri, @NonNull User user) {
+        // Copy the picked content into cache so the crop view can decode it
+        File staged = new File(requireContext().getCacheDir(), "avatar_stage.jpg");
+        try (InputStream in = requireContext().getContentResolver().openInputStream(uri);
+             FileOutputStream out = new FileOutputStream(staged)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                out.write(buffer, 0, read);
+            }
+        } catch (Exception error) {
+            UiUtil.error(tvProfileMessage, getString(R.string.gm_profile_photo_failed));
+            return;
+        }
+
+        View dialogView = getLayoutInflater().inflate(R.layout.gm_dialog_crop_photo, null, false);
+        RoundCropView cropView = dialogView.findViewById(R.id.round_crop_view);
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.gm_crop_title)
+                .setView(dialogView)
+                .setPositiveButton(R.string.gm_crop_save, (dialog, which) -> {
+                    android.graphics.Bitmap cropped = cropView.cropCircle(512);
+                    if (cropped != null) {
+                        saveAvatarBitmap(cropped, user);
+                    } else {
+                        UiUtil.error(tvProfileMessage, getString(R.string.gm_profile_photo_failed));
+                    }
+                })
+                .setNegativeButton(R.string.gm_crop_cancel, null)
+                .show();
+        // Set after show(): the view must be laid out before fitting the image
+        cropView.post(() -> cropView.setImageFile(staged.getAbsolutePath()));
+    }
+
+    /** Writes the cropped round avatar into private storage and shows it. */
+    private void saveAvatarBitmap(@NonNull android.graphics.Bitmap bitmap, @NonNull User user) {
         Background.run(this, () -> {
+            // PNG keeps the transparent corners; JPEG would fill them black
             File dest = new File(requireContext().getFilesDir(),
-                    "avatar_" + user.getId() + ".jpg");
-            try (InputStream in = requireContext().getContentResolver().openInputStream(uri);
-                 FileOutputStream out = new FileOutputStream(dest)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = in.read(buffer)) > 0) {
-                    out.write(buffer, 0, read);
-                }
+                    "avatar_" + user.getId() + ".png");
+            try (FileOutputStream out = new FileOutputStream(dest)) {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
                 return dest.getAbsolutePath();
             }
         }, (path, error) -> {

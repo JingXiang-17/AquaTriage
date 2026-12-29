@@ -70,6 +70,13 @@ public class AuthService {
     public void logout() {
         currentUser = null;
         session.clear();
+        // Also end the Firebase session; otherwise LoginActivity's resume check
+        // sees the still-signed-in account and immediately logs the user back in.
+        try {
+            com.google.firebase.auth.FirebaseAuth.getInstance().signOut();
+        } catch (Exception ignored) {
+            // Firebase may be uninitialised for local-only accounts
+        }
     }
 
     private void startSession(User user) {

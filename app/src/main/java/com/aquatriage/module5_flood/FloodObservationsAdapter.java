@@ -21,14 +21,45 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
         void onObservationTapped(FloodObservation observation);
     }
 
+    interface WithdrawListener {
+        void onWithdrawRequested(FloodObservation observation);
+    }
+
+    /** Admin-only: verify one pending tag from its card (small tick icon). */
+    interface VerifyListener {
+        void onVerifyRequested(FloodObservation observation);
+    }
+
     private final List<FloodObservation> observations = new ArrayList<>();
     private final List<FloodZone> zones = new ArrayList<>();
     private final Listener listener;
     private final boolean showZoneName;
+    private final WithdrawListener withdrawListener;
+    private final VerifyListener verifyListener;
 
     FloodObservationsAdapter(boolean showZoneName, Listener listener) {
+        this(showZoneName, listener, null, null);
+    }
+
+    /** Student variant: withdraw button on pending rows (My Tags). */
+    FloodObservationsAdapter(boolean showZoneName, Listener listener,
+                             WithdrawListener withdrawListener) {
+        this(showZoneName, listener, withdrawListener, null);
+    }
+
+    /** Admin variant: verify tick on pending rows, no withdraw. */
+    FloodObservationsAdapter(boolean showZoneName, Listener listener,
+                             VerifyListener verifyListener) {
+        this(showZoneName, listener, null, verifyListener);
+    }
+
+    private FloodObservationsAdapter(boolean showZoneName, Listener listener,
+                                     WithdrawListener withdrawListener,
+                                     VerifyListener verifyListener) {
         this.showZoneName = showZoneName;
         this.listener = listener;
+        this.withdrawListener = withdrawListener;
+        this.verifyListener = verifyListener;
     }
 
     void submit(List<FloodObservation> newObservations, List<FloodZone> newZones) {
@@ -76,10 +107,19 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
         }
 
         TextView statusView = holder.itemView.findViewById(R.id.m5_observation_status);
+        View withdrawButton = holder.itemView.findViewById(R.id.m5_observation_withdraw);
+        View verifyButton = holder.itemView.findViewById(R.id.m5_observation_verify);
+        boolean adminViewing = verifyListener != null;
         if (observation.isConfirmed()) {
-            statusView.setText(context.getString(
-                    R.string.m5_status_points_credited, observation.pointsCredited));
-            statusView.setTextColor(ContextCompat.getColor(context, R.color.aqua_success));
+            // +pts is a student-facing reward; admins just see the confirmed state
+            if (adminViewing) {
+                statusView.setText(context.getString(R.string.m5_status_confirmed));
+                statusView.setTextColor(ContextCompat.getColor(context, R.color.aqua_success));
+            } else {
+                statusView.setText(context.getString(
+                        R.string.m5_status_points_credited, observation.pointsCredited));
+                statusView.setTextColor(ContextCompat.getColor(context, R.color.aqua_success));
+            }
         } else {
             statusView.setText(context.getString(R.string.m5_status_pending));
             statusView.setTextColor(ContextCompat.getColor(context, R.color.aqua_amber_ink));
@@ -90,6 +130,26 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
                 listener.onObservationTapped(observation);
             }
         });
+
+        if (withdrawButton != null) {
+            // Withdraw is a student action; admins verify instead
+            boolean withdrawable = withdrawListener != null && !observation.isConfirmed();
+            withdrawButton.setVisibility(withdrawable ? View.VISIBLE : View.GONE);
+            withdrawButton.setOnClickListener(v -> {
+                if (withdrawListener != null) {
+                    withdrawListener.onWithdrawRequested(observation);
+                }
+            });
+        }
+        if (verifyButton != null) {
+            boolean verifiable = verifyListener != null && !observation.isConfirmed();
+            verifyButton.setVisibility(verifiable ? View.VISIBLE : View.GONE);
+            verifyButton.setOnClickListener(v -> {
+                if (verifyListener != null) {
+                    verifyListener.onVerifyRequested(observation);
+                }
+            });
+        }
     }
 
     @Override

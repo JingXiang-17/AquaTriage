@@ -98,6 +98,10 @@
     <string name="gm_role">Role</string>
     <string name="gm_save_changes">Save Changes</string>
     <string name="gm_profile_upload_photo">Upload profile photo</string>
+    <string name="gm_crop_title">Adjust your photo</string>
+    <string name="gm_crop_hint">Drag to reposition • Pinch to zoom</string>
+    <string name="gm_crop_save">Set photo</string>
+    <string name="gm_crop_cancel">Cancel</string>
     <string name="gm_profile_photo_saved">Profile photo updated.</string>
     <string name="gm_profile_photo_failed">Could not load that photo. Try another.</string>
     <string name="gm_profile_saved">Profile saved.</string>

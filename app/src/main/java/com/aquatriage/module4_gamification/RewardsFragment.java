@@ -49,6 +49,17 @@ public class RewardsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        // Defensive: admins have no rewards — only students and staff earn points.
+        com.aquatriage.General_Module.model.User rewardsUser =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        if (rewardsUser != null && rewardsUser.isAdmin()) {
+            // Hide every content view: admins never earn or spend AquaPoints.
+            for (int i = 0; i < ((android.view.ViewGroup) view).getChildCount(); i++) {
+                ((android.view.ViewGroup) view).getChildAt(i).setVisibility(View.GONE);
+            }
+            return;
+        }
+
         boolean firstLoad = catalog.isEmpty();
         if (firstLoad) {
             catalog.addAll(createFakeCatalog());

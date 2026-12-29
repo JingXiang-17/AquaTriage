@@ -116,11 +116,12 @@ public class AiProcessingFragment extends Fragment {
         }
         try {
         Uri photoUri = flow.getPhotoUri();
-        String photoMimeType = imageMimeType(photoUri);
-        MultipartBody.Part photoPart = part("doorSign", photo, photoMimeType);
+        File uploadPhoto = compressedPhoto(photo);
+        MultipartBody.Part photoPart = part("doorSign", uploadPhoto, "image/jpeg");
         MultipartBody.Part videoPart = part("faultVideo", video, "video/mp4");
-        android.util.Log.d("AI_DEBUG", "Starting triage request: photo=" + photo.getName()
-                + ", mime=" + photoMimeType + ", bytes=" + photo.length()
+        android.util.Log.d("AI_DEBUG", "Starting triage request: photo=" + uploadPhoto.getName()
+                + ", mime=image/jpeg, bytes=" + uploadPhoto.length()
+                + " (original " + photo.length() + ")"
                 + ", video=" + video.getName() + ", bytes=" + video.length());
         double lat = flow.getLocation() == null ? 0 : flow.getLocation().getLatitude();
         double lng = flow.getLocation() == null ? 0 : flow.getLocation().getLongitude();
@@ -357,8 +358,46 @@ public class AiProcessingFragment extends Fragment {
         return type.toLowerCase(java.util.Locale.ROOT);
     }
 
-    private MultipartBody.Part part(String name, File file, String type) {
-        RequestBody body = RequestBody.create(file, MediaType.parse(type));
+    /**
+     * Downscales and re-compresses the camera photo before upload: a 3-8 MB
+     * original becomes a ~300 KB JPEG, cutting the mobile-data upload — the
+     * dominant wait before the AI even starts — by several times. Door-sign
+     * text stays legible at 1280 px on the long edge. Falls back to the
+     * original file if decoding or compression fails.
+     */
+    private File compressedPhoto(File original) {
+        try {
+            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeFile(original.getAbsolutePath(), bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return original;
+            }
+            int sample = 1;
+            while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1280) {
+                sample *= 2;
+            }
+            android.graphics.BitmapFactory.Options decode = new android.graphics.BitmapFactory.Options();
+            decode.inSampleSize = sample;
+            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeFile(
+                    original.getAbsolutePath(), decode);
+            if (bitmap == null) {
+                return original;
+            }
+            File scaled = File.createTempFile("triage_photo", ".jpg",
+                    requireContext().getCacheDir());
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(scaled)) {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
+            }
+            bitmap.recycle();
+            return scaled;
+        } catch (Exception error) {
+            android.util.Log.w("AI_DEBUG", "Photo compression failed; uploading original.", error);
+            return original;
+        }
+    }
+
+    private MultipartBody.Part part(String name, File file, String type) {        RequestBody body = RequestBody.create(file, MediaType.parse(type));
         String filename = file.getName();
         String extension = "image/png".equals(type) ? ".png"
                 : "image/webp".equals(type) ? ".webp"

@@ -52,6 +52,7 @@
                 android:id="@+id/priority_summary_active_count"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:text="@string/admin_queue_active_count_loading"
                 android:textColor="@color/aqua_navy"
                 android:textSize="@dimen/text_body"
                 android:textStyle="bold" />
@@ -61,6 +62,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_8"
+                android:text="@string/admin_queue_active_loss_loading"
                 android:textColor="@color/aqua_ink"
                 android:textSize="@dimen/text_body" />
 
@@ -69,6 +71,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_8"
+                android:text="@string/admin_queue_resolved_count_loading"
                 android:textColor="@color/aqua_navy"
                 android:textSize="@dimen/text_body"
                 android:textStyle="bold" />
@@ -78,6 +81,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_8"
+                android:text="@string/admin_queue_saved_loss_loading"
                 android:textColor="@color/aqua_ink"
                 android:textSize="@dimen/text_body" />
         </LinearLayout>
@@ -114,6 +118,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/admin_queue_resolved" />
+            <com.google.android.material.chip.Chip
+                android:id="@+id/priority_chip_status_rejected"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/status_rejected" />
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
@@ -125,6 +135,7 @@
         android:layout_marginBottom="@dimen/space_8"
         android:paddingStart="@dimen/screen_padding_horizontal"
         android:paddingEnd="@dimen/screen_padding_horizontal"
+        android:text="@string/admin_queue_loading_rows"
         android:textColor="@color/aqua_charcoal"
         android:textSize="@dimen/text_caption" />
 
@@ -142,12 +153,29 @@
             android:paddingEnd="@dimen/screen_padding_horizontal"
             android:paddingBottom="@dimen/space_24" />
 
+        <LinearLayout
+            android:id="@+id/priority_queue_shimmer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingStart="@dimen/screen_padding_horizontal"
+            android:paddingEnd="@dimen/screen_padding_horizontal"
+            android:visibility="gone"
+            android:importantForAccessibility="no">
+
+            <include layout="@layout/m2_item_queue_skeleton" />
+            <include layout="@layout/m2_item_queue_skeleton" />
+            <include layout="@layout/m2_item_queue_skeleton" />
+            <include layout="@layout/m2_item_queue_skeleton" />
+        </LinearLayout>
+
         <ProgressBar
             android:id="@+id/priority_queue_loading"
             style="?android:attr/progressBarStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+            android:layout_gravity="center"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/priority_queue_empty"

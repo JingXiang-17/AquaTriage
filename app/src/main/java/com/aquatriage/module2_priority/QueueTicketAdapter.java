@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
@@ -25,6 +26,16 @@ import java.util.Locale;
 final class QueueTicketAdapter extends ListAdapter<DefectReport, QueueTicketAdapter.ViewHolder> {
     interface OnTicketClickListener {
         void onTicketClick(@NonNull DefectReport report);
+    }
+
+    interface OnTicketActionListener {
+        void onApprove(@NonNull DefectReport report);
+
+        void onReject(@NonNull DefectReport report);
+
+        void onStatusChange(@NonNull DefectReport report);
+
+        void onClearRejected(@NonNull DefectReport report);
     }
 
     private static final DiffUtil.ItemCallback<DefectReport> DIFF =
@@ -45,10 +56,18 @@ final class QueueTicketAdapter extends ListAdapter<DefectReport, QueueTicketAdap
             };
 
     private final OnTicketClickListener listener;
+    @Nullable
+    private final OnTicketActionListener actionListener;
 
     QueueTicketAdapter(@NonNull OnTicketClickListener listener) {
+        this(listener, null);
+    }
+
+    QueueTicketAdapter(@NonNull OnTicketClickListener listener,
+                       @Nullable OnTicketActionListener actionListener) {
         super(DIFF);
         this.listener = listener;
+        this.actionListener = actionListener;
     }
 
     @NonNull
@@ -82,6 +101,24 @@ final class QueueTicketAdapter extends ListAdapter<DefectReport, QueueTicketAdap
         holder.score.setVisibility(View.GONE);
         StatusChipHelper.bind(holder.status, report.getTicketStatus());
         holder.itemView.setOnClickListener(view -> listener.onTicketClick(report));
+
+        // Quick actions: decide on Pending; clear on Rejected (admin-side only)
+        boolean pendingDecision = actionListener != null && !report.isDemo()
+                && report.getTicketStatus() == TicketStatus.PENDING;
+        boolean rejectedClear = actionListener != null && !report.isDemo()
+                && report.getTicketStatus() == TicketStatus.REJECTED;
+        holder.approve.setVisibility(pendingDecision ? View.VISIBLE : View.GONE);
+        holder.reject.setVisibility(pendingDecision ? View.VISIBLE : View.GONE);
+        holder.setStatus.setVisibility(pendingDecision ? View.VISIBLE : View.GONE);
+        holder.clearRejected.setVisibility(rejectedClear ? View.VISIBLE : View.GONE);
+        if (pendingDecision) {
+            holder.approve.setOnClickListener(v -> actionListener.onApprove(report));
+            holder.reject.setOnClickListener(v -> actionListener.onReject(report));
+            holder.setStatus.setOnClickListener(v -> actionListener.onStatusChange(report));
+        }
+        if (rejectedClear) {
+            holder.clearRejected.setOnClickListener(v -> actionListener.onClearRejected(report));
+        }
     }
 
     private static String safe(String value, String fallback) {
@@ -104,6 +141,10 @@ final class QueueTicketAdapter extends ListAdapter<DefectReport, QueueTicketAdap
         final TextView level;
         final TextView score;
         final Chip sample;
+        final View approve;
+        final View reject;
+        final View setStatus;
+        final View clearRejected;
 
         ViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -116,6 +157,10 @@ final class QueueTicketAdapter extends ListAdapter<DefectReport, QueueTicketAdap
             level = itemView.findViewById(R.id.priority_row_level);
             score = itemView.findViewById(R.id.priority_row_score);
             sample = itemView.findViewById(R.id.priority_row_sample);
+            approve = itemView.findViewById(R.id.priority_row_approve);
+            reject = itemView.findViewById(R.id.priority_row_reject);
+            setStatus = itemView.findViewById(R.id.priority_row_set_status);
+            clearRejected = itemView.findViewById(R.id.priority_row_clear_rejected);
         }
     }
 }

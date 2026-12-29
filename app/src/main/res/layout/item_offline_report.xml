@@ -47,8 +47,6 @@
                     android:id="@+id/tvOfflineLocation"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="2"
                     android:textColor="@color/aqua_navy"
                     android:textSize="@dimen/text_body"
                     android:textStyle="bold"
@@ -59,8 +57,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/space_4"
-                    android:ellipsize="end"
-                    android:maxLines="1"
                     android:textColor="@color/aqua_navy"
                     android:textSize="@dimen/text_body"
                     tools:text="Pipe Burst" />
@@ -94,6 +90,20 @@
                 android:layout_width="0dp"
                 android:layout_height="0dp"
                 android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDiscardOffline"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="@dimen/min_touch_target"
+                android:minHeight="@dimen/min_touch_target"
+                android:paddingStart="@dimen/space_8"
+                android:paddingEnd="@dimen/space_8"
+                android:text="@string/btn_discard"
+                android:textAllCaps="false"
+                android:textColor="@color/aqua_error"
+                android:textSize="@dimen/text_body" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRetryNow"

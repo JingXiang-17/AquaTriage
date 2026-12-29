@@ -75,6 +75,12 @@ public class MyReportsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        // Defensive: admins never get this tab, so this only fires via explicit
+        // intents — show the empty state and skip the student-only wiring.
+        com.aquatriage.General_Module.model.User sessionUser =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        boolean viewerIsAdmin = sessionUser != null && sessionUser.isAdmin();
+
         bannerOffline = view.findViewById(R.id.bannerOffline);
         sectionLocalQueue = view.findViewById(R.id.sectionLocalQueue);
         sectionSubmittedReports = view.findViewById(R.id.sectionSubmittedReports);
@@ -83,10 +89,16 @@ public class MyReportsFragment extends Fragment {
         RecyclerView rvOffline = view.findViewById(R.id.rvOfflineReports);
         RecyclerView rvSubmitted = view.findViewById(R.id.rvSubmittedReports);
 
+        viewModel = new ViewModelProvider(this).get(MyReportsViewModel.class);
+        if (viewerIsAdmin) {
+            cardEmptyState.setVisibility(View.VISIBLE);
+            return;
+        }
+
         offlineAdapter = new OfflineReportAdapter(entity -> {
             viewModel.retryOfflineReport(entity.getLocalId());
             Snackbar.make(view, R.string.sync_retry_enqueued, Snackbar.LENGTH_SHORT).show();
-        });
+        }, this::confirmDiscardOffline);
         rvOffline.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvOffline.setAdapter(offlineAdapter);
 
@@ -94,20 +106,36 @@ public class MyReportsFragment extends Fragment {
             if (report.getReportId() != null && !report.getReportId().isEmpty()) {
                 startActivity(ReportDetailActivity.createIntent(requireContext(), report.getReportId()));
             }
-        });
+        }, this::confirmWithdrawReport, viewModel.getCurrentUserUid());
         rvSubmitted.setLayoutManager(new LinearLayoutManager(requireContext()));
         rvSubmitted.setAdapter(submittedAdapter);
 
-        viewModel = new ViewModelProvider(this).get(MyReportsViewModel.class);
         viewModel.getOfflineReports().observe(getViewLifecycleOwner(), entities -> {
             List<OfflineReportEntity> safeList = entities != null ? entities : Collections.emptyList();
-            offlineAdapter.submitList(safeList, this::updateSectionVisibility);
+            offlineAdapter.submitList(safeList, () -> updateSectionVisibility(
+                    offlineAdapter.getCurrentList().size(),
+                    submittedAdapter.getCurrentList().size()));
+            updateSectionVisibility(safeList.size(), submittedAdapter.getCurrentList().size());
         });
 
+        android.view.ViewGroup myReportsShimmer =
+                view.findViewById(R.id.my_reports_shimmer);
         viewModel.getSubmittedReports().observe(getViewLifecycleOwner(), reports -> {
+            android.util.Log.i("AquaTriage-M3", "MyReports UI observer fired: "
+                    + (reports == null ? 0 : reports.size()) + " reports");
             List<DefectReport> safeList = reports != null ? reports : Collections.emptyList();
-            submittedAdapter.submitList(safeList, this::updateSectionVisibility);
+            submittedAdapter.submitList(safeList, () -> updateSectionVisibility(
+                    offlineAdapter.getCurrentList().size(),
+                    submittedAdapter.getCurrentList().size()));
+            updateSectionVisibility(offlineAdapter.getCurrentList().size(), safeList.size());
+            if (myReportsShimmer != null) {
+                // First delivery (any content) ends the loading shimmer
+                myReportsShimmer.setVisibility(View.GONE);
+            }
         });
+        if (myReportsShimmer != null) {
+            myReportsShimmer.setVisibility(View.VISIBLE);
+        }
 
         viewModel.getErrorMessage().observe(getViewLifecycleOwner(), message -> {
             if (message != null && !message.isEmpty() && getView() != null) {
@@ -131,13 +159,45 @@ public class MyReportsFragment extends Fragment {
         unregisterNetworkCallback();
     }
 
-    private void updateSectionVisibility() {
-        boolean hasOffline = offlineAdapter.getItemCount() > 0;
-        boolean hasSubmitted = submittedAdapter.getItemCount() > 0;
+    private void updateSectionVisibility(int offlineCount, int submittedCount) {
+        boolean hasOffline = offlineCount > 0;
+        boolean hasSubmitted = submittedCount > 0;
 
         sectionLocalQueue.setVisibility(hasOffline ? View.VISIBLE : View.GONE);
         sectionSubmittedReports.setVisibility(hasSubmitted ? View.VISIBLE : View.GONE);
         cardEmptyState.setVisibility(!hasOffline && !hasSubmitted ? View.VISIBLE : View.GONE);
+    }
+
+    /** Confirm, then hard-delete the pending cloud report for user and admins. */
+    private void confirmWithdrawReport(@NonNull DefectReport report) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.withdraw_report_title)
+                .setMessage(R.string.withdraw_report_message)
+                .setNegativeButton(R.string.withdraw_cancel, null)
+                .setPositiveButton(R.string.btn_withdraw, (dialog, which) -> {
+                    viewModel.withdrawReport(report);
+                    if (getView() != null) {
+                        Snackbar.make(getView(), R.string.withdraw_report_done,
+                                Snackbar.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
+    }
+
+    /** Confirm, then delete a locally queued report that has not been uploaded. */
+    private void confirmDiscardOffline(@NonNull OfflineReportEntity entity) {
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.discard_offline_title)
+                .setMessage(R.string.discard_offline_message)
+                .setNegativeButton(R.string.withdraw_cancel, null)
+                .setPositiveButton(R.string.btn_discard, (dialog, which) -> {
+                    viewModel.deleteOfflineReport(entity.getLocalId());
+                    if (getView() != null) {
+                        Snackbar.make(getView(), R.string.discard_offline_done,
+                                Snackbar.LENGTH_SHORT).show();
+                    }
+                })
+                .show();
     }
 
     private void registerNetworkCallback() {

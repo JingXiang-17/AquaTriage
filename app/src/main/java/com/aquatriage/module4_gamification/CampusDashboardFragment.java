@@ -246,8 +246,7 @@ public class CampusDashboardFragment extends Fragment {
         List<FloodZone> zones = floodWatch.zones();
         zoneCount = zones.size();
         Map<String, FloodRiskCalculator.RiskLevel> risks = floodWatch.riskByZone();
-        for (FloodZone zone : zones) {
-            Polygon circle = new Polygon(mapView);
+        for (FloodZone zone : zones) {            Polygon circle = new Polygon(mapView);
             circle.setPoints(Polygon.pointsAsCircle(
                     new GeoPoint(zone.latitude, zone.longitude), zone.radiusMeters));
 
@@ -278,7 +277,7 @@ public class CampusDashboardFragment extends Fragment {
                     break;
             }
             circle.getFillPaint().setColor(ColorUtils.setAlphaComponent(
-                    ContextCompat.getColor(requireContext(), fill), 110)); // semi-transparent
+                    ContextCompat.getColor(requireContext(), fill), 66)); // light fill so tiles stay visible
             circle.getOutlinePaint().setColor(ContextCompat.getColor(requireContext(), outline));
             circle.getOutlinePaint().setStrokeWidth(4f);
             circle.setTitle(getString(R.string.dashboard_map_zone_title,
@@ -326,14 +325,29 @@ public class CampusDashboardFragment extends Fragment {
             pin.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
             pin.setTitle(defect.getLabel());
             pin.setSnippet(getString(R.string.dashboard_kpi_lost_value, defect.getLitresPerDay()));
-            pin.setOnMarkerClickListener((marker, map) -> {
-                InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
-                marker.showInfoWindow();
-                return true;
-            });
+            // Real reports: tap opens the Case Tracking detail screen.
+            // Sample data: tap shows the info bubble only.
+            if (defect.getReportId() != null && !defect.getReportId().isEmpty()) {
+                pin.setOnMarkerClickListener((marker, map) -> {
+                    InfoWindow.closeAllInfoWindowsOn(map);
+                    startActivity(com.aquatriage.module3_tracking.ui.tracking.ReportDetailActivity
+                            .createIntent(requireContext(), defect.getReportId()));
+                    return true;
+                });
+            } else {
+                pin.setOnMarkerClickListener((marker, map) -> {
+                    InfoWindow.closeAllInfoWindowsOn(map); // one bubble at a time
+                    marker.showInfoWindow();
+                    return true;
+                });
+            }
             defectPins.add(pin);
         }
         mapView.getOverlays().addAll(defectPins);
+        // Zone circles always render below the defect pins (standard layer order)
+        java.util.List<org.osmdroid.views.overlay.Overlay> overlays = mapView.getOverlays();
+        overlays.sort((a, b) ->
+                ((a instanceof Polygon) ? 0 : 1) - ((b instanceof Polygon) ? 0 : 1));
         mapView.setContentDescription(getString(R.string.dashboard_map_description,
                 defects.size(), zoneCount));
         mapView.invalidate();

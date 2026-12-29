@@ -31,4 +31,7 @@ public interface TicketRepository {
 
     /** Applies a Me Too atomically and returns the outcome. */
     void recordMeToo(String ticketId, String userId, Callback<MeTooResult> callback);
+
+    /** Drops the ticket linked to a withdrawn report (no longer in the queue). */
+    void removeByReportId(String reportId);
 }

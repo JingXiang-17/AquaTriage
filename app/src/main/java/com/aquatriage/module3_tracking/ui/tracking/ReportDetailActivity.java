@@ -13,6 +13,7 @@ import android.widget.ImageView;
 import android.widget.MediaController;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.widget.VideoView;
 
 import androidx.annotation.NonNull;
@@ -69,6 +70,10 @@ public class ReportDetailActivity extends AppCompatActivity {
     private TextView tvDetailDescription;
     private ImageView ivDoorSignPhoto;
     private MaterialButton btnWatchFaultVideo;
+    private MaterialButton btnWithdrawReport;
+    private MaterialButton btnApproveReport;
+    private MaterialButton btnRejectReport;
+    private MaterialButton btnClearRejected;
 
     private View sectionResolvedVerification;
     private ImageView ivAfterRepairPhoto;
@@ -192,6 +197,10 @@ public class ReportDetailActivity extends AppCompatActivity {
         tvDetailDescription = findViewById(R.id.tvDetailDescription);
         ivDoorSignPhoto = findViewById(R.id.ivDoorSignPhoto);
         btnWatchFaultVideo = findViewById(R.id.btnWatchFaultVideo);
+        btnWithdrawReport = findViewById(R.id.btnWithdrawReport);
+        btnApproveReport = findViewById(R.id.btnApproveReport);
+        btnRejectReport = findViewById(R.id.btnRejectReport);
+        btnClearRejected = findViewById(R.id.btnClearRejected);
 
         sectionResolvedVerification = findViewById(R.id.sectionResolvedVerification);
         ivAfterRepairPhoto = findViewById(R.id.ivAfterRepairPhoto);
@@ -205,6 +214,9 @@ public class ReportDetailActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnWatchFaultVideo.setOnClickListener(v -> openFaultVideoPlayer());
+        btnWithdrawReport.setOnClickListener(v -> confirmWithdrawReport());
+        btnApproveReport.setOnClickListener(v -> approveCurrentReport());
+        btnRejectReport.setOnClickListener(v -> showRejectDialog());
         btnYesFixed.setOnClickListener(v -> submitVerification(true));
         btnNotFixed.setOnClickListener(v -> submitVerification(false));
         btnAdminResolve.setOnClickListener(v -> onAdminActionClicked());
@@ -297,9 +309,86 @@ public class ReportDetailActivity extends AppCompatActivity {
             }
         }
 
+        // Reporter can withdraw their own still-pending report (same rules as
+        // Module 5: own report + pending only; hard delete for user and admin)
+        String currentUid = CaseTrackingRepository.getInstance(this).getCurrentUserUid();
+        boolean withdrawable = currentUid != null
+                && currentUid.equals(report.getReporterUid())
+                && status == TicketStatus.PENDING;
+        btnWithdrawReport.setVisibility(withdrawable ? View.VISIBLE : View.GONE);
+
+        // Admin quick actions: approve/reject only on pending reports
+                com.aquatriage.General_Module.model.User appUser =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        boolean adminCanDecide = appUser != null && appUser.isAdmin()
+                && status == TicketStatus.PENDING;
+        btnApproveReport.setVisibility(adminCanDecide ? View.VISIBLE : View.GONE);
+        btnRejectReport.setVisibility(adminCanDecide ? View.VISIBLE : View.GONE);
+
+        // Rejection reason: students read it; admins can edit it in place
+        TextView reason = findViewById(R.id.tvDetailRejectionReason);
+        String rejectionReason = report.getRejectionReason();
+        boolean isAdminUser = appUser != null && appUser.isAdmin();
+        if (status == TicketStatus.REJECTED && !TextUtils.isEmpty(rejectionReason)) {
+            reason.setVisibility(View.VISIBLE);
+            if (isAdminUser) {
+                // Admin: tap the banner to edit the message
+                reason.setText(getString(R.string.detail_rejected_reason_editable, rejectionReason));
+                reason.setOnClickListener(v -> showEditRejectionDialog(currentReport));
+            } else {
+                reason.setText(getString(R.string.detail_rejected_reason, rejectionReason));
+                reason.setOnClickListener(null);
+                reason.setClickable(false);
+            }
+        } else {
+            reason.setVisibility(View.GONE);
+        }
+
+        // "Clear" a rejected ticket: per-side dismissal. Each side hides it for
+        // itself only; the other side still sees it in its own Rejected queue.
+        boolean isStudentView = currentUid != null
+                && currentUid.equals(report.getReporterUid());
+        boolean studentCanClear = status == TicketStatus.REJECTED
+                && isStudentView && !report.isRejectedClearedByStudent();
+        boolean adminCanClear = appUser != null && appUser.isAdmin()
+                && status == TicketStatus.REJECTED && !report.isRejectedClearedByAdmin();
+        btnClearRejected.setVisibility(
+                studentCanClear || adminCanClear ? View.VISIBLE : View.GONE);
+        btnClearRejected.setOnClickListener(v -> {
+            final boolean byAdmin = adminCanClear && !studentCanClear;
+            CaseTrackingRepository.getInstance(this).clearRejectedTicket(
+                    report.getReportId(), byAdmin,
+                    new CaseTrackingRepository.OperationCallback() {
+                        @Override
+                        public void onSuccess() {
+                            if (currentReport != null) {
+                                if (byAdmin) currentReport.setRejectedClearedByAdmin(true);
+                                else currentReport.setRejectedClearedByStudent(true);
+                                renderReport(currentReport);
+                            }
+                        }
+
+                        @Override
+                        public void onError(@NonNull Exception e) {
+                            Toast.makeText(ReportDetailActivity.this,
+                                    getString(R.string.admin_status_failed,
+                                            String.valueOf(e.getMessage())),
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    });
+        });
+
         renderTimeline(status);
 
         tvDetailLocation.setText(report.getDisplayLocation());
+
+        TextView reporter = findViewById(R.id.tvDetailReporter);
+        reporter.setVisibility(View.GONE); // replaced below when a name exists
+        String name = report.getReporterName();
+        if (!TextUtils.isEmpty(name)) {
+            reporter.setVisibility(View.VISIBLE);
+            reporter.setText(getString(R.string.detail_reported_by, name));
+        }
 
         StringBuilder faultText = new StringBuilder();
         if (!TextUtils.isEmpty(report.getFaultCategory())) {
@@ -469,6 +558,44 @@ public class ReportDetailActivity extends AppCompatActivity {
         );
     }
 
+    /** Admin edits the rejection message shown to the student. */
+    private void showEditRejectionDialog(@NonNull DefectReport report) {
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setText(report.getRejectionReason());
+        input.setMinLines(2);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.admin_edit_rejection_title)
+                .setView(input)
+                .setPositiveButton(R.string.gm_save_changes, (dialog, which) -> {
+                    String reason = input.getText().toString().trim();
+                    if (reason.isEmpty()) {
+                        Toast.makeText(this, R.string.admin_reject_reason_required,
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    CaseTrackingRepository.getInstance(this).rejectReport(
+                            report.getReportId(), reason,
+                            new CaseTrackingRepository.OperationCallback() {
+                                @Override
+                                public void onSuccess() {
+                                    Toast.makeText(ReportDetailActivity.this,
+                                            R.string.admin_rejection_updated,
+                                            Toast.LENGTH_SHORT).show();
+                                }
+
+                                @Override
+                                public void onError(@NonNull Exception e) {
+                                    Toast.makeText(ReportDetailActivity.this,
+                                            getString(R.string.admin_status_failed,
+                                                    String.valueOf(e.getMessage())),
+                                            Toast.LENGTH_LONG).show();
+                                }
+                            });
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private void openFaultVideoPlayer() {
         if (currentReport == null) {
             Snackbar.make(findViewById(android.R.id.content), R.string.no_video_available, Snackbar.LENGTH_SHORT)
@@ -478,7 +605,8 @@ public class ReportDetailActivity extends AppCompatActivity {
         String videoUrl = currentReport.getFaultVideoUrl();
         if (TextUtils.isEmpty(videoUrl) && !TextUtils.isEmpty(currentReport.getVideoStoragePath())) {
             String expectedId = currentReport.getReportId();
-            FirebaseStorage.getInstance().getReference().child(currentReport.getVideoStoragePath())
+            FirebaseStorage.getInstance("aquatriage.firebasestorage.app").getReference()
+                    .child(currentReport.getVideoStoragePath())
                     .getDownloadUrl()
                     .addOnSuccessListener(uri -> {
                         if (isFinishing() || isDestroyed() || currentReport == null
@@ -536,4 +664,98 @@ public class ReportDetailActivity extends AppCompatActivity {
         dialog.setOnDismissListener(d -> videoView.stopPlayback());
         dialog.show();
     }
+
+    /** Confirm, then hard-delete this pending report (user + admin lose access). */
+    private void confirmWithdrawReport() {
+        if (currentReport == null) {
+            return;
+        }
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.withdraw_report_title)
+                .setMessage(R.string.withdraw_report_message)
+                .setNegativeButton(R.string.withdraw_cancel, null)
+                .setPositiveButton(R.string.btn_withdraw, (dialog, which) ->
+                        CaseTrackingRepository.getInstance(this).withdrawReport(currentReport,
+                                new CaseTrackingRepository.OperationCallback() {
+                                    @Override
+                                    public void onSuccess() {
+                                        Toast.makeText(ReportDetailActivity.this,
+                                                R.string.withdraw_report_done,
+                                                Toast.LENGTH_SHORT).show();
+                                        finish(); // the report no longer exists
+                                    }
+
+                                    @Override
+                                    public void onError(@NonNull Exception e) {
+                                        Toast.makeText(ReportDetailActivity.this,
+                                                R.string.withdraw_failed,
+                                                Toast.LENGTH_LONG).show();
+                                    }
+                                }))
+                .show();
+    }
+
+    /** Admin approval: report becomes Verified for everyone. */
+    private void approveCurrentReport() {
+        if (currentReport == null) {
+            return;
+        }
+        CaseTrackingRepository.getInstance(this).approveReport(currentReport.getReportId(),
+                new CaseTrackingRepository.OperationCallback() {
+                    @Override
+                    public void onSuccess() {
+                        Toast.makeText(ReportDetailActivity.this,
+                                R.string.admin_approved, Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception e) {
+                        Toast.makeText(ReportDetailActivity.this,
+                                getString(R.string.admin_status_failed,
+                                        String.valueOf(e.getMessage())), Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    /** Admin rejection with a mandatory, stored explanation. */
+    private void showRejectDialog() {
+        if (currentReport == null) {
+            return;
+        }
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint(R.string.admin_reject_reason_hint);
+        input.setMinLines(2);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.admin_reject_title)
+                .setMessage(R.string.admin_reject_message)
+                .setView(input)
+                .setPositiveButton(R.string.admin_reject, (dialog, which) -> {
+                    String reason = input.getText().toString().trim();
+                    if (reason.isEmpty()) {
+                        Toast.makeText(this, R.string.admin_reject_reason_required,
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    CaseTrackingRepository.getInstance(this).rejectReport(
+                            currentReport.getReportId(), reason,
+                            new CaseTrackingRepository.OperationCallback() {
+                                @Override
+                                public void onSuccess() {
+                                    Toast.makeText(ReportDetailActivity.this,
+                                            R.string.admin_rejected, Toast.LENGTH_SHORT).show();
+                                }
+
+                                @Override
+                                public void onError(@NonNull Exception e) {
+                                    Toast.makeText(ReportDetailActivity.this,
+                                            getString(R.string.admin_status_failed,
+                                                    String.valueOf(e.getMessage())),
+                                            Toast.LENGTH_LONG).show();
+                                }
+                            });
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
 }

@@ -143,7 +143,8 @@ public class VerificationFormFragment extends Fragment {
         flow.setDepartment(value(root, R.id.department_input));
         flow.setDescription(value(root, R.id.description_input));
         MaterialButton submit = root.findViewById(R.id.submit_report_button);
-        submit.setEnabled(false);
+        setSubmitBusy(submit,
+                root.findViewById(R.id.submit_spinner), true);
         try {
             FirebaseAuth auth = FirebaseAuth.getInstance();
             String reportId = UUID.randomUUID().toString();
@@ -151,12 +152,24 @@ public class VerificationFormFragment extends Fragment {
         } catch (Exception error) { fail(submit, error); }
     }
 
+    /**
+     * Busy state for the submit button: spinner overlay inside the button area,
+     * faded button, taps disabled — a clear "wait, don't tap again" signal.
+     */
+    private void setSubmitBusy(MaterialButton submit, android.widget.ProgressBar spinner,
+                               boolean busy) {
+        submit.setEnabled(!busy);
+        submit.setAlpha(busy ? 0.5f : 1f);
+        if (spinner != null) {
+            spinner.setVisibility(busy ? View.VISIBLE : View.GONE);
+        }
+    }
+
     private void beginUpload(String reportId, FirebaseAuth auth, MaterialButton submit) {
         com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
         if (user == null) {
             android.util.Log.e("UPLOAD_DEBUG", "Upload stopped: Firebase user is null; reportId=" + reportId);
-            submit.setEnabled(true);
-            submit.setText(R.string.submit_report);
+            resetSubmitButton(submit);
             Toast.makeText(requireContext(), R.string.report_login_required, Toast.LENGTH_LONG).show();
             return;
         }
@@ -165,7 +178,7 @@ public class VerificationFormFragment extends Fragment {
         android.util.Log.i("AquaTriage-M1", "Submit stage: uploading media to Firebase Storage");
         try {
             Uri photo = flow.getPhotoUri(), video = flow.getVideoUri();
-            FirebaseStorage storage = FirebaseStorage.getInstance();
+            FirebaseStorage storage = FirebaseStorage.getInstance("gs://aquatriage.firebasestorage.app");
             com.google.firebase.storage.StorageReference ref = storage.getReference().child("reports/" + reportId);
             String photoPath = photo == null ? null : "reports/" + reportId + "/door-sign" + mediaExtension(photo);
             String videoPath = video == null ? null : "reports/" + reportId + "/fault-video.mp4";
@@ -197,6 +210,11 @@ public class VerificationFormFragment extends Fragment {
         report.put("reporterId", reporterUid);
         // Module 3's model and My Reports query key on these two fields.
         report.put("reporterUid", reporterUid);
+        // Display name for the Case Tracking screen ("reported by ...").
+        com.aquatriage.General_Module.model.User appUser =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        report.put("reporterName", appUser == null || appUser.getFullName().trim().isEmpty()
+                ? "Anonymous" : appUser.getFullName().trim());
         report.put("subscriberUids", java.util.Collections.singletonList(reporterUid));
         report.put("role", "student");
         report.put("faculty", flow.getFaculty());
@@ -307,13 +325,19 @@ public class VerificationFormFragment extends Fragment {
     private void delete(Uri uri) { if (uri != null && "file".equals(uri.getScheme())) new File(uri.getPath()).delete(); }
     private void fail(MaterialButton button, Exception error) {
         android.util.Log.e("AquaTriage-M1", "Submit failed at the current stage.", error);
-        if (button != null) {
-            button.setEnabled(true);
-            button.setText(R.string.submit_report);
-        }
+        resetSubmitButton(button);
         android.content.Context context = getContext();
         if (!isAdded() || context == null) return;
         String details = error == null || error.getMessage() == null ? "" : error.getMessage();
         Toast.makeText(context, context.getString(R.string.submit_failed, details), Toast.LENGTH_LONG).show();
+    }
+
+    /** Restores the submit button after a failed attempt (spinner off, full opacity). */
+    private void resetSubmitButton(MaterialButton button) {
+        android.view.View root = getView();
+        android.widget.ProgressBar spinner = root == null
+                ? null : root.findViewById(R.id.submit_spinner);
+        setSubmitBusy(button, spinner, false);
+        button.setText(R.string.submit_report);
     }
 }

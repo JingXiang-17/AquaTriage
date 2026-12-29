@@ -123,6 +123,37 @@ final class FloodStore {
         saveObservations(observations);
     }
 
+    /** Hard-deletes one observation by id (user withdraw of a pending tag). */
+    boolean removeObservation(String observationId) {
+        List<FloodObservation> observations = getObservations();
+        boolean removed = false;
+        for (int i = observations.size() - 1; i >= 0; i--) {
+            if (observations.get(i).id.equals(observationId)) {
+                observations.remove(i);
+                removed = true;
+            }
+        }
+        if (removed) {
+            saveObservations(observations);
+        }
+        return removed;
+    }
+
+    /** Admin verifies one pending tag: confirmed + credits its AquaPoints. */
+    boolean confirmObservation(String observationId) {
+        List<FloodObservation> observations = getObservations();
+        for (int i = 0; i < observations.size(); i++) {
+            FloodObservation current = observations.get(i);
+            if (current.id.equals(observationId)
+                    && current.status == FloodObservation.Status.PENDING) {
+                observations.set(i, current.asConfirmed(current.confirmations));
+                saveObservations(observations);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Marks every pending observation in a zone confirmed (admin validation path). */
     int confirmObservationsForZone(String zoneId) {
         List<FloodObservation> observations = getObservations();
@@ -163,6 +194,32 @@ final class FloodStore {
             }
         }
         return total;
+    }
+
+    // ---------- Admin zone notes (shown in student safety advice) ----------
+
+    private static final String ZONE_NOTES_KEY = "zone_admin_notes";
+
+    /** Admin's advice note for one zone; empty string when never set. */
+    String getAdminZoneNote(String zoneId) {
+        JSONObject notes = readObject(ZONE_NOTES_KEY);
+        return notes.optString(zoneId, "");
+    }
+
+    void saveAdminZoneNote(String zoneId, String note) {
+        JSONObject notes = readObject(ZONE_NOTES_KEY);
+        try {
+            if (note == null || note.trim().isEmpty()) {
+                notes.remove(zoneId);
+            } else {
+                notes.put(zoneId, note.trim());
+            }
+            if (!preferences.edit().putString(ZONE_NOTES_KEY, notes.toString()).commit()) {
+                throw new IllegalStateException("Admin note could not be saved on this device.");
+            }
+        } catch (JSONException exception) {
+            throw new IllegalStateException("Admin note could not be encoded.", exception);
+        }
     }
 
     // ---------- Weather ----------

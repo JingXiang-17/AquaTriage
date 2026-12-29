@@ -75,6 +75,11 @@ final class FloodCampusMap {
             return false;
         });
 
+        // Fresh render: drop every overlay from the previous pass so circles and
+        // pins never stack up on repeated renders (stacked fills read darker)
+        mapView.getOverlays().clear();
+        mapView.invalidate();
+
         Context context = mapView.getContext();
         for (FloodZone zone : zones) {
             FloodForecast forecast = forecasts.get(zone.id);
@@ -102,6 +107,8 @@ final class FloodCampusMap {
         });
         mapView.getOverlays().add(0, tapOverlay); // bottom layer, zones get taps first
         mapView.getOverlays().add(new CopyrightOverlay(context)); // required OSM attribution
+        // Insertion order is the layer order: circles -> pins -> (dot added later
+        // by showMyLocation, always appended last, on top). No sorting needed.
         mapView.setContentDescription(context.getString(
                 R.string.m5_map_description, zones.size(), observations.size()));
         mapView.invalidate();
@@ -115,6 +122,10 @@ final class FloodCampusMap {
         mapView.setMultiTouchControls(true);
         mapView.getController().setZoom(16.5);
         mapView.getController().setCenter(new GeoPoint(zone.latitude, zone.longitude));
+
+        // Fresh render: drop overlays from the previous pass
+        mapView.getOverlays().clear();
+        mapView.invalidate();
 
         mapView.setOnTouchListener((v, event) -> {
             v.getParent().requestDisallowInterceptTouchEvent(true);
@@ -229,6 +240,20 @@ final class FloodCampusMap {
             accuracy.setVisible(false);
         }
 
+        // Re-append the dot + accuracy ring last so they always draw on top.
+        // osmdroid's overlay list is a CopyOnWriteArrayList whose iterator cannot
+        // remove(), so rebuild via removeAll/addAll instead of iterator.remove().
+        java.util.List<org.osmdroid.views.overlay.Overlay> overlays = mapView.getOverlays();
+        java.util.List<org.osmdroid.views.overlay.Overlay> dots = new java.util.ArrayList<>();
+        for (org.osmdroid.views.overlay.Overlay overlay : overlays) {
+            if (isMyLocationOverlay(overlay)) {
+                dots.add(overlay);
+            }
+        }
+        if (!dots.isEmpty()) {
+            overlays.removeAll(dots);
+            overlays.addAll(dots);
+        }
         mapView.invalidate();
     }
 
@@ -268,6 +293,14 @@ final class FloodCampusMap {
 
     // ---------- Overlays ----------
 
+    private static boolean isMyLocationOverlay(org.osmdroid.views.overlay.Overlay overlay) {
+        return overlay instanceof org.osmdroid.views.overlay.OverlayWithIW
+                && (MY_LOCATION_MARKER_ID.equals(
+                        ((org.osmdroid.views.overlay.OverlayWithIW) overlay).getId())
+                || MY_LOCATION_ACCURACY_ID.equals(
+                        ((org.osmdroid.views.overlay.OverlayWithIW) overlay).getId()));
+    }
+
     private static void addZoneCircle(MapView mapView, Context context, FloodZone zone,
                                       FloodRiskCalculator.RiskLevel level,
                                       ZoneTapListener listener) {
@@ -297,7 +330,7 @@ final class FloodCampusMap {
                 break;
         }
         circle.getFillPaint().setColor(ColorUtils.setAlphaComponent(
-                ContextCompat.getColor(context, fillRes), 110)); // semi-transparent
+                ContextCompat.getColor(context, fillRes), 66)); // light fill so tiles stay visible
         circle.getOutlinePaint().setColor(ContextCompat.getColor(context, outlineRes));
         circle.getOutlinePaint().setStrokeWidth(4f);
         circle.getOutlinePaint().setPathEffect(null); // solid outline, matching Module 4 Campus map

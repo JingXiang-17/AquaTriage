@@ -18,6 +18,8 @@ public class DefectReport {
 
     private String reportId;
     private String reporterUid;
+    /** Display name captured at submit time, shown on the Case Tracking screen. */
+    private String reporterName;
     private String locationLabel;
     private String faculty;
     private String building;
@@ -31,12 +33,18 @@ public class DefectReport {
     private String description;
     private String doorSignPhotoUrl;
     private String faultVideoUrl;
-    // Module 1 uploads these Storage paths before the report document is written.
+    // Module 1 uploads these Storage paths before the report document is written;
+    // URLs are resolved on read.
     private String photoStoragePath;
     private String videoStoragePath;
     private String afterRepairPhotoUrl;
     private String afterRepairPhotoStoragePath;
     private String status;
+    /** Admin's explanation, present when status is REJECTED. */
+    private String rejectionReason;
+    /** Per-side "clear rejected ticket" flags: clearing hides it only for that side. */
+    private boolean rejectedClearedByStudent;
+    private boolean rejectedClearedByAdmin;
     private int meTooCount;
     private List<String> subscriberUids;
     private List<String> notFixedVoterIds;
@@ -74,6 +82,14 @@ public class DefectReport {
 
     public void setReporterUid(String reporterUid) {
         this.reporterUid = reporterUid;
+    }
+
+    public String getReporterName() {
+        return reporterName;
+    }
+
+    public void setReporterName(String reporterName) {
+        this.reporterName = reporterName;
     }
 
     public String getLocationLabel() {
@@ -173,7 +189,7 @@ public class DefectReport {
         this.faultVideoUrl = faultVideoUrl;
     }
 
-    public String getPhotoStoragePath() {
+    public String getDoorSignPhotoPath() {
         return photoStoragePath;
     }
 
@@ -181,12 +197,20 @@ public class DefectReport {
         this.photoStoragePath = photoStoragePath;
     }
 
-    public String getVideoStoragePath() {
+    public String getFaultVideoStoragePath() {
         return videoStoragePath;
     }
 
     public void setVideoStoragePath(String videoStoragePath) {
         this.videoStoragePath = videoStoragePath;
+    }
+
+    public String getPhotoStoragePath() {
+        return photoStoragePath;
+    }
+
+    public String getVideoStoragePath() {
+        return videoStoragePath;
     }
 
     public String getAfterRepairPhotoUrl() {
@@ -281,16 +305,30 @@ public class DefectReport {
         return createdAt;
     }
 
-    public void setCreatedAt(long createdAt) {
-        this.createdAt = createdAt;
+    /**
+     * Firestore writes createdAt as a server timestamp; accept both the
+     * Timestamp object and a raw long so deserialization never crashes.
+     */
+    public void setCreatedAt(Object createdAt) {
+        this.createdAt = toEpochMillis(createdAt, 0L);
     }
 
     public long getUpdatedAt() {
         return updatedAt;
     }
 
-    public void setUpdatedAt(long updatedAt) {
-        this.updatedAt = updatedAt;
+    public void setUpdatedAt(Object updatedAt) {
+        this.updatedAt = toEpochMillis(updatedAt, this.createdAt);
+    }
+
+    private static long toEpochMillis(@Nullable Object value, long fallback) {
+        if (value instanceof Long) {
+            return (Long) value;
+        }
+        if (value instanceof com.google.firebase.Timestamp) {
+            return ((com.google.firebase.Timestamp) value).toDate().getTime();
+        }
+        return fallback;
     }
 
     public long getResolvedAt() {
@@ -310,6 +348,30 @@ public class DefectReport {
     @Exclude
     public void setTicketStatus(@NonNull TicketStatus ticketStatus) {
         this.status = ticketStatus.getValue();
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
+
+    public boolean isRejectedClearedByStudent() {
+        return rejectedClearedByStudent;
+    }
+
+    public void setRejectedClearedByStudent(boolean cleared) {
+        this.rejectedClearedByStudent = cleared;
+    }
+
+    public boolean isRejectedClearedByAdmin() {
+        return rejectedClearedByAdmin;
+    }
+
+    public void setRejectedClearedByAdmin(boolean cleared) {
+        this.rejectedClearedByAdmin = cleared;
     }
 
     @Exclude

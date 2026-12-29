@@ -128,6 +128,29 @@
                 android:nestedScrollingEnabled="false"
                 tools:itemCount="2"
                 tools:listitem="@layout/item_submitted_report" />
+
+            <!-- Shimmer skeleton while the live listener loads -->
+            <LinearLayout
+                android:id="@+id/my_reports_shimmer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_16"
+                android:orientation="vertical">
+
+                <com.aquatriage.General_Module.util.ShimmerRowView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp" />
+
+                <com.aquatriage.General_Module.util.ShimmerRowView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp" />
+
+                <com.aquatriage.General_Module.util.ShimmerRowView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Empty State Card -->

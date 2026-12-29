@@ -2,6 +2,8 @@ package com.aquatriage.module2_priority;
 
 import android.content.Context;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ProgressBar;
@@ -10,6 +12,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -33,6 +36,8 @@ import java.util.PriorityQueue;
 
 /** Live Admin queue using the Firestore role's assigned department. */
 public final class AdminQueueFragment extends Fragment {
+    private static final long SHIMMER_DELAY_MS = 120L;
+
     private CaseTrackingRepository repository;
     private QueueTicketAdapter adapter;
     private ChipGroup statusChips;
@@ -43,9 +48,14 @@ public final class AdminQueueFragment extends Fragment {
     private TextView resolvedCount;
     private TextView savedLoss;
     private ProgressBar loading;
+    private android.view.ViewGroup shimmer;
+    private androidx.recyclerview.widget.RecyclerView queueList;
     private ListenerRegistration registration;
     private String department = "";
     private List<DefectReport> currentReports = Collections.emptyList();
+    private boolean waitingForInitialData = true;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingShimmer;
 
     public AdminQueueFragment() {
         super(R.layout.m2_fragment_admin_queue);
@@ -63,34 +73,56 @@ public final class AdminQueueFragment extends Fragment {
         resolvedCount = view.findViewById(R.id.priority_summary_resolved_count);
         savedLoss = view.findViewById(R.id.priority_summary_saved_loss);
         loading = view.findViewById(R.id.priority_queue_loading);
+        shimmer = view.findViewById(R.id.priority_queue_shimmer);
 
         if (requireActivity() instanceof MainActivity) {
             department = ((MainActivity) requireActivity()).getAdminDepartment().trim();
         }
-        adapter = new QueueTicketAdapter(this::openReport);
-        RecyclerView list = view.findViewById(R.id.priority_queue_list);
-        list.setLayoutManager(new LinearLayoutManager(requireContext()));
-        list.setAdapter(adapter);
-        statusChips.setOnCheckedStateChangeListener((group, ids) -> renderReports());
-        currentReports = demoReports();
-        renderReports();
+        adapter = new QueueTicketAdapter(this::openReport,
+                new QueueTicketAdapter.OnTicketActionListener() {
+                    @Override public void onApprove(@NonNull com.aquatriage.module3_tracking.model.DefectReport report) {
+                        decide(report, true, null);
+                    }
 
-        if (department.isEmpty()) {
-            loading.setVisibility(View.GONE);
-        }
+                    @Override public void onReject(@NonNull com.aquatriage.module3_tracking.model.DefectReport report) {
+                        showRejectDialog(report);
+                    }
+
+                    @Override public void onStatusChange(@NonNull com.aquatriage.module3_tracking.model.DefectReport report) {
+                        showStatusDialog(report);
+                    }
+
+                    @Override public void onClearRejected(@NonNull com.aquatriage.module3_tracking.model.DefectReport report) {
+                        clearRejected(report);
+                    }
+                });
+        queueList = view.findViewById(R.id.priority_queue_list);
+        queueList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        queueList.setAdapter(adapter);
+        statusChips.setOnCheckedStateChangeListener((group, ids) -> renderReports());
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        if (department.isEmpty() || registration != null) return;
-        loading.setVisibility(View.VISIBLE);
-        emptyText.setVisibility(View.GONE);
-        registration = repository.observeDepartmentReports(department,
-                new CaseTrackingRepository.ReportsListener() {
+        // Re-subscribe on every entry: a Firestore stream can die (network drop,
+        // UNAVAILABLE) while the tab is hidden, and the old code skipped
+        // re-subscribing whenever a stale registration lingered, leaving the
+        // queue permanently empty until the fragment was recreated.
+        setLoadingStarted();
+        if (department.isEmpty()) {
+            // Super-admin: no department assigned -> see every report
+            registration = repository.observeAllReports(makeListener());
+        } else {
+            registration = repository.observeDepartmentReports(department, makeListener());
+        }
+    }
+
+    private CaseTrackingRepository.ReportsListener makeListener() {
+        return new CaseTrackingRepository.ReportsListener() {
                     @Override public void onReportsUpdated(@NonNull List<DefectReport> reports) {
                         if (!isAdded() || getView() == null || isRemoving()) return;
-                        loading.setVisibility(View.GONE);
+                        setLoadingDone();
                         currentReports = new ArrayList<>(reports);
                         for (DefectReport demo : demoReports()) {
                             currentReports.add(demo);
@@ -100,21 +132,31 @@ public final class AdminQueueFragment extends Fragment {
 
                     @Override public void onError(@NonNull Exception error) {
                         if (!isAdded() || getView() == null || isRemoving()) return;
-                        loading.setVisibility(View.GONE);
-                        adapter.submitList(Collections.emptyList());
-                        showEmptyState(error instanceof IllegalArgumentException
-                                ? getString(R.string.admin_queue_no_department)
-                                : getString(R.string.admin_queue_load_failed));
-                        View root = getView();
-                        if (root != null && !(error instanceof IllegalArgumentException)) {
-                            Snackbar.make(root, R.string.admin_queue_load_failed, Snackbar.LENGTH_LONG).show();
+                        setLoadingDone();
+                        // Never blank: fall back to demo tickets while sync retries
+                        currentReports = new ArrayList<>(demoReports());
+                        renderReports();
+                        if (error instanceof IllegalArgumentException) {
+                            showEmptyState(getString(R.string.admin_queue_no_department));
+                        } else {
+                            View root = getView();
+                            if (root != null) {
+                                Snackbar.make(root, R.string.admin_queue_load_failed,
+                                        Snackbar.LENGTH_LONG).show();
+                            }
+                        }
+                        // Drop the dead registration so the next onStart retries
+                        if (registration != null) {
+                            registration.remove();
+                            registration = null;
                         }
                     }
-                });
+                };
     }
 
     @Override
     public void onStop() {
+        cancelPendingShimmer();
         if (registration != null) {
             registration.remove();
             registration = null;
@@ -123,9 +165,10 @@ public final class AdminQueueFragment extends Fragment {
     }
 
     private void renderReports() {
-        if (!isAdded() || getView() == null) return;
+        if (!isAdded() || getView() == null || waitingForInitialData) return;
         List<DefectReport> active = new ArrayList<>();
         List<DefectReport> resolved = new ArrayList<>();
+        List<DefectReport> rejected = new ArrayList<>();
         double activeLitres = 0d;
         double resolvedLitres = 0d;
         for (DefectReport report : currentReports) {
@@ -135,6 +178,9 @@ public final class AdminQueueFragment extends Fragment {
             if (status == TicketStatus.RESOLVED) {
                 resolved.add(report);
                 resolvedLitres += litres;
+            } else if (status == TicketStatus.REJECTED) {
+                // Rejected tickets live only under the Rejected chip
+                rejected.add(report);
             } else if (status != TicketStatus.PENDING_SYNC) {
                 // REOPENED is active, including the second "Not Fixed" vote path.
                 active.add(report);
@@ -146,9 +192,16 @@ public final class AdminQueueFragment extends Fragment {
         resolvedCount.setText(getString(R.string.admin_queue_resolved_count, resolved.size()));
         savedLoss.setText(getString(R.string.admin_queue_saved_loss, format(resolvedLitres)));
 
-        boolean showResolved = statusChips.getCheckedChipId() == R.id.priority_chip_status_resolved;
+        int checkedChip = statusChips.getCheckedChipId();
+        boolean showResolved = checkedChip == R.id.priority_chip_status_resolved;
+        boolean showRejected = checkedChip == R.id.priority_chip_status_rejected;
         List<DefectReport> shown = showResolved ? resolved : priorityOrder(active);
-        if (showResolved) {
+        if (showRejected) {
+            rejected.sort(Comparator.comparingLong(DefectReport::getCreatedAt).reversed());
+            shown = rejected;
+            countText.setText(getString(R.string.admin_queue_rejected_rows, shown.size()));
+            emptyText.setText(R.string.admin_queue_active_empty);
+        } else if (showResolved) {
             shown.sort(Comparator.comparingLong(DefectReport::getCreatedAt).reversed());
             countText.setText(getString(R.string.admin_queue_resolved_rows, shown.size()));
             emptyText.setText(R.string.admin_queue_resolved_empty);
@@ -158,6 +211,47 @@ public final class AdminQueueFragment extends Fragment {
         }
         adapter.submitList(shown);
         emptyText.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** Shimmer skeleton over the whole list area while the live listener loads. */
+    private void setLoadingStarted() {
+        waitingForInitialData = true;
+        cancelPendingShimmer();
+        loading.setVisibility(View.GONE);
+        if (queueList != null) queueList.setVisibility(View.VISIBLE);
+        if (shimmer != null) shimmer.setVisibility(View.GONE);
+        emptyText.setVisibility(View.GONE);
+        countText.setText(R.string.admin_queue_loading_rows);
+        activeCount.setText(R.string.admin_queue_active_count_loading);
+        activeLoss.setText(R.string.admin_queue_active_loss_loading);
+        resolvedCount.setText(R.string.admin_queue_resolved_count_loading);
+        savedLoss.setText(R.string.admin_queue_saved_loss_loading);
+        pendingShimmer = () -> {
+            pendingShimmer = null;
+            if (!waitingForInitialData || !isAdded() || getView() == null
+                    || !getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+                return;
+            }
+            if (queueList != null) queueList.setVisibility(View.GONE);
+            if (shimmer != null) shimmer.setVisibility(View.VISIBLE);
+        };
+        mainHandler.postDelayed(pendingShimmer, SHIMMER_DELAY_MS);
+    }
+
+    /** Shows the list as soon as data or a terminal error arrives. */
+    private void setLoadingDone() {
+        waitingForInitialData = false;
+        cancelPendingShimmer();
+        loading.setVisibility(View.GONE);
+        if (shimmer != null) shimmer.setVisibility(View.GONE);
+        if (queueList != null) queueList.setVisibility(View.VISIBLE);
+    }
+
+    private void cancelPendingShimmer() {
+        if (pendingShimmer != null) {
+            mainHandler.removeCallbacks(pendingShimmer);
+            pendingShimmer = null;
+        }
     }
 
     private static List<DefectReport> demoReports() {
@@ -209,6 +303,128 @@ public final class AdminQueueFragment extends Fragment {
         NumberFormat number = NumberFormat.getNumberInstance(Locale.getDefault());
         number.setMaximumFractionDigits(1);
         return number.format(value);
+    }
+
+    /** Approve or reject straight from the queue row (real reports only). */
+    private void decide(@NonNull DefectReport report, boolean approve,
+                        @Nullable String reason) {
+        String id = report.getReportId();
+        if (TextUtils.isEmpty(id) || report.isDemo() || !isAdded()) return;
+        CaseTrackingRepository repo = CaseTrackingRepository.getInstance(requireContext());
+        CaseTrackingRepository.OperationCallback callback =
+                new CaseTrackingRepository.OperationCallback() {
+                    @Override public void onSuccess() {
+                        if (isAdded()) {
+                            Snackbar.make(requireView(), approve
+                                            ? getString(R.string.admin_approved)
+                                            : getString(R.string.admin_rejected),
+                                    Snackbar.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override public void onError(@NonNull Exception error) {
+                        if (isAdded()) {
+                            Snackbar.make(requireView(), getString(R.string.admin_status_failed,
+                                    String.valueOf(error.getMessage())), Snackbar.LENGTH_LONG).show();
+                        }
+                    }
+                };
+        if (approve) {
+            repo.approveReport(id, callback);
+        } else {
+            repo.rejectReport(id, reason, callback);
+        }
+    }
+
+    /** Rejection requires a written reason shown to the reporting student. */
+    private void showRejectDialog(@NonNull DefectReport report) {
+        if (!isAdded()) return;
+        android.widget.EditText input = new android.widget.EditText(requireContext());
+        input.setHint(R.string.admin_reject_reason_hint);
+        input.setMinLines(2);
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.admin_reject_title)
+                .setMessage(R.string.admin_reject_message)
+                .setView(input)
+                .setPositiveButton(R.string.admin_reject, (dialog, which) -> {
+                    String reason = input.getText().toString().trim();
+                    if (reason.isEmpty()) {
+                        Snackbar.make(requireView(), R.string.admin_reject_reason_required,
+                                Snackbar.LENGTH_LONG).show();
+                        return;
+                    }
+                    decide(report, false, reason);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Admin-side clear of a rejected ticket (student's view is unaffected). */
+    private void clearRejected(@NonNull DefectReport report) {
+        String id = report.getReportId();
+        if (TextUtils.isEmpty(id) || report.isDemo() || !isAdded()) return;
+        CaseTrackingRepository.getInstance(requireContext()).clearRejectedTicket(
+                id, true, new CaseTrackingRepository.OperationCallback() {
+                    @Override public void onSuccess() {
+                        if (isAdded()) {
+                            Snackbar.make(requireView(), R.string.admin_rejected_cleared,
+                                    Snackbar.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override public void onError(@NonNull Exception error) {
+                        if (isAdded()) {
+                            Snackbar.make(requireView(), getString(R.string.admin_status_failed,
+                                    String.valueOf(error.getMessage())), Snackbar.LENGTH_LONG).show();
+                        }
+                    }
+                });
+    }
+
+    /** Status transitions other than approve/reject/resolve. */
+    private void showStatusDialog(@NonNull DefectReport report) {
+        if (!isAdded()) return;
+        TicketStatus current = report.getTicketStatus();
+        TicketStatus[] options = {TicketStatus.PENDING, TicketStatus.IN_PROGRESS,
+                TicketStatus.REOPENED};
+        java.util.List<TicketStatus> allowed = new java.util.ArrayList<>();
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (TicketStatus option : options) {
+            if (option != current) {
+                allowed.add(option);
+                labels.add(option.name().replace('_', ' '));
+            }
+        }
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.admin_change_status)
+                .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                    String id = report.getReportId();
+                    if (TextUtils.isEmpty(id) || report.isDemo() || !isAdded()) return;
+                    CaseTrackingRepository.getInstance(requireContext()).setReportStatus(
+                            id, allowed.get(which),
+                            new CaseTrackingRepository.OperationCallback() {
+                                @Override public void onSuccess() {
+                                    if (isAdded()) {
+                                        Snackbar.make(requireView(),
+                                                getString(R.string.admin_status_updated,
+                                                        allowed.get(which).name()
+                                                                .replace('_', ' ')),
+                                                Snackbar.LENGTH_SHORT).show();
+                                    }
+                                }
+
+                                @Override public void onError(@NonNull Exception error) {
+                                    if (isAdded()) {
+                                        Snackbar.make(requireView(),
+                                                getString(R.string.admin_status_failed,
+                                                        String.valueOf(error.getMessage())),
+                                                Snackbar.LENGTH_LONG).show();
+                                    }
+                                }
+                            });
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void openReport(@NonNull DefectReport report) {

@@ -18,6 +18,9 @@ service cloud.firestore {
 
     function validAdminTransition(oldStatus, newStatus) {
       return ((oldStatus == 'Pending' || oldStatus == 'PENDING') && newStatus == 'VERIFIED')
+        || ((oldStatus == 'Pending' || oldStatus == 'PENDING') && newStatus == 'REJECTED'
+          && request.resource.data.rejectionReason is string
+          && request.resource.data.rejectionReason.size() > 0)
         || (oldStatus == 'VERIFIED' && newStatus == 'IN_PROGRESS')
         || (oldStatus == 'REOPENED' && newStatus == 'VERIFIED')
         || (oldStatus == 'IN_PROGRESS' && newStatus == 'RESOLVED');
@@ -29,7 +32,8 @@ service cloud.firestore {
         && request.resource.data.receivingDepartment == resource.data.receivingDepartment
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'updatedAt', 'afterRepairPhotoUrl', 'afterRepairPhotoStoragePath',
-          'resolvedAt', 'notFixedCount', 'notFixedVoterIds', 'notFixedVoters', 'fixedConfirmed'
+          'resolvedAt', 'notFixedCount', 'notFixedVoterIds', 'notFixedVoters', 'fixedConfirmed',
+          'rejectionReason'
         ])
         && validAdminTransition(resource.data.status, request.resource.data.status)
         && (request.resource.data.status != 'RESOLVED'
@@ -99,7 +103,10 @@ service cloud.firestore {
       allow update: if validAdminReportUpdate(reportId)
         || validNotFixedUpdate()
         || validFixedConfirmation();
-      allow delete: if false;
+      // Withdraw: a reporter may hard-delete their own still-pending report.
+      allow delete: if signedIn()
+        && resource.data.reporterUid == request.auth.uid
+        && resource.data.status in ['Pending', 'PENDING'];
     }
 
     match /floodZones/{zoneId} {

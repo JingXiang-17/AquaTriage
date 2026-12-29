@@ -17,6 +17,14 @@ public class ReportingActivity extends AppCompatActivity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Water-leak reporting is a student/staff flow; admins triage instead.
+        com.aquatriage.General_Module.model.User user =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        if (user != null && user.isAdmin()) {
+            android.widget.Toast.makeText(this, R.string.reporting_students_only, android.widget.Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_reporting);
         capturePermissions = registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
             boolean camera = Boolean.TRUE.equals(grants.get(Manifest.permission.CAMERA));
@@ -24,6 +32,28 @@ public class ReportingActivity extends AppCompatActivity {
             else showPermissionRationale();
         });
         if (state == null) requestCapturePermissions();
+        warmUpAiBackend();
+    }
+
+    /**
+     * Render's free tier sleeps the backend after inactivity; a cold start takes
+     * ~50 s. Pinging the root endpoint now wakes it while the user captures the
+     * photo, so the triage request itself finds a warm server.
+     */
+    private void warmUpAiBackend() {
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection ping = (java.net.HttpURLConnection)
+                        new java.net.URL(getString(R.string.ai_proxy_base_url)).openConnection();
+                ping.setRequestMethod("GET");
+                ping.setConnectTimeout(15_000);
+                ping.setReadTimeout(20_000);
+                ping.getResponseCode();
+                ping.disconnect();
+            } catch (Exception ignored) {
+                // best-effort: triage handles a cold server with its own timeout
+            }
+        }, "m1-ai-warmup").start();
     }
 
     private void requestCapturePermissions() {

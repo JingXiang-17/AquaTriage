@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.aquatriage.module2_priority.QueueSkeletonCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    android:clickable="false"
+    android:focusable="false"
+    android:importantForAccessibility="no"
+    android:minHeight="@dimen/min_touch_target"
+    app:cardBackgroundColor="@color/aqua_surface"
+    app:cardCornerRadius="@dimen/radius_card"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/aqua_neutral_tint"
+    app:strokeWidth="@dimen/stroke_width_thin">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/space_16">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="@dimen/min_touch_target"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="vertical">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="16dp"
+                    android:layout_marginEnd="@dimen/space_24"
+                    android:background="@color/aqua_neutral_tint" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="96dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="@dimen/space_8"
+                android:background="@drawable/m2_bg_chip"
+                android:backgroundTint="@color/aqua_neutral_tint" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:layout_marginTop="@dimen/space_8"
+            android:layout_marginEnd="@dimen/space_24"
+            android:background="@color/aqua_neutral_tint" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="17dp"
+            android:layout_marginTop="@dimen/space_4"
+            android:layout_marginEnd="80dp"
+            android:background="@color/aqua_neutral_tint" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="22dp"
+            android:layout_marginTop="@dimen/space_16"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="14dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="@dimen/space_16"
+                android:background="@color/aqua_neutral_tint" />
+
+            <View
+                android:layout_width="80dp"
+                android:layout_height="22dp"
+                android:background="@drawable/m2_bg_chip"
+                android:backgroundTint="@color/aqua_blue_tint" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="17dp"
+            android:layout_marginTop="@dimen/space_8"
+            android:layout_marginEnd="120dp"
+            android:background="@color/aqua_neutral_tint" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/min_touch_target"
+            android:layout_marginTop="@dimen/space_8"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="@dimen/min_touch_target"
+                android:layout_height="@dimen/min_touch_target">
+
+                <View
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/m2_bg_chip"
+                    android:backgroundTint="@color/aqua_neutral_tint" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="@dimen/min_touch_target"
+                android:layout_height="@dimen/min_touch_target">
+
+                <View
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/m2_bg_chip"
+                    android:backgroundTint="@color/aqua_neutral_tint" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="@dimen/min_touch_target"
+                android:layout_height="@dimen/min_touch_target">
+
+                <View
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/m2_bg_chip"
+                    android:backgroundTint="@color/aqua_neutral_tint" />
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
+</com.aquatriage.module2_priority.QueueSkeletonCardView>

@@ -28,4 +28,18 @@ public final class ModuleRegistry {
         }
         return result;
     }
+
+    /** Prefer a requested start destination, then fall back to the first role-visible module. */
+    public AppModule initialFor(Role role, String preferredId) {
+        List<AppModule> visible = visibleFor(role);
+        for (AppModule module : visible) {
+            if (module.id.equals(preferredId)) {
+                return module;
+            }
+        }
+        if (visible.isEmpty()) {
+            throw new IllegalStateException("No modules registered for role '" + role + "'.");
+        }
+        return visible.get(0);
+    }
 }
