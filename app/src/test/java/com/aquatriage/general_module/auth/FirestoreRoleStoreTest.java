@@ -1,6 +1,8 @@
 package com.aquatriage.General_Module.auth;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import com.aquatriage.General_Module.model.Role;
@@ -12,6 +14,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class FirestoreRoleStoreTest {
+    @Test
+    public void isSeedAdminEmail_matchesOnlyDemoIdentityIgnoringCase() {
+        assertTrue(FirestoreRoleStore.isSeedAdminEmail("ADMIN@EXAMPLE.COM"));
+        assertFalse(FirestoreRoleStore.isSeedAdminEmail("admin@example.com.attacker"));
+        assertFalse(FirestoreRoleStore.isSeedAdminEmail(null));
+    }
+
     @Test
     public void mapManagedUser_mapsProfileAndUsesFirebaseUid() {
         Map<String, Object> profile = new HashMap<>();

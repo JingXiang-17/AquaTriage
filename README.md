@@ -50,9 +50,10 @@ endpoint to the same Render service.
   rather than the phone-local SQLite directory. Legacy local-only accounts are
   added to the shared directory when they next complete Firebase-backed sign-in.
 - For the demo, the seeded `admin@example.com` Firebase Auth identity is the
-  bootstrap admin in Firestore rules even if its profile role is `student`.
-  This fixed seed identity is demo-only; replace it with trusted role
-  provisioning before production.
+  global bootstrap admin in Firestore rules even if its profile role is
+  `student`; it can manage reports across departments as well as users. This
+  fixed seed identity is demo-only; replace it with trusted role provisioning
+  before production.
 - **Google Sign-In (one-tap, done):** "Continue with Google" buttons on the
   login and signup screens (`GoogleSignInHelper` + `play-services-auth`).
   Firebase handles the account picker, token exchange and account creation;

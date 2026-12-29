@@ -18,6 +18,7 @@
         android:background="@color/aqua_divider" />
 
     <TextView
+        android:id="@+id/tvResolveTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_16"
@@ -27,6 +28,7 @@
         android:textStyle="bold" />
 
     <TextView
+        android:id="@+id/tvResolveSubtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/space_8"

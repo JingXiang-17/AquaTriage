@@ -25,6 +25,8 @@ import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.storage.FirebaseStorage;
 import com.aquatriage.R;
@@ -52,6 +54,7 @@ public class ReportDetailActivity extends AppCompatActivity {
     private DefectReport currentReport;
     private boolean verificationSubmitting = false;
     private boolean firestoreAdmin = false;
+    private boolean profileResolved = false;
     private String adminDepartment = "";
     private boolean statusSubmitting = false;
 
@@ -76,7 +79,9 @@ public class ReportDetailActivity extends AppCompatActivity {
     private MaterialButton btnClearRejected;
 
     private View sectionResolvedVerification;
+    private View cardCommunityVerification;
     private ImageView ivAfterRepairPhoto;
+    private ImageButton btnEditAfterRepairPhoto;
     private TextView tvNotFixedProgress;
     private TextView tvVerificationFeedback;
     private View layoutVerificationButtons;
@@ -112,10 +117,12 @@ public class ReportDetailActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        profileResolved = false;
         FirestoreRoleStore.readCurrentProfile(new FirestoreRoleStore.ProfileCallback() {
             @Override public void onSuccess(@NonNull String role, @Nullable String department) {
                 if (isFinishing() || isDestroyed()) return;
                 firestoreAdmin = "admin".equals(role);
+                profileResolved = true;
                 adminDepartment = department == null ? "" : department.trim();
                 if (currentReport != null) renderReport(currentReport);
             }
@@ -123,6 +130,8 @@ public class ReportDetailActivity extends AppCompatActivity {
             @Override public void onFailure(@NonNull Exception error) {
                 if (isFinishing() || isDestroyed()) return;
                 firestoreAdmin = false;
+                profileResolved = true;
+                if (currentReport != null) renderReport(currentReport);
             }
         });
         if (!TextUtils.isEmpty(reportId)) {
@@ -203,7 +212,9 @@ public class ReportDetailActivity extends AppCompatActivity {
         btnClearRejected = findViewById(R.id.btnClearRejected);
 
         sectionResolvedVerification = findViewById(R.id.sectionResolvedVerification);
+        cardCommunityVerification = findViewById(R.id.cardCommunityVerification);
         ivAfterRepairPhoto = findViewById(R.id.ivAfterRepairPhoto);
+        btnEditAfterRepairPhoto = findViewById(R.id.btnEditAfterRepairPhoto);
         tvNotFixedProgress = findViewById(R.id.tvNotFixedProgress);
         tvVerificationFeedback = findViewById(R.id.tvVerificationFeedback);
         layoutVerificationButtons = findViewById(R.id.layoutVerificationButtons);
@@ -220,12 +231,39 @@ public class ReportDetailActivity extends AppCompatActivity {
         btnYesFixed.setOnClickListener(v -> submitVerification(true));
         btnNotFixed.setOnClickListener(v -> submitVerification(false));
         btnAdminResolve.setOnClickListener(v -> onAdminActionClicked());
+        ivAfterRepairPhoto.setOnClickListener(v -> openAfterRepairPhotoEditor());
+        btnEditAfterRepairPhoto.setOnClickListener(v -> openAfterRepairPhotoEditor());
     }
 
     private boolean isAssignedAdmin(@Nullable DefectReport report) {
-        return firestoreAdmin && report != null && !adminDepartment.isEmpty()
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        boolean seedAdmin = FirestoreRoleStore.isSeedAdminEmail(
+                currentUser == null ? null : currentUser.getEmail());
+        return firestoreAdmin && report != null && (seedAdmin
+                || (!adminDepartment.isEmpty()
                 && adminDepartment.equals(report.getReceivingDepartment() == null
-                ? "" : report.getReceivingDepartment().trim());
+                ? "" : report.getReceivingDepartment().trim())));
+    }
+
+    private boolean isAdminView() {
+        com.aquatriage.General_Module.model.User appUser =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        FirebaseUser firebaseUser = FirebaseAuth.getInstance().getCurrentUser();
+        return firestoreAdmin
+                || (appUser != null && appUser.isAdmin())
+                || FirestoreRoleStore.isSeedAdminEmail(
+                        firebaseUser == null ? null : firebaseUser.getEmail());
+    }
+
+    private void openAfterRepairPhotoEditor() {
+        DefectReport report = currentReport;
+        if (statusSubmitting || report == null
+                || report.getTicketStatus() != TicketStatus.RESOLVED
+                || !isAssignedAdmin(report)) {
+            return;
+        }
+        AdminResolveBottomSheet.newInstance(report.getReportId(), true)
+                .show(getSupportFragmentManager(), AdminResolveBottomSheet.TAG);
     }
 
     private void onAdminActionClicked() {
@@ -292,6 +330,9 @@ public class ReportDetailActivity extends AppCompatActivity {
 
     private void renderReport(@NonNull DefectReport report) {
         TicketStatus status = report.getTicketStatus();
+        com.aquatriage.General_Module.model.User appUser =
+                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        boolean isAdminUser = isAdminView();
         StatusChipHelper.bind(chipDetailStatus, status);
         bannerReopened.setVisibility(status == TicketStatus.REOPENED ? View.VISIBLE : View.GONE);
 
@@ -318,17 +359,13 @@ public class ReportDetailActivity extends AppCompatActivity {
         btnWithdrawReport.setVisibility(withdrawable ? View.VISIBLE : View.GONE);
 
         // Admin quick actions: approve/reject only on pending reports
-                com.aquatriage.General_Module.model.User appUser =
-                com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
-        boolean adminCanDecide = appUser != null && appUser.isAdmin()
-                && status == TicketStatus.PENDING;
+        boolean adminCanDecide = isAdminUser && status == TicketStatus.PENDING;
         btnApproveReport.setVisibility(adminCanDecide ? View.VISIBLE : View.GONE);
         btnRejectReport.setVisibility(adminCanDecide ? View.VISIBLE : View.GONE);
 
         // Rejection reason: students read it; admins can edit it in place
         TextView reason = findViewById(R.id.tvDetailRejectionReason);
         String rejectionReason = report.getRejectionReason();
-        boolean isAdminUser = appUser != null && appUser.isAdmin();
         if (status == TicketStatus.REJECTED && !TextUtils.isEmpty(rejectionReason)) {
             reason.setVisibility(View.VISIBLE);
             if (isAdminUser) {
@@ -350,7 +387,7 @@ public class ReportDetailActivity extends AppCompatActivity {
                 && currentUid.equals(report.getReporterUid());
         boolean studentCanClear = status == TicketStatus.REJECTED
                 && isStudentView && !report.isRejectedClearedByStudent();
-        boolean adminCanClear = appUser != null && appUser.isAdmin()
+        boolean adminCanClear = isAdminUser
                 && status == TicketStatus.REJECTED && !report.isRejectedClearedByAdmin();
         btnClearRejected.setVisibility(
                 studentCanClear || adminCanClear ? View.VISIBLE : View.GONE);
@@ -417,11 +454,27 @@ public class ReportDetailActivity extends AppCompatActivity {
 
         if (status == TicketStatus.RESOLVED) {
             sectionResolvedVerification.setVisibility(View.VISIBLE);
+            boolean canEditPhoto = isAssignedAdmin(report);
+            btnEditAfterRepairPhoto.setVisibility(canEditPhoto ? View.VISIBLE : View.GONE);
+            ivAfterRepairPhoto.setClickable(canEditPhoto);
+            ivAfterRepairPhoto.setFocusable(canEditPhoto);
+            ivAfterRepairPhoto.setContentDescription(getString(canEditPhoto
+                    ? R.string.cd_after_repair_photo_editable
+                    : R.string.cd_after_repair_photo));
             bindReportImage(ivAfterRepairPhoto, report.getAfterRepairPhotoUrl(),
                     report.getAfterRepairPhotoStoragePath(), R.drawable.ic_photo_library);
-            renderCommunityVerificationState(report);
+            boolean canVerify = profileResolved && !isAdminUser
+                    && report.isCommunityVerifier(currentUid);
+            cardCommunityVerification.setVisibility(canVerify ? View.VISIBLE : View.GONE);
+            if (canVerify) {
+                renderCommunityVerificationState(report);
+            }
         } else {
             sectionResolvedVerification.setVisibility(View.GONE);
+            btnEditAfterRepairPhoto.setVisibility(View.GONE);
+            ivAfterRepairPhoto.setClickable(false);
+            ivAfterRepairPhoto.setFocusable(false);
+            cardCommunityVerification.setVisibility(View.GONE);
         }
     }
 
@@ -516,6 +569,11 @@ public class ReportDetailActivity extends AppCompatActivity {
         if (TextUtils.isEmpty(uid)) {
             Snackbar.make(findViewById(android.R.id.content), R.string.error_sign_in_required, Snackbar.LENGTH_LONG)
                     .show();
+            return;
+        }
+        if (!profileResolved || isAdminView() || !currentReport.isCommunityVerifier(uid)) {
+            Snackbar.make(findViewById(android.R.id.content),
+                    R.string.verification_only_participants, Snackbar.LENGTH_LONG).show();
             return;
         }
 

@@ -283,6 +283,8 @@
 
     <!-- Module 3: Community Verification -->
     <string name="section_after_repair">After Repair Photo</string>
+    <string name="cd_edit_after_repair_photo">Replace after-repair photo</string>
+    <string name="cd_after_repair_photo_editable">After repair photo. Tap to replace.</string>
     <string name="verification_title">Is it fixed?</string>
     <string name="verification_subtitle">Confirm whether this issue has been properly repaired so we can keep campus facilities accurate.</string>
     <string name="btn_yes_fixed">Yes, fixed</string>
@@ -291,13 +293,19 @@
     <string name="verification_not_fixed_recorded">Thank you for your feedback. If 2 users report not fixed, this ticket automatically reopens.</string>
     <string name="verification_reopened_toast">Ticket reopened and returned to the active admin queue.</string>
     <string name="verification_not_fixed_count_fmt">%1$d of 2 Not fixed reports</string>
+    <string name="verification_only_participants">Verification is available to the reporter and report subscribers only.</string>
 
     <!-- Module 3: Admin Mandatory Resolution Bottom Sheet -->
     <string name="admin_resolve_title">Resolve Ticket</string>
     <string name="admin_resolve_subtitle">Upload or capture an after-repair photo before marking this ticket as Resolved.</string>
+    <string name="admin_retake_photo_title">Update Repair Photo</string>
+    <string name="admin_retake_photo_subtitle">Capture or choose a replacement photo for this resolved ticket.</string>
+    <string name="admin_retake_photo_required_hint">Choose a replacement photo before saving.</string>
+    <string name="admin_retake_photo_confirm">Replace the current after-repair photo?</string>
     <string name="btn_take_photo">Take Photo</string>
     <string name="btn_choose_gallery">Choose Photo</string>
     <string name="btn_mark_as_resolved">MARK AS RESOLVED</string>
+    <string name="btn_save_repair_photo">SAVE PHOTO</string>
     <string name="admin_resolve_photo_required_hint">An after-repair photo is required before you can mark this ticket as Resolved.</string>
     <string name="admin_resolve_error_no_photo">Please attach an after-repair photo first.</string>
     <string name="cd_door_sign_photo">Door sign photo</string>

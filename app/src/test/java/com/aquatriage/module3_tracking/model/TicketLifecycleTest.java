@@ -39,6 +39,18 @@ public class TicketLifecycleTest {
     }
 
     @Test
+    public void defectReport_communityVerification_isLimitedToReporterAndSubscribers() {
+        DefectReport report = new DefectReport();
+        report.setReporterUid("reporter");
+        report.setSubscriberUids(java.util.Collections.singletonList("subscriber"));
+
+        assertTrue(report.isCommunityVerifier("reporter"));
+        assertTrue(report.isCommunityVerifier("subscriber"));
+        assertFalse(report.isCommunityVerifier("other-user"));
+        assertFalse(report.isCommunityVerifier(null));
+    }
+
+    @Test
     public void defectReport_operationalZeroWaterLoss_formatsRequiredText() {
         DefectReport report = new DefectReport();
         report.setEstimatedLitresPerDay(0d);

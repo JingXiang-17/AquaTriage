@@ -40,6 +40,7 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
     public static final String REQUEST_KEY_TICKET_RESOLVED = "aquatriage_ticket_resolved";
     public static final String KEY_REPORT_ID = "report_id";
     private static final String ARG_REPORT_ID = "arg_report_id";
+    private static final String ARG_REPLACE_RESOLVED_PHOTO = "arg_replace_resolved_photo";
 
     public interface OnTicketResolvedListener {
         void onTicketResolved(@NonNull String reportId);
@@ -51,6 +52,7 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
     @Nullable
     private Uri pendingCameraUri;
     private boolean isSubmitting = false;
+    private boolean replacingResolvedPhoto = false;
 
     @Nullable
     private OnTicketResolvedListener resolvedListener;
@@ -59,6 +61,8 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
     private View cardPreview;
     private ImageView ivPreview;
     private ImageButton btnClearPhoto;
+    private TextView tvResolveTitle;
+    private TextView tvResolveSubtitle;
     private TextView tvPhotoRequiredHint;
     private TextView tvResolveError;
     private MaterialButton btnTakePhoto;
@@ -91,9 +95,18 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
 
     @NonNull
     public static AdminResolveBottomSheet newInstance(@NonNull String reportId) {
+        return newInstance(reportId, false);
+    }
+
+    @NonNull
+    public static AdminResolveBottomSheet newInstance(
+            @NonNull String reportId,
+            boolean replacingResolvedPhoto
+    ) {
         AdminResolveBottomSheet sheet = new AdminResolveBottomSheet();
         Bundle args = new Bundle();
         args.putString(ARG_REPORT_ID, reportId);
+        args.putBoolean(ARG_REPLACE_RESOLVED_PHOTO, replacingResolvedPhoto);
         sheet.setArguments(args);
         return sheet;
     }
@@ -106,6 +119,8 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         reportId = getArguments() != null ? getArguments().getString(ARG_REPORT_ID) : null;
+        replacingResolvedPhoto = getArguments() != null
+                && getArguments().getBoolean(ARG_REPLACE_RESOLVED_PHOTO, false);
         repository = CaseTrackingRepository.getInstance(requireContext());
     }
 
@@ -126,12 +141,24 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
         cardPreview = view.findViewById(R.id.cardAfterPhotoPreview);
         ivPreview = view.findViewById(R.id.ivAfterPhotoPreview);
         btnClearPhoto = view.findViewById(R.id.btnClearAfterPhoto);
+        tvResolveTitle = view.findViewById(R.id.tvResolveTitle);
+        tvResolveSubtitle = view.findViewById(R.id.tvResolveSubtitle);
         tvPhotoRequiredHint = view.findViewById(R.id.tvPhotoRequiredHint);
         tvResolveError = view.findViewById(R.id.tvResolveError);
         btnTakePhoto = view.findViewById(R.id.btnTakeAfterPhoto);
         btnChoosePhoto = view.findViewById(R.id.btnChooseAfterPhoto);
         btnMarkAsResolved = view.findViewById(R.id.btnMarkAsResolved);
         progressResolving = view.findViewById(R.id.progressResolving);
+
+        tvResolveTitle.setText(replacingResolvedPhoto
+                ? R.string.admin_retake_photo_title : R.string.admin_resolve_title);
+        tvResolveSubtitle.setText(replacingResolvedPhoto
+                ? R.string.admin_retake_photo_subtitle : R.string.admin_resolve_subtitle);
+        tvPhotoRequiredHint.setText(replacingResolvedPhoto
+                ? R.string.admin_retake_photo_required_hint
+                : R.string.admin_resolve_photo_required_hint);
+        btnMarkAsResolved.setText(replacingResolvedPhoto
+                ? R.string.btn_save_repair_photo : R.string.btn_mark_as_resolved);
 
         btnTakePhoto.setOnClickListener(v -> onTakePhotoClicked());
         btnChoosePhoto.setOnClickListener(v -> galleryLauncher.launch("image/*"));
@@ -205,20 +232,22 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
 
         Uri photoUri = selectedPhotoUri;
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.admin_action_confirm_title)
-                .setMessage(getString(R.string.admin_action_confirm_message,
-                        getString(R.string.priority_status_resolved)))
+                .setTitle(replacingResolvedPhoto
+                        ? R.string.admin_retake_photo_title : R.string.admin_action_confirm_title)
+                .setMessage(replacingResolvedPhoto
+                        ? getString(R.string.admin_retake_photo_confirm)
+                        : getString(R.string.admin_action_confirm_message,
+                                getString(R.string.priority_status_resolved)))
                 .setNegativeButton(R.string.admin_action_cancel, null)
-                .setPositiveButton(R.string.admin_action_confirm, (dialog, which) ->
+                .setPositiveButton(replacingResolvedPhoto
+                        ? R.string.btn_save_repair_photo : R.string.admin_action_confirm, (dialog, which) ->
                         uploadAfterPhoto(photoUri))
                 .show();
     }
 
     private void uploadAfterPhoto(@NonNull Uri photoUri) {
         setLoadingState(true);
-        repository.uploadAfterPhotoAndResolveTicket(
-                reportId,
-                photoUri,
+        CaseTrackingRepository.OperationCallback callback =
                 new CaseTrackingRepository.OperationCallback() {
                     @Override public void onSuccess() {
                         if (!isAdded() || getView() == null) return;
@@ -237,13 +266,19 @@ public class AdminResolveBottomSheet extends BottomSheetDialogFragment {
                                 ? error.getMessage()
                                 : getString(R.string.error_generic_retry));
                     }
-                });
+                };
+        if (replacingResolvedPhoto) {
+            repository.replaceResolvedAfterRepairPhoto(reportId, photoUri, callback);
+        } else {
+            repository.uploadAfterPhotoAndResolveTicket(reportId, photoUri, callback);
+        }
     }
 
     private void setLoadingState(boolean loading) {
         isSubmitting = loading;
         progressResolving.setVisibility(loading ? View.VISIBLE : View.GONE);
-        btnMarkAsResolved.setText(loading ? "" : getString(R.string.btn_mark_as_resolved));
+        btnMarkAsResolved.setText(loading ? "" : getString(replacingResolvedPhoto
+                ? R.string.btn_save_repair_photo : R.string.btn_mark_as_resolved));
         btnTakePhoto.setEnabled(!loading);
         btnChoosePhoto.setEnabled(!loading);
         btnClearPhoto.setEnabled(!loading);

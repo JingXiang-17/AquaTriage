@@ -521,12 +521,31 @@
                             app:cardElevation="@dimen/elevation_none"
                             app:strokeWidth="@dimen/stroke_width_none">
 
-                            <ImageView
-                                android:id="@+id/ivAfterRepairPhoto"
+                            <FrameLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:contentDescription="@string/cd_after_repair_photo"
-                                android:scaleType="centerCrop" />
+                                android:layout_height="match_parent">
+
+                                <ImageView
+                                    android:id="@+id/ivAfterRepairPhoto"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:contentDescription="@string/cd_after_repair_photo"
+                                    android:scaleType="centerCrop" />
+
+                                <ImageButton
+                                    android:id="@+id/btnEditAfterRepairPhoto"
+                                    android:layout_width="@dimen/min_touch_target"
+                                    android:layout_height="@dimen/min_touch_target"
+                                    android:layout_gravity="bottom|end"
+                                    android:layout_margin="@dimen/space_8"
+                                    android:background="@drawable/bg_timeline_node_inactive"
+                                    android:contentDescription="@string/cd_edit_after_repair_photo"
+                                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                                    android:src="@drawable/gm_ic_edit"
+                                    android:visibility="gone"
+                                    app:tint="@color/aqua_navy"
+                                    tools:visibility="visible" />
+                            </FrameLayout>
                         </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
@@ -537,7 +556,9 @@
                     style="@style/Widget.AquaTriage.Card"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_24">
+                    android:layout_marginTop="@dimen/space_24"
+                    android:visibility="gone"
+                    tools:visibility="visible">
 
                     <LinearLayout
                         android:layout_width="match_parent"

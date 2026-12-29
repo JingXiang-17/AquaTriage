@@ -384,6 +384,11 @@ public class DefectReport {
         return uid != null && getNotFixedVoterIds().contains(uid);
     }
 
+    public boolean isCommunityVerifier(@Nullable String uid) {
+        return uid != null
+                && (uid.equals(reporterUid) || getSubscriberUids().contains(uid));
+    }
+
     @Exclude
     @NonNull
     public String getDisplayLocation() {

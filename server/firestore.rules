@@ -23,9 +23,10 @@ service cloud.firestore {
     }
 
     function isAdminForDepartment(department) {
-      return isAdmin()
-        && userDoc(request.auth.uid).data.department is string
-        && userDoc(request.auth.uid).data.department == department;
+      return isSeedAdmin()
+        || (isAdmin()
+          && userDoc(request.auth.uid).data.department is string
+          && userDoc(request.auth.uid).data.department == department);
     }
 
     function validAdminTransition(oldStatus, newStatus) {
@@ -58,14 +59,38 @@ service cloud.firestore {
             && request.resource.data.notFixedVoters == []));
     }
 
+    function validResolvedPhotoUpdate(reportId) {
+      return signedIn()
+        && isAdminForDepartment(resource.data.receivingDepartment)
+        && resource.data.status == 'RESOLVED'
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.afterRepairPhotoUrl is string
+        && request.resource.data.afterRepairPhotoUrl.size() > 0
+        && request.resource.data.afterRepairPhotoStoragePath
+          == 'reports/' + reportId + '/after-repair/after.jpg'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'afterRepairPhotoUrl', 'afterRepairPhotoStoragePath', 'updatedAt'
+        ]);
+    }
+
+    function isCommunityVerifier() {
+      let primaryReporterUid = resource.data.get('reporterUid', '');
+      let reporterUid = primaryReporterUid is string && primaryReporterUid.size() > 0
+        ? primaryReporterUid
+        : resource.data.get('reporterId', '');
+      return signedIn()
+        && !isAdmin()
+        && (request.auth.uid == reporterUid
+          || request.auth.uid in resource.data.get('subscriberUids', []));
+    }
+
     function validNotFixedUpdate() {
       let oldVoters = resource.data.get('notFixedVoterIds', []);
       let newVoters = request.resource.data.get('notFixedVoterIds', []);
       let newCount = resource.data.get('notFixedCount', 0) + 1;
       return signedIn()
         && resource.data.status == 'RESOLVED'
-        && (request.auth.uid == resource.data.get('reporterUid', '')
-          || request.auth.uid in resource.data.get('subscriberUids', []))
+        && isCommunityVerifier()
         && !(request.auth.uid in oldVoters)
         && newVoters.size() == oldVoters.size() + 1
         && newVoters.hasAll(oldVoters)
@@ -84,8 +109,7 @@ service cloud.firestore {
     function validFixedConfirmation() {
       return signedIn()
         && resource.data.status == 'RESOLVED'
-        && (request.auth.uid == resource.data.get('reporterUid', '')
-          || request.auth.uid in resource.data.get('subscriberUids', []))
+        && isCommunityVerifier()
         && request.resource.data.fixedConfirmed == true
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['fixedConfirmed', 'updatedAt']);
@@ -118,6 +142,7 @@ service cloud.firestore {
         && request.resource.data.receivingDepartment is string
         && request.resource.data.status in ['Pending', 'PENDING'];
       allow update: if validAdminReportUpdate(reportId)
+        || validResolvedPhotoUpdate(reportId)
         || validNotFixedUpdate()
         || validFixedConfirmation();
       // Withdraw: a reporter may hard-delete their own still-pending report.

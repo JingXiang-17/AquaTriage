@@ -22,6 +22,8 @@ import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageMetadata;
+
+import com.aquatriage.General_Module.auth.FirestoreRoleStore;
 import com.aquatriage.module3_tracking.data.local.AquaTriageDatabase;
 import com.aquatriage.module3_tracking.data.local.OfflineReportDao;
 import com.aquatriage.module3_tracking.data.local.OfflineReportEntity;
@@ -500,7 +502,7 @@ public class CaseTrackingRepository {
                     List<DefectReport> reports = new ArrayList<>();
                     if (snapshots != null) {
                         for (DocumentSnapshot doc : snapshots.getDocuments()) {
-                            DefectReport report = doc.toObject(DefectReport.class);
+                            DefectReport report = reportFromDocument(doc);
                             // An admin-cleared rejected ticket disappears from the
                             // admin's Rejected queue (the student's view is unaffected)
                             if (report != null && !(report.getTicketStatus() == TicketStatus.REJECTED
@@ -664,6 +666,23 @@ public class CaseTrackingRepository {
             @NonNull Uri afterRepairPhotoUri,
             @Nullable OperationCallback callback
     ) {
+        uploadAfterPhoto(reportId, afterRepairPhotoUri, false, callback);
+    }
+
+    public void replaceResolvedAfterRepairPhoto(
+            @NonNull String reportId,
+            @NonNull Uri afterRepairPhotoUri,
+            @Nullable OperationCallback callback
+    ) {
+        uploadAfterPhoto(reportId, afterRepairPhotoUri, true, callback);
+    }
+
+    private void uploadAfterPhoto(
+            @NonNull String reportId,
+            @NonNull Uri afterRepairPhotoUri,
+            boolean replacingResolvedPhoto,
+            @Nullable OperationCallback callback
+    ) {
         if (TextUtils.isEmpty(reportId)) {
             postError(callback, new IllegalArgumentException("Report ID must not be empty."));
             return;
@@ -683,7 +702,7 @@ public class CaseTrackingRepository {
                         .addOnSuccessListener(snapshot -> snapshot.getStorage().getDownloadUrl()
                                 .addOnSuccessListener(downloadUrl ->
                                         updateTicketStatusByAdmin(reportId, TicketStatus.RESOLVED,
-                                                downloadUrl.toString(), callback))
+                                                downloadUrl.toString(), replacingResolvedPhoto, callback))
                                 .addOnFailureListener(error -> postError(callback, error)))
                         .addOnFailureListener(error -> postError(callback, error))
                         .addOnCompleteListener(task -> {
@@ -767,6 +786,16 @@ public class CaseTrackingRepository {
             @Nullable String afterRepairPhotoUrl,
             @Nullable OperationCallback callback
     ) {
+        updateTicketStatusByAdmin(reportId, newStatus, afterRepairPhotoUrl, false, callback);
+    }
+
+    private void updateTicketStatusByAdmin(
+            @NonNull String reportId,
+            @NonNull TicketStatus newStatus,
+            @Nullable String afterRepairPhotoUrl,
+            boolean replacingResolvedPhoto,
+            @Nullable OperationCallback callback
+    ) {
         if (TextUtils.isEmpty(reportId)) {
             postError(callback, new IllegalArgumentException("Report ID must not be empty."));
             return;
@@ -794,12 +823,13 @@ public class CaseTrackingRepository {
             postError(callback, new IllegalStateException("Please sign in again as an admin."));
             return;
         }
+        boolean seedAdmin = FirestoreRoleStore.isSeedAdminEmail(admin.getEmail());
         DocumentReference userRef = firestore.collection("users").document(admin.getUid());
         firestore.runTransaction(transaction -> {
                     DocumentSnapshot userSnapshot = transaction.get(userRef);
                     DocumentSnapshot reportSnapshot = transaction.get(reportRef);
-                    if (!userSnapshot.exists() || !"admin".equalsIgnoreCase(
-                            safeString(userSnapshot.getString("role")))) {
+                    if (!seedAdmin && (!userSnapshot.exists() || !"admin".equalsIgnoreCase(
+                            safeString(userSnapshot.getString("role"))))) {
                         throw new IllegalStateException("Only an admin can update ticket status.");
                     }
                     if (!reportSnapshot.exists()) {
@@ -807,25 +837,38 @@ public class CaseTrackingRepository {
                     }
                     String adminDepartment = safeString(userSnapshot.getString("department")).trim();
                     String reportDepartment = safeString(reportSnapshot.getString("receivingDepartment")).trim();
-                    if (adminDepartment.isEmpty() || !adminDepartment.equals(reportDepartment)) {
+                    if (!seedAdmin && (adminDepartment.isEmpty()
+                            || !adminDepartment.equals(reportDepartment))) {
                         throw new IllegalStateException("This ticket is not assigned to your department.");
                     }
                     TicketStatus current = TicketStatus.fromValue(reportSnapshot.getString("status"));
-                    if (!isNextAdminStatus(current, newStatus)) {
+                    boolean isPhotoReplacement = replacingResolvedPhoto
+                            && current == TicketStatus.RESOLVED
+                            && newStatus == TicketStatus.RESOLVED;
+                    if (replacingResolvedPhoto && !isPhotoReplacement) {
+                        throw new IllegalStateException(
+                                "Only resolved tickets can have their repair photo replaced.");
+                    }
+                    if (!isPhotoReplacement && !isNextAdminStatus(current, newStatus)) {
                         throw new IllegalStateException("The ticket status changed. Refresh and try the next action.");
                     }
                     Map<String, Object> updates = new HashMap<>();
-                    updates.put("status", newStatus.getValue());
                     updates.put("updatedAt", System.currentTimeMillis());
+                    if (!isPhotoReplacement) {
+                        updates.put("status", newStatus.getValue());
+                    }
                     if (newStatus == TicketStatus.RESOLVED) {
                         updates.put("afterRepairPhotoUrl", afterRepairPhotoUrl.trim());
                         updates.put("afterRepairPhotoStoragePath",
                                 "reports/" + reportId + "/after-repair/after.jpg");
-                        updates.put("resolvedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
-                        updates.put("notFixedVoterIds", Collections.emptyList());
-                        updates.put("notFixedVoters", Collections.emptyList());
-                        updates.put("notFixedCount", 0);
-                        updates.put("fixedConfirmed", false);
+                        if (!isPhotoReplacement) {
+                            updates.put("resolvedAt",
+                                    com.google.firebase.firestore.FieldValue.serverTimestamp());
+                            updates.put("notFixedVoterIds", Collections.emptyList());
+                            updates.put("notFixedVoters", Collections.emptyList());
+                            updates.put("notFixedCount", 0);
+                            updates.put("fixedConfirmed", false);
+                        }
                     }
                     transaction.update(reportRef, updates);
                     return null;

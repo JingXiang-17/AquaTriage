@@ -378,7 +378,7 @@ public final class FirestoreRoleStore {
         return separator > 0 ? trimmedEmail.substring(0, separator) : trimmedEmail;
     }
 
-    private static boolean isSeedAdminEmail(@Nullable String email) {
+    public static boolean isSeedAdminEmail(@Nullable String email) {
         return AuthService.DEFAULT_ADMIN_EMAIL.equalsIgnoreCase(email);
     }
 
