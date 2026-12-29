@@ -2,8 +2,8 @@ package com.aquatriage.module2_priority;
 
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 
 import static com.aquatriage.module2_priority.TestTickets.pending;
 import static com.aquatriage.module2_priority.TestTickets.ticket;
@@ -77,5 +77,18 @@ public class MeTooTest {
             }
         });
         assertEquals(1, stored[0].getMeTooCount());
+    }
+
+    @Test
+    public void firestoreCountAndPersistedVotersAreBothPreserved() {
+        Ticket ticket = new Ticket("a", "R", "Room R", "Leak", 10,
+                Department.JPPHB, TicketStatus.PENDING, "reporter", 0L,
+                Arrays.asList("student_x", "student_y"), "report-a", 4);
+
+        assertEquals(4, ticket.getMeTooCount());
+        assertEquals(2, ticket.getMeTooUserIds().size());
+        assertEquals(MeTooResult.Outcome.ALREADY_VOTED,
+                MeTooResult.apply(ticket, "student_x").getOutcome());
+        assertEquals(5, ticket.withMeToo("student_z").getMeTooCount());
     }
 }

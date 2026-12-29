@@ -24,6 +24,7 @@ import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageMetadata;
 
 import com.aquatriage.General_Module.auth.FirestoreRoleStore;
+import com.aquatriage.module4_gamification.AquaPointsStore;
 import com.aquatriage.module3_tracking.data.local.AquaTriageDatabase;
 import com.aquatriage.module3_tracking.data.local.OfflineReportDao;
 import com.aquatriage.module3_tracking.data.local.OfflineReportEntity;
@@ -91,6 +92,19 @@ public class CaseTrackingRepository {
         void onComplete(@NonNull VerificationResult result);
 
         void onError(@NonNull Exception e);
+    }
+
+    public enum MeTooOutcome {
+        RECORDED,
+        ALREADY_VOTED,
+        OWN_REPORT,
+        TICKET_CLOSED
+    }
+
+    public interface MeTooCallback {
+        void onComplete(@NonNull MeTooOutcome outcome);
+
+        void onError(@NonNull Exception error);
     }
 
     public static final class VerificationResult {
@@ -386,6 +400,7 @@ public class CaseTrackingRepository {
             report.setStatus(document.getString("status"));
             report.setRejectionReason(document.getString("rejectionReason"));
             report.setMeTooCount((int) number(document, "meTooCount"));
+            report.setMeTooVoterUids(stringList(document.get("meTooVoterUids")));
             report.setSubscriberUids(stringList(document.get("subscriberUids")));
             Object voters = document.get("notFixedVoterIds");
             if (voters == null) voters = document.get("notFixedVoters");
@@ -852,6 +867,31 @@ public class CaseTrackingRepository {
                     if (!isPhotoReplacement && !isNextAdminStatus(current, newStatus)) {
                         throw new IllegalStateException("The ticket status changed. Refresh and try the next action.");
                     }
+                    if (!isPhotoReplacement && newStatus == TicketStatus.VERIFIED
+                            && current != TicketStatus.VERIFIED) {
+                        String reporterUid = safeString(reportSnapshot.getString("reporterUid"));
+                        if (reporterUid.isEmpty()) {
+                            reporterUid = safeString(reportSnapshot.getString("reporterId"));
+                        }
+                        if (!reporterUid.isEmpty()) {
+                            String reporterName = safeString(
+                                    reportSnapshot.getString("reporterName")).trim();
+                            if (reporterName.isEmpty()) reporterName = reporterUid;
+                            String place = safeString(reportSnapshot.getString("building")).trim();
+                            String room = safeString(reportSnapshot.getString("room")).trim();
+                            if (!room.isEmpty()) {
+                                place = place.isEmpty() ? room : place + " · " + room;
+                            }
+                            if (place.isEmpty()) {
+                                place = safeString(reportSnapshot.getString("category")).trim();
+                            }
+                            if (place.isEmpty()) place = reportId;
+                            AquaPointsStore.awardInTransaction(
+                                    transaction, firestore, reporterUid, "report_" + reportId,
+                                    AquaPointsStore.POINTS_PER_REPORT, "REPORT_VALIDATED",
+                                    "Validated report: " + place, reporterName);
+                        }
+                    }
                     Map<String, Object> updates = new HashMap<>();
                     updates.put("updatedAt", System.currentTimeMillis());
                     if (!isPhotoReplacement) {
@@ -877,6 +917,87 @@ public class CaseTrackingRepository {
                     if (callback != null) callback.onSuccess();
                 })
                 .addOnFailureListener(error -> postError(callback, error));
+    }
+
+    /** Records a unique Me Too vote and awards the voter exactly once. */
+    public void recordMeToo(@NonNull String reportId, @NonNull String uid,
+                            @Nullable MeTooCallback callback) {
+        if (TextUtils.isEmpty(reportId) || TextUtils.isEmpty(uid)) {
+            postMeTooError(callback,
+                    new IllegalArgumentException("Report ID and signed-in user are required."));
+            return;
+        }
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null || currentUser.isAnonymous()
+                || !uid.equals(currentUser.getUid())) {
+            postMeTooError(callback,
+                    new IllegalStateException("Please sign in again to support this report."));
+            return;
+        }
+        FirebaseFirestore firestore = getFirestoreOrNull();
+        if (firestore == null) {
+            postMeTooError(callback, new IllegalStateException("Firebase is not initialized."));
+            return;
+        }
+
+        DocumentReference reportRef = firestore.collection(COLLECTION_REPORTS).document(reportId);
+        String displayName = currentUser.getDisplayName();
+        if (TextUtils.isEmpty(displayName)) displayName = uid;
+        final String voterName = displayName;
+        firestore.runTransaction(transaction -> {
+                    DocumentSnapshot snapshot = transaction.get(reportRef);
+                    if (!snapshot.exists()) {
+                        throw new IllegalStateException("This report no longer exists.");
+                    }
+                    TicketStatus status = TicketStatus.fromValue(snapshot.getString("status"));
+                    if (status == TicketStatus.RESOLVED || status == TicketStatus.REJECTED) {
+                        return MeTooOutcome.TICKET_CLOSED;
+                    }
+                    String reporterUid = safeString(snapshot.getString("reporterUid"));
+                    if (reporterUid.isEmpty()) {
+                        reporterUid = safeString(snapshot.getString("reporterId"));
+                    }
+                    if (uid.equals(reporterUid)) {
+                        return MeTooOutcome.OWN_REPORT;
+                    }
+                    List<String> voters = stringList(snapshot.get("meTooVoterUids"));
+                    if (voters.contains(uid)) {
+                        return MeTooOutcome.ALREADY_VOTED;
+                    }
+                    voters.add(uid);
+                    List<String> subscribers = stringList(snapshot.get("subscriberUids"));
+                    if (!subscribers.contains(uid)) subscribers.add(uid);
+                    int meTooCount = (int) number(snapshot, "meTooCount") + 1;
+                    String place = safeString(snapshot.getString("building")).trim();
+                    String room = safeString(snapshot.getString("room")).trim();
+                    if (!room.isEmpty()) place = place.isEmpty() ? room : place + " · " + room;
+                    if (place.isEmpty()) {
+                        place = safeString(snapshot.getString("category")).trim();
+                    }
+                    if (place.isEmpty()) place = reportId;
+
+                    AquaPointsStore.awardInTransaction(
+                            transaction, firestore, uid, "metoo_" + reportId,
+                            AquaPointsStore.POINTS_PER_ME_TOO, "ME_TOO",
+                            "Me Too support: " + place, voterName);
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("meTooVoterUids", voters);
+                    updates.put("meTooCount", meTooCount);
+                    updates.put("subscriberUids", subscribers);
+                    updates.put("updatedAt", System.currentTimeMillis());
+                    transaction.update(reportRef, updates);
+                    return MeTooOutcome.RECORDED;
+                })
+                .addOnSuccessListener(outcome -> {
+                    if (callback != null) callback.onComplete(outcome);
+                })
+                .addOnFailureListener(error -> postMeTooError(callback, error));
+    }
+
+    private void postMeTooError(@Nullable MeTooCallback callback, @NonNull Exception error) {
+        if (callback != null) {
+            mainHandler.post(() -> callback.onError(error));
+        }
     }
 
     /** One unique reporter's Not Fixed vote; the second vote reopens the ticket atomically. */
@@ -951,6 +1072,13 @@ public class CaseTrackingRepository {
             postVerificationError(callback, new IllegalArgumentException("User must be signed in to verify."));
             return;
         }
+        FirebaseUser currentUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (currentUser == null || currentUser.isAnonymous()
+                || !uid.equals(currentUser.getUid())) {
+            postVerificationError(callback,
+                    new IllegalStateException("Please sign in again to verify this report."));
+            return;
+        }
 
         FirebaseFirestore firestore = getFirestoreOrNull();
         if (firestore == null) {
@@ -985,8 +1113,20 @@ public class CaseTrackingRepository {
 
                     long now = System.currentTimeMillis();
                     if (isFixed) {
+                        List<String> fixedVoters = stringList(snapshot.get("fixedVoterUids"));
+                        if (!fixedVoters.contains(uid)) {
+                            String displayName = currentUser.getDisplayName();
+                            if (TextUtils.isEmpty(displayName)) displayName = uid;
+                            AquaPointsStore.awardInTransaction(
+                                    transaction, firestore, uid, "fixed_" + reportId,
+                                    AquaPointsStore.POINTS_PER_FIXED_CONFIRMATION,
+                                    "FIXED_CONFIRMATION",
+                                    "Confirmed fixed: " + reportId, displayName);
+                            fixedVoters.add(uid);
+                        }
                         Map<String, Object> updates = new HashMap<>();
                         updates.put("fixedConfirmed", true);
+                        updates.put("fixedVoterUids", fixedVoters);
                         updates.put("updatedAt", now);
                         transaction.update(reportRef, updates);
                         return new VerificationResult(true, false, report.getNotFixedCount());

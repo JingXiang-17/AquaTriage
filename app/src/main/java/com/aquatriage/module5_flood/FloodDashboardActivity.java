@@ -152,6 +152,12 @@ public class FloodDashboardActivity extends AppCompatActivity {
         bindViews();
         applyRoleVariant();
         render();
+        store.startObservationSync(this::render, error -> {
+            if (!isFinishing()) {
+                Toast.makeText(this, R.string.m5_observation_sync_failed,
+                        Toast.LENGTH_LONG).show();
+            }
+        });
 
         // Live GPS for the student "You are here" card
         if (!isAdmin) {
@@ -180,6 +186,7 @@ public class FloodDashboardActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (store != null) store.stopObservationSync();
         super.onDestroy();
         FloodCampusMap.onDestroy(mapView);
         mapView = null; // late GPS callbacks must not render into a dead map

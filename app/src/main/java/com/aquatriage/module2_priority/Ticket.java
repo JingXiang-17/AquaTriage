@@ -29,6 +29,7 @@ public final class Ticket {
     private final String reporterId;
     private final long createdAtMillis;
     private final Set<String> meTooUserIds;
+    private final int meTooCount;
     @Nullable
     private final String reportId;
 
@@ -61,6 +62,23 @@ public final class Ticket {
                   long createdAtMillis,
                   Collection<String> meTooUserIds,
                   @Nullable String reportId) {
+        this(id, locationId, locationLabel, category, litresPerDay, department, status,
+                reporterId, createdAtMillis, meTooUserIds, reportId,
+                meTooUserIds == null ? 0 : meTooUserIds.size());
+    }
+
+    public Ticket(String id,
+                  String locationId,
+                  String locationLabel,
+                  String category,
+                  int litresPerDay,
+                  Department department,
+                  TicketStatus status,
+                  String reporterId,
+                  long createdAtMillis,
+                  Collection<String> meTooUserIds,
+                  @Nullable String reportId,
+                  int meTooCount) {
         this.id = requireText(id, "id");
         this.locationId = requireText(locationId, "locationId");
         this.locationLabel = requireText(locationLabel, "locationLabel");
@@ -80,6 +98,10 @@ public final class Ticket {
             }
         }
         this.meTooUserIds = Collections.unmodifiableSet(voters);
+        if (meTooCount < 0) {
+            throw new IllegalArgumentException("meTooCount must be 0 or more.");
+        }
+        this.meTooCount = Math.max(meTooCount, voters.size());
         this.reportId = reportId;
     }
 
@@ -124,7 +146,7 @@ public final class Ticket {
     }
 
     public int getMeTooCount() {
-        return meTooUserIds.size();
+        return meTooCount;
     }
 
     /** Firestore report id backing this ticket, or null for sample tickets. */
@@ -147,13 +169,15 @@ public final class Ticket {
         Set<String> voters = new LinkedHashSet<>(meTooUserIds);
         voters.add(requireText(userId, "userId"));
         return new Ticket(id, locationId, locationLabel, category, litresPerDay,
-                department, status, reporterId, createdAtMillis, voters, reportId);
+                department, status, reporterId, createdAtMillis, voters, reportId,
+                Math.max(meTooCount + 1, voters.size()));
     }
 
     /** Returns a copy with a different status (used by Module 3 / demo data). */
     public Ticket withStatus(TicketStatus newStatus) {
         return new Ticket(id, locationId, locationLabel, category, litresPerDay,
-                department, newStatus, reporterId, createdAtMillis, meTooUserIds, reportId);
+                department, newStatus, reporterId, createdAtMillis, meTooUserIds, reportId,
+                meTooCount);
     }
 
     private static String requireText(String value, String name) {
@@ -181,13 +205,14 @@ public final class Ticket {
                 && department == ticket.department
                 && status == ticket.status
                 && reporterId.equals(ticket.reporterId)
+                && meTooCount == ticket.meTooCount
                 && meTooUserIds.equals(ticket.meTooUserIds);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(id, locationId, locationLabel, category, litresPerDay,
-                department, status, reporterId, createdAtMillis, meTooUserIds);
+                department, status, reporterId, createdAtMillis, meTooUserIds, meTooCount);
     }
 
     @Override

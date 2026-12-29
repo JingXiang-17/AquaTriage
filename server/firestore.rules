@@ -22,6 +22,244 @@ service cloud.firestore {
           && userDoc(request.auth.uid).data.role == 'admin');
     }
 
+    function isLeaderboardOwner(uid) {
+      return signedIn()
+        && request.auth.uid == uid
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && userDoc(uid).data.role in ['student', 'staff'];
+    }
+
+    function validLeaderboardEntry() {
+      return request.resource.data.keys().hasOnly(
+          ['displayName', 'points', 'balance', 'badges', 'accountVersion',
+           'welcomeBonusClaimed', 'legacyEventsMigrated', 'legacyPointsBase',
+           'preMigrationAwards', 'preMigrationFloodAwards',
+           'lastEventId', 'updatedAt'])
+        && request.resource.data.keys().hasAll(
+          ['displayName', 'points', 'balance', 'badges', 'accountVersion',
+           'welcomeBonusClaimed', 'legacyEventsMigrated', 'updatedAt'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.points is int
+        && request.resource.data.points >= 0
+        && request.resource.data.balance is int
+        && request.resource.data.balance >= 0
+        && request.resource.data.badges is list
+        && request.resource.data.badges.size() <= 3
+        && request.resource.data.badges.hasOnly(
+          ['Water Watcher', 'Leak Hunter', 'Campus Guardian'])
+        && request.resource.data.accountVersion is int
+        && request.resource.data.accountVersion >= 0
+        && request.resource.data.accountVersion <= 2
+        && request.resource.data.welcomeBonusClaimed is bool
+        && request.resource.data.legacyEventsMigrated is bool
+        && (!('legacyPointsBase' in request.resource.data)
+          || (request.resource.data.legacyPointsBase is int
+            && request.resource.data.legacyPointsBase >= 0))
+        && (!('preMigrationAwards' in request.resource.data)
+          || (request.resource.data.preMigrationAwards is int
+            && request.resource.data.preMigrationAwards >= 0))
+        && (!('preMigrationFloodAwards' in request.resource.data)
+          || (request.resource.data.preMigrationFloodAwards is int
+            && request.resource.data.preMigrationFloodAwards >= 0))
+        && (!('lastEventId' in request.resource.data)
+          || (request.resource.data.lastEventId is string
+            && request.resource.data.lastEventId.size() > 0))
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    function validPointEvent(eventId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(
+          ['eventType', 'description', 'amount', 'status', 'eventId',
+           'createdAt', 'sourceId'])
+        && data.keys().hasAll(
+          ['eventType', 'description', 'amount', 'status', 'eventId', 'createdAt'])
+        && data.eventId == eventId
+        && data.eventType is string
+        && data.description is string
+        && data.description.size() > 0
+        && data.amount is int
+        && data.amount != 0
+        && data.status == 'CREDITED'
+        && data.createdAt is timestamp
+        && (data.eventType == 'WELCOME'
+          ? (eventId == 'welcome_bonus' && data.amount == 100)
+          : data.eventType == 'REPORT_VALIDATED'
+            ? (eventId.matches('^report_.+') && data.amount == 20
+              && data.sourceId is string)
+            : data.eventType == 'ME_TOO'
+              ? (eventId.matches('^metoo_.+') && data.amount == 5
+                && data.sourceId is string)
+              : data.eventType == 'FIXED_CONFIRMATION'
+                ? (eventId.matches('^fixed_.+') && data.amount == 5
+                  && data.sourceId is string)
+                : data.eventType == 'FLOOD_TAG'
+                      ? (eventId.matches('^flood_.+') && data.amount == 15
+                        && data.sourceId is string
+                        && eventId == 'flood_' + data.sourceId)
+                  : data.eventType == 'TITLE_UNLOCK'
+                    ? (eventId.matches('^title_.+')
+                      && data.amount in [-100, -200, -300])
+                    : data.eventType == 'LEGACY');
+    }
+
+    function linkedReportAward(uid, eventId) {
+      let eventPath = /databases/$(database)/documents/gamificationLeaderboard/$(uid)/transactions/$(eventId);
+      let event = getAfter(eventPath).data;
+      let report = getAfter(
+          /databases/$(database)/documents/reports/$(event.sourceId)).data;
+      return eventId is string
+        && eventId.matches('^report_.+')
+        && !exists(eventPath)
+        && existsAfter(eventPath)
+        && event.eventType == 'REPORT_VALIDATED'
+        && event.amount == 20
+        && event.sourceId is string
+        && report.status == 'VERIFIED'
+        && (report.get('reporterUid', '') == uid
+          || report.get('reporterId', '') == uid);
+    }
+
+    function linkedFloodAward(uid, eventId) {
+      let eventPath = /databases/$(database)/documents/gamificationLeaderboard/$(uid)/transactions/$(eventId);
+      let event = getAfter(eventPath).data;
+      let observationPath = /databases/$(database)/documents/floodObservations/$(event.sourceId);
+      let observation = get(observationPath).data;
+      return eventId is string
+        && eventId.matches('^flood_.+')
+        && !exists(eventPath)
+        && existsAfter(eventPath)
+        && event.eventType == 'FLOOD_TAG'
+        && event.amount == 15
+        && event.sourceId is string
+        && eventId == 'flood_' + event.sourceId
+        && exists(observationPath)
+        && observation.status == 'CONFIRMED'
+        && observation.pointsCredited == 15
+        && observation.reporterId == uid;
+    }
+
+    function validFloodObservation(observationId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly([
+          'id', 'zoneId', 'tag', 'latitude', 'longitude', 'createdAt',
+          'reporterDistanceMeters', 'reporterId', 'confirmations', 'status',
+          'pointsCredited', 'confirmationSourceId'
+        ])
+        && data.keys().hasAll([
+          'id', 'zoneId', 'tag', 'latitude', 'longitude', 'createdAt',
+          'reporterDistanceMeters', 'reporterId', 'confirmations', 'status',
+          'pointsCredited'
+        ])
+        && data.id == observationId
+        && data.zoneId is string
+        && data.zoneId.size() > 0
+        && data.tag in ['WATER_POOLING', 'DRAIN_OVERFLOW']
+        && (data.latitude is int || data.latitude is float)
+        && (data.longitude is int || data.longitude is float)
+        && data.createdAt is int
+        && (data.reporterDistanceMeters is int
+          || data.reporterDistanceMeters is float)
+        && data.reporterDistanceMeters >= 0
+        && data.reporterId is string
+        && data.reporterId.size() > 0
+        && data.confirmations is int
+        && data.confirmations >= 1
+        && data.status in ['PENDING', 'CONFIRMED']
+        && data.pointsCredited is int
+        && (data.status == 'PENDING'
+          ? (data.pointsCredited == 0 && data.confirmations == 1)
+          : (data.pointsCredited == 15 && data.confirmations >= 2))
+        && (!('confirmationSourceId' in data)
+          || (data.confirmationSourceId is string
+            && data.confirmationSourceId.size() > 0));
+    }
+
+    function validNearbyFloodConfirmation(observationId) {
+      let sourceId = request.resource.data.get('confirmationSourceId', '');
+      let sourcePath = /databases/$(database)/documents/floodObservations/$(sourceId);
+      let source = get(sourcePath).data;
+      let latitudeMeters =
+        (request.resource.data.latitude - source.latitude) * 111320;
+      let longitudeMeters =
+        (request.resource.data.longitude - source.longitude) * 111320;
+      return signedIn()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status == 'CONFIRMED'
+        && request.resource.data.pointsCredited == 15
+        && request.resource.data.confirmations >= 2
+        && sourceId is string
+        && sourceId.size() > 0
+        && sourceId != observationId
+        && exists(sourcePath)
+        && source.reporterId is string
+        && source.reporterId != resource.data.reporterId
+        && latitudeMeters * latitudeMeters
+          + longitudeMeters * longitudeMeters <= 10000
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'confirmations', 'pointsCredited', 'confirmationSourceId'
+        ]);
+    }
+
+    function validAdminFloodConfirmation() {
+      return isAdmin()
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status == 'CONFIRMED'
+        && request.resource.data.confirmations >= 2
+        && request.resource.data.pointsCredited == 15
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'confirmations', 'pointsCredited'
+        ]);
+    }
+
+    function validAdminLeaderboardAward(uid, oldPoints, oldBalance) {
+      let eventId = request.resource.data.get('lastEventId', '');
+      return isAdmin()
+        && request.resource.data.points == oldPoints + 20
+        && request.resource.data.balance == oldBalance + 20
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'points', 'balance', 'lastEventId', 'updatedAt',
+          'legacyPointsBase'
+        ])
+        && linkedReportAward(uid, eventId);
+    }
+
+    function validAdminLeaderboardAwardCreate(uid) {
+      let eventId = request.resource.data.get('lastEventId', '');
+      return isAdmin()
+        && request.resource.data.points == 20
+        && request.resource.data.balance == 20
+        && linkedReportAward(uid, eventId);
+    }
+
+    function validMeTooUpdate() {
+      let oldVoters = resource.data.get('meTooVoterUids', []);
+      let newVoters = request.resource.data.get('meTooVoterUids', []);
+      let oldSubscribers = resource.data.get('subscriberUids', []);
+      let newSubscribers = request.resource.data.get('subscriberUids', []);
+      let oldCount = resource.data.get('meTooCount', 0);
+      let reporterUid = resource.data.get('reporterUid',
+          resource.data.get('reporterId', ''));
+      return signedIn()
+        && resource.data.status in ['Pending', 'PENDING', 'VERIFIED',
+          'IN_PROGRESS', 'REOPENED']
+        && request.auth.uid != reporterUid
+        && !(request.auth.uid in oldVoters)
+        && newVoters.size() == oldVoters.size() + 1
+        && newVoters.hasAll(oldVoters)
+        && request.auth.uid in newVoters
+        && newSubscribers.hasAll(oldSubscribers)
+        && (newSubscribers.size() == oldSubscribers.size()
+          || newSubscribers.size() == oldSubscribers.size() + 1)
+        && request.auth.uid in newSubscribers
+        && request.resource.data.meTooCount == oldCount + 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'meTooVoterUids', 'meTooCount', 'subscriberUids', 'updatedAt'
+        ]);
+    }
+
     function isAdminForDepartment(department) {
       return isSeedAdmin()
         || (isAdmin()
@@ -34,6 +272,11 @@ service cloud.firestore {
         || ((oldStatus == 'Pending' || oldStatus == 'PENDING') && newStatus == 'REJECTED'
           && request.resource.data.rejectionReason is string
           && request.resource.data.rejectionReason.size() > 0)
+        || (oldStatus == 'REJECTED' && newStatus == 'REJECTED'
+          && request.resource.data.rejectionReason is string
+          && request.resource.data.rejectionReason.size() > 0
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['rejectionReason', 'updatedAt']))
         || (oldStatus == 'VERIFIED' && newStatus == 'IN_PROGRESS')
         || (oldStatus == 'REOPENED' && newStatus == 'VERIFIED')
         || (oldStatus == 'IN_PROGRESS' && newStatus == 'RESOLVED');
@@ -107,12 +350,20 @@ service cloud.firestore {
     }
 
     function validFixedConfirmation() {
+      let oldVoters = resource.data.get('fixedVoterUids', []);
+      let newVoters = request.resource.data.get('fixedVoterUids', []);
       return signedIn()
         && resource.data.status == 'RESOLVED'
         && isCommunityVerifier()
         && request.resource.data.fixedConfirmed == true
+        && (newVoters.size() == oldVoters.size()
+          ? request.auth.uid in oldVoters
+          : (newVoters.size() == oldVoters.size() + 1
+            && newVoters.hasAll(oldVoters)
+            && request.auth.uid in newVoters
+            && !(request.auth.uid in oldVoters)))
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['fixedConfirmed', 'updatedAt']);
+          .hasOnly(['fixedConfirmed', 'fixedVoterUids', 'updatedAt']);
     }
 
     match /users/{uid} {
@@ -144,11 +395,57 @@ service cloud.firestore {
       allow update: if validAdminReportUpdate(reportId)
         || validResolvedPhotoUpdate(reportId)
         || validNotFixedUpdate()
+        || validMeTooUpdate()
         || validFixedConfirmation();
       // Withdraw: a reporter may hard-delete their own still-pending report.
       allow delete: if signedIn()
         && resource.data.reporterUid == request.auth.uid
         && resource.data.status in ['Pending', 'PENDING'];
+    }
+
+    match /gamificationLeaderboard/{uid} {
+      allow read: if signedIn();
+      allow create: if (isLeaderboardOwner(uid) && validLeaderboardEntry())
+        || (isAdmin()
+          && validLeaderboardEntry()
+          && request.resource.data.points == 0
+          && request.resource.data.balance == 0
+          && request.resource.data.badges.size() == 0)
+        || (validLeaderboardEntry() && validAdminLeaderboardAwardCreate(uid));
+      allow update: if (isLeaderboardOwner(uid) && validLeaderboardEntry())
+        || (validLeaderboardEntry()
+          && validAdminLeaderboardAward(uid,
+            resource.data.get('points', 0), resource.data.get('balance', 0)));
+      allow delete: if isAdmin();
+
+      match /transactions/{eventId} {
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow create: if (isLeaderboardOwner(uid)
+            && validPointEvent(eventId)
+            && (request.resource.data.eventType != 'FLOOD_TAG'
+              || linkedFloodAward(uid, eventId)))
+          || (isAdmin()
+            && eventId.matches('^report_.+')
+            && validPointEvent(eventId)
+            && request.resource.data.eventType == 'REPORT_VALIDATED'
+            && linkedReportAward(uid, eventId));
+        allow update: if isLeaderboardOwner(uid) && validPointEvent(eventId);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /floodObservations/{observationId} {
+      allow read: if signedIn();
+      allow create: if isLeaderboardOwner(request.auth.uid)
+        && validFloodObservation(observationId)
+        && request.resource.data.reporterId == request.auth.uid;
+      allow update: if (validFloodObservation(observationId)
+          && validAdminFloodConfirmation())
+        || (validFloodObservation(observationId)
+          && validNearbyFloodConfirmation(observationId));
+      allow delete: if signedIn()
+        && resource.data.reporterId == request.auth.uid
+        && resource.data.status == 'PENDING';
     }
 
     match /floodZones/{zoneId} {

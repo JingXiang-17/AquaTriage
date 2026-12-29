@@ -124,6 +124,12 @@
 
     <!-- Admin -->
     <string name="gm_manage_users">Manage users</string>
+    <string name="gm_admin_leaderboard_title">AquaPoints leaderboard</string>
+    <string name="gm_admin_leaderboard_subtitle">Students and staff ranked by lifetime points; badge count breaks ties.</string>
+    <string name="gm_admin_leaderboard_loading">Loading player scores…</string>
+    <string name="gm_admin_leaderboard_empty">No player scores are available yet.</string>
+    <string name="gm_admin_leaderboard_error">Could not load player scores. Check your connection and try again.</string>
+    <string name="gm_admin_leaderboard_seed_error">Could not prepare player scores for the leaderboard. Check your connection and try again.</string>
     <string name="gm_admin_users_loading">Loading users...</string>
     <string name="gm_admin_users_empty">No user profiles are available yet.</string>
     <string name="gm_admin_profile_not_provisioned">This admin account is not enabled in Firestore. A project owner must set users/{UID}.role to admin.</string>

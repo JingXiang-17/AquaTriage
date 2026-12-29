@@ -24,16 +24,25 @@ public final class FloodObservation {
     public final double longitude;
     public final long createdAt;
     public final double reporterDistanceMeters;
-    /** Device id of the reporter; nearby reports from the same reporter don't confirm (FR-8). */
+    /** Account ID of the reporter; nearby reports from the same account don't confirm (FR-8). */
     public final String reporterId;
     public final int confirmations;
     public final Status status;
     public final int pointsCredited;
+    public final String confirmationSourceId;
 
     public FloodObservation(String id, String zoneId, String tag, double latitude,
                             double longitude, long createdAt, double reporterDistanceMeters,
                             String reporterId, int confirmations, Status status,
                             int pointsCredited) {
+        this(id, zoneId, tag, latitude, longitude, createdAt, reporterDistanceMeters,
+                reporterId, confirmations, status, pointsCredited, null);
+    }
+
+    public FloodObservation(String id, String zoneId, String tag, double latitude,
+                            double longitude, long createdAt, double reporterDistanceMeters,
+                            String reporterId, int confirmations, Status status,
+                            int pointsCredited, String confirmationSourceId) {
         if (id == null || id.trim().isEmpty()
                 || zoneId == null || zoneId.trim().isEmpty()
                 || tag == null || tag.trim().isEmpty()) {
@@ -53,6 +62,7 @@ public final class FloodObservation {
         this.confirmations = confirmations;
         this.status = status;
         this.pointsCredited = pointsCredited;
+        this.confirmationSourceId = confirmationSourceId;
     }
 
     /** Creates a new PENDING tag reported from {@code reporterDistanceMeters} of the zone. */
@@ -74,6 +84,12 @@ public final class FloodObservation {
                 Status.CONFIRMED, POINTS_PER_TAG);
     }
 
+    public FloodObservation asConfirmed(int confirmations, String sourceId) {
+        return new FloodObservation(id, zoneId, tag, latitude, longitude, createdAt,
+                reporterDistanceMeters, reporterId, Math.max(confirmations, 2),
+                Status.CONFIRMED, POINTS_PER_TAG, sourceId);
+    }
+
     /**
      * Applies the FR-8 confirmation rule across a list: any PENDING observation with at
      * least one other report (tag or otherwise) from a different reporter within
@@ -89,32 +105,30 @@ public final class FloodObservation {
                 continue;
             }
             int nearby = 0;
+            String sourceId = null;
             for (int j = 0; j < result.size(); j++) {
                 if (i == j) {
                     continue;
                 }
                 FloodObservation other = result.get(j);
-                if (countsAsConfirmation(current, other)
+                if (!isSeed(current) && !isSeed(other)
+                        && countsAsConfirmation(current, other)
                         && FloodRiskCalculator.distanceMeters(current.latitude,
                         current.longitude, other.latitude, other.longitude)
                         <= CONFIRM_RADIUS_METERS) {
                     nearby++;
+                    if (sourceId == null) sourceId = other.id;
                 }
             }
             if (nearby >= 1) { // 2+ reports total counting this one
-                int confirmedCount = 0;
-                for (FloodObservation other : result) {
-                    if (countsAsConfirmation(current, other)
-                            && FloodRiskCalculator.distanceMeters(current.latitude,
-                            current.longitude, other.latitude, other.longitude)
-                            <= CONFIRM_RADIUS_METERS) {
-                        confirmedCount++;
-                    }
-                }
-                result.set(i, current.asConfirmed(confirmedCount));
+                result.set(i, current.asConfirmed(nearby + 1, sourceId));
             }
         }
         return result;
+    }
+
+    private static boolean isSeed(FloodObservation observation) {
+        return observation.id.startsWith("seed-obs-");
     }
 
     private static boolean countsAsConfirmation(FloodObservation current, FloodObservation other) {

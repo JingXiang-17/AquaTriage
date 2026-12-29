@@ -368,7 +368,7 @@ public class ReportDetailActivity extends AppCompatActivity {
         String rejectionReason = report.getRejectionReason();
         if (status == TicketStatus.REJECTED && !TextUtils.isEmpty(rejectionReason)) {
             reason.setVisibility(View.VISIBLE);
-            if (isAdminUser) {
+            if (isAssignedAdmin(report)) {
                 // Admin: tap the banner to edit the message
                 reason.setText(getString(R.string.detail_rejected_reason_editable, rejectionReason));
                 reason.setOnClickListener(v -> showEditRejectionDialog(currentReport));

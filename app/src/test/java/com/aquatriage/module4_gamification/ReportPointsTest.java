@@ -18,4 +18,10 @@ public class ReportPointsTest {
         assertEquals(PointsTransaction.Status.CREDITED, ReportPoints.statusFor("In Progress"));
         assertEquals(PointsTransaction.Status.CREDITED, ReportPoints.statusFor("RESOLVED"));
     }
+
+    @Test
+    public void rejectedReportIsNotPendingOrCredited() {
+        assertEquals(PointsTransaction.Status.REJECTED,
+                ReportPoints.statusFor("REJECTED"));
+    }
 }

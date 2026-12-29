@@ -124,17 +124,13 @@ public final class AdminQueueFragment extends Fragment {
                         if (!isAdded() || getView() == null || isRemoving()) return;
                         setLoadingDone();
                         currentReports = new ArrayList<>(reports);
-                        for (DefectReport demo : demoReports()) {
-                            currentReports.add(demo);
-                        }
                         renderReports();
                     }
 
                     @Override public void onError(@NonNull Exception error) {
                         if (!isAdded() || getView() == null || isRemoving()) return;
                         setLoadingDone();
-                        // Never blank: fall back to demo tickets while sync retries
-                        currentReports = new ArrayList<>(demoReports());
+                        currentReports = Collections.emptyList();
                         renderReports();
                         if (error instanceof IllegalArgumentException) {
                             showEmptyState(getString(R.string.admin_queue_no_department));
@@ -252,35 +248,6 @@ public final class AdminQueueFragment extends Fragment {
             mainHandler.removeCallbacks(pendingShimmer);
             pendingShimmer = null;
         }
-    }
-
-    private static List<DefectReport> demoReports() {
-        List<DefectReport> demos = new ArrayList<>();
-        demos.add(demo("demo-1", "FSKTM", "Block A", "Lecture Room 2", "Dripping Tap", "JPPHB", 1200, TicketStatus.PENDING, 3, 1000));
-        demos.add(demo("demo-2", "Faculty of Science", "Chemistry Building", "Level 1 Lab", "Pipe Leak", "Faculty Facilities", 3400, TicketStatus.VERIFIED, 1, 2000));
-        demos.add(demo("demo-3", "KK12", "Residential Block", "Level 2", "Running Toilet", "Kolej Kediaman", 5200, TicketStatus.IN_PROGRESS, 5, 3000));
-        demos.add(demo("demo-4", "FSKTM", "Block B", "Room 314", "Water Dispenser", "JPPHB", 0, TicketStatus.REOPENED, 2, 4000));
-        demos.add(demo("demo-5", "KK10", "Dining Hall", "Kitchen", "Drain Leak", "Kolej Kediaman", 800, TicketStatus.RESOLVED, 0, 5000));
-        return demos;
-    }
-
-    private static DefectReport demo(String id, String faculty, String building, String room,
-                                     String category, String department, double litres,
-                                     TicketStatus status, int meToo, long createdAt) {
-        DefectReport report = new DefectReport();
-        report.setReportId(id);
-        report.setFaculty(faculty);
-        report.setBuilding(building);
-        report.setRoom(room);
-        report.setFaultCategory(category);
-        report.setReceivingDepartment(department);
-        report.setEstimatedLitresPerDay(litres);
-        report.setStatus(status.getValue());
-        report.setMeTooCount(meToo);
-        report.setCreatedAt(createdAt);
-        report.setDescription("Sample demonstration ticket for the Admin queue.");
-        report.setDemo(true);
-        return report;
     }
 
     private static List<DefectReport> priorityOrder(List<DefectReport> active) {

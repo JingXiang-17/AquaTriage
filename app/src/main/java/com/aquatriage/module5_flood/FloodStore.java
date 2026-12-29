@@ -9,13 +9,13 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Local persistence for Module 5: zones, observations with FR-8 reward state,
- * weather readings, and the alert dispatch log. Prototype data lives on this
- * device only; server ingestion and real FCM dispatch are not connected.
+ * Local persistence for Module 5: zones, a cache of Firestore-synced observations,
+ * weather readings, and the alert dispatch log. Zones and weather remain local.
  */
 final class FloodStore {
     private static final String PREFERENCES = "module5_flood_store_v3";
@@ -25,12 +25,24 @@ final class FloodStore {
     private static final String FORECAST_KEY = "forecast";
     private static final String ALERTS_KEY = "alerts";
     private static final String SEEDS_KEY = "seeded";
+    private static final String CLOUD_MIGRATED_KEY = "observations_cloud_migrated";
 
     private final SharedPreferences preferences;
+    private final FloodObservationSync observationSync;
 
     FloodStore(Context context) {
         preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
         seedIfFirstRun();
+        observationSync = new FloodObservationSync(context.getApplicationContext(), this);
+    }
+
+    void startObservationSync(Runnable onChanged,
+                              FloodObservationSync.ErrorListener onError) {
+        observationSync.start(onChanged, onError);
+    }
+
+    void stopObservationSync() {
+        observationSync.stop();
     }
 
     // ---------- Zones ----------
@@ -91,7 +103,8 @@ final class FloodStore {
                         item.optString("reporterId", null),
                         item.optInt("confirmations", 1),
                         FloodObservation.Status.valueOf(item.optString("status", "PENDING")),
-                        item.optInt("pointsCredited", 0)));
+                        item.optInt("pointsCredited", 0),
+                        item.optString("confirmationSourceId", null)));
             } catch (JSONException | IllegalArgumentException exception) {
                 throw new IllegalStateException("Saved flood-observation data is invalid.", exception);
             }
@@ -109,12 +122,55 @@ final class FloodStore {
         return result;
     }
 
+    List<FloodObservation> getObservationsForReporter(String reporterUid) {
+        List<FloodObservation> result = new ArrayList<>();
+        if (reporterUid == null || reporterUid.trim().isEmpty()) {
+            return result;
+        }
+        for (FloodObservation observation : getObservations()) {
+            if (reporterUid.equals(observation.reporterId)) {
+                result.add(observation);
+            }
+        }
+        return result;
+    }
+
     void saveObservations(List<FloodObservation> observations) {
+        List<FloodObservation> previous = getObservations();
         JSONArray array = new JSONArray();
         for (FloodObservation observation : observations) {
             array.put(toJson(observation));
         }
         writeArray(OBSERVATIONS_KEY, array);
+        observationSync.onLocalObservationsChanged(previous, observations);
+    }
+
+    void replaceCloudObservations(List<FloodObservation> remoteObservations) {
+        Map<String, FloodObservation> merged = new LinkedHashMap<>();
+        for (FloodObservation observation : getObservations()) {
+            if (observation.id.startsWith("seed-obs-")) {
+                merged.put(observation.id, observation);
+            }
+        }
+        for (FloodObservation observation : remoteObservations) {
+            merged.put(observation.id, observation);
+        }
+        JSONArray array = new JSONArray();
+        for (FloodObservation observation : merged.values()) {
+            array.put(toJson(observation));
+        }
+        writeArray(OBSERVATIONS_KEY, array);
+    }
+
+    boolean observationsMigratedToCloud() {
+        return preferences.getBoolean(CLOUD_MIGRATED_KEY, false);
+    }
+
+    void markObservationsMigratedToCloud() {
+        if (!preferences.edit().putBoolean(CLOUD_MIGRATED_KEY, true).commit()) {
+            throw new IllegalStateException(
+                    "Flood observations could not be marked as cloud-synced.");
+        }
     }
 
     void addObservation(FloodObservation observation) {
@@ -506,6 +562,9 @@ final class FloodStore {
             item.put("confirmations", observation.confirmations);
             item.put("status", observation.status.name());
             item.put("pointsCredited", observation.pointsCredited);
+            if (observation.confirmationSourceId != null) {
+                item.put("confirmationSourceId", observation.confirmationSourceId);
+            }
         } catch (JSONException exception) {
             throw new IllegalStateException("Flood observation could not be encoded.", exception);
         }

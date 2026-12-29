@@ -78,12 +78,25 @@ public class FloodMyTagsActivity extends AppCompatActivity {
         creditedChip.setOnClickListener(v -> applyFilter(FloodObservationFilter.CREDITED));
 
         render();
+        store.startObservationSync(this::render, error -> {
+            if (!isFinishing()) {
+                android.widget.Toast.makeText(this,
+                        R.string.m5_observation_sync_failed,
+                        android.widget.Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         render();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (store != null) store.stopObservationSync();
+        super.onDestroy();
     }
 
     private void applyFilter(FloodObservationFilter newFilter) {

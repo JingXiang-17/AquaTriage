@@ -19,6 +19,8 @@ import org.osmdroid.views.MapView;
 /** Admin map tab with the shared flood map and zone list. */
 public class FloodZonesOverviewFragment extends Fragment {
     private MapView mapView;
+    private FloodStore store;
+    private FloodZonesAdapter adapter;
 
     public FloodZonesOverviewFragment() { super(R.layout.m5_fragment_zone_overview); }
 
@@ -26,16 +28,40 @@ public class FloodZonesOverviewFragment extends Fragment {
         super.onViewCreated(view, state);
         RecyclerView list = view.findViewById(R.id.m5_zone_overview_list);
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
-        FloodZonesAdapter adapter = new FloodZonesAdapter(zone -> {
+        adapter = new FloodZonesAdapter(zone -> {
             if (!isAdded() || getContext() == null) return;
             Intent intent = new Intent(requireContext(), FloodZoneDetailActivity.class);
             intent.putExtra(FloodZoneDetailActivity.EXTRA_ZONE_ID, zone.id);
             startActivity(intent);
         });
         list.setAdapter(adapter);
-        FloodStore store = new FloodStore(requireContext());
-        adapter.submit(store.getZones(), store.getObservations(), store.getForecasts());
+        store = new FloodStore(requireContext());
+        renderObservations();
         attachMap(view, store);
+        store.startObservationSync(this::renderObservations, error -> {
+            if (isAdded() && getView() != null) {
+                android.util.Log.e("FloodZonesOverview",
+                        "Flood observations could not sync.", error);
+                com.google.android.material.snackbar.Snackbar.make(
+                        requireView(), R.string.m5_observation_sync_failed,
+                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void renderObservations() {
+        if (!isAdded() || getView() == null || store == null) return;
+        adapter.submit(store.getZones(), store.getObservations(), store.getForecasts());
+        if (mapView != null) {
+            FloodCampusMap.setUp(mapView, store.getZones(), store.getObservations(),
+                    store.getForecasts(), zone -> {
+                        if (!isAdded() || getContext() == null) return;
+                        Intent intent = new Intent(requireContext(),
+                                FloodZoneDetailActivity.class);
+                        intent.putExtra(FloodZoneDetailActivity.EXTRA_ZONE_ID, zone.id);
+                        startActivity(intent);
+                    });
+        }
     }
 
     private void attachMap(@NonNull View root, @NonNull FloodStore store) {
@@ -71,6 +97,11 @@ public class FloodZonesOverviewFragment extends Fragment {
     }
 
     @Override public void onDestroyView() {
+        if (store != null) {
+            store.stopObservationSync();
+            store = null;
+        }
+        adapter = null;
         if (mapView != null) {
             FloodCampusMap.onDestroy(mapView);
             mapView = null;

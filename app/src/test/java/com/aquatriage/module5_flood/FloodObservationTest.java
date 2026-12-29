@@ -57,7 +57,27 @@ public class FloodObservationTest {
         for (FloodObservation observation : confirmed) {
             assertTrue("2+ nearby reports must confirm a pending tag", observation.isConfirmed());
             assertEquals(FloodObservation.POINTS_PER_TAG, observation.pointsCredited);
+            assertEquals(2, observation.confirmations);
+            assertTrue(observation.confirmationSourceId != null);
+            assertFalse(observation.id.equals(observation.confirmationSourceId));
         }
+    }
+
+    @Test
+    public void seededDemoTagsCannotConfirmRealReports() {
+        FloodZone zone = zone();
+        FloodObservation seed = new FloodObservation("seed-obs-01", zone.id,
+                FloodObservation.TAG_WATER_POOLING, 3.1390, 101.6870, 1000L,
+                18.0, "seed-device", 2, FloodObservation.Status.CONFIRMED,
+                FloodObservation.POINTS_PER_TAG);
+        FloodObservation report = FloodObservation.createPending(
+                zone, FloodObservation.TAG_DRAIN_OVERFLOW, 3.1390, 101.68705,
+                2000L, 18.0, "student-1");
+
+        List<FloodObservation> result = FloodObservation.confirmNearby(
+                Arrays.asList(seed, report));
+
+        assertFalse(result.get(1).isConfirmed());
     }
 
     @Test
@@ -126,5 +146,17 @@ public class FloodObservationTest {
 
         assertEquals(FloodObservation.Status.PENDING, input.get(0).status);
         assertEquals(FloodObservation.Status.PENDING, input.get(1).status);
+    }
+
+    @Test
+    public void pendingDeleteRetryRequiresCurrentReporterAndPendingStatus() {
+        assertTrue(FloodObservationSync.mayDeletePendingObservation(
+                "student-1", "student-1", "PENDING"));
+        assertFalse(FloodObservationSync.mayDeletePendingObservation(
+                "student-2", "student-1", "PENDING"));
+        assertFalse(FloodObservationSync.mayDeletePendingObservation(
+                "student-1", "student-1", "CONFIRMED"));
+        assertFalse(FloodObservationSync.mayDeletePendingObservation(
+                null, "student-1", "PENDING"));
     }
 }

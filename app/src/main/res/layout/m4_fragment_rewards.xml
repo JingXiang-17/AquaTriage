@@ -176,5 +176,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:nestedScrollingEnabled="false" />
+
+        <TextView
+            android:id="@+id/m4_leaderboard_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_8"
+            android:textColor="@color/aqua_charcoal"
+            android:textSize="@dimen/text_caption" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

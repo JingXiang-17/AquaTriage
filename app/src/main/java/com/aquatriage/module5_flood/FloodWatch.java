@@ -5,11 +5,11 @@ import android.content.Context;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * Public read-only façade over {@link FloodStore} so the app shell (Home
- * Flood Watch card, admin Map tab) can read zone risk without touching
- * Module 5 internals. All calls are cheap, local SharedPreferences reads.
+ * Public façade over {@link FloodStore} so the app shell and Rewards can read
+ * local flood risk and observe shared flood-tag confirmations.
  */
 public final class FloodWatch {
     private final FloodStore store;
@@ -51,6 +51,21 @@ public final class FloodWatch {
     /** AquaPoints pending admin validation or a second nearby confirmation. */
     public int pendingTagPoints() {
         return store.getTotalPointsPending();
+    }
+
+    /** Tags submitted by one account, for reconciling locally confirmed rewards. */
+    public List<FloodObservation> observationsForReporter(String reporterUid) {
+        return store.getObservationsForReporter(reporterUid);
+    }
+
+    /** Observes cloud reports and reconciles confirmed tags into the shared points ledger. */
+    public void startObservationSync(Runnable onChanged, Consumer<Exception> onError) {
+        store.startObservationSync(onChanged,
+                onError == null ? null : onError::accept);
+    }
+
+    public void stopObservationSync() {
+        store.stopObservationSync();
     }
 
     static void computeZoneRisk(FloodStore store,

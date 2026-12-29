@@ -140,6 +140,12 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
                 .addOnFailureListener(e -> Log.w("FloodZoneDetail",
                         "Topic subscribe failed: " + e.getMessage()));
         render();
+        store.startObservationSync(this::render, error -> {
+            if (!isFinishing()) {
+                Toast.makeText(this, R.string.m5_observation_sync_failed,
+                        Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     @Override
@@ -157,6 +163,7 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        store.stopObservationSync();
         FloodCampusMap.onDestroy(mapView);
         if (zoneId != null) {
             com.google.firebase.messaging.FirebaseMessaging.getInstance()

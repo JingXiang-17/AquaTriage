@@ -63,11 +63,11 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/m5_observation_verify"
-                    style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="@dimen/min_touch_target"
+                    android:layout_height="@dimen/min_touch_target"
                     android:contentDescription="@string/admin_approve"
-                    app:icon="@drawable/ic_check_circle"
+                    app:icon="@drawable/m5_ic_check"
                     app:iconTint="@color/aqua_success"
                     android:visibility="gone" />
 

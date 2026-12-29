@@ -39,6 +39,11 @@ public final class MeTooResult {
         return outcome == Outcome.RECORDED;
     }
 
+    public static MeTooResult fromOutcome(Outcome outcome, Ticket ticket) {
+        return new MeTooResult(Objects.requireNonNull(outcome, "outcome"),
+                Objects.requireNonNull(ticket, "ticket"));
+    }
+
     public static MeTooResult apply(Ticket ticket, String userId) {
         Objects.requireNonNull(ticket, "ticket");
         if (userId == null || userId.trim().isEmpty()) {

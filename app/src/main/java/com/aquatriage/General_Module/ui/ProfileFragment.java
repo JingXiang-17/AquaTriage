@@ -34,10 +34,15 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.aquatriage.module4_gamification.GamificationLeaderboardStore;
+import com.aquatriage.module4_gamification.GamificationScore;
+import com.aquatriage.module4_gamification.LeaderboardAdapter;
+import com.aquatriage.module4_gamification.LeaderboardEntry;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -66,6 +71,10 @@ public class ProfileFragment extends Fragment {
     private UserAdapter adminUsersAdapter;
     private TextView adminUsersMessage;
     private ListenerRegistration adminUsersRegistration;
+    private LeaderboardAdapter adminLeaderboardAdapter;
+    private TextView adminLeaderboardMessage;
+    private ListenerRegistration adminLeaderboardRegistration;
+    private List<GamificationScore> adminScores = Collections.emptyList();
 
     /** Per-user avatar path (private app storage); survives sessions via prefs. */
     private ActivityResultLauncher<PickVisualMediaRequest> photoPicker;
@@ -114,6 +123,17 @@ public class ProfileFragment extends Fragment {
         View adminSection = view.findViewById(R.id.admin_manage_users_section);
         if (user.isAdmin() && adminSection != null) {
             adminSection.setVisibility(View.VISIBLE);
+            View leaderboardSection = view.findViewById(R.id.admin_leaderboard_section);
+            if (leaderboardSection != null) {
+                leaderboardSection.setVisibility(View.VISIBLE);
+                adminLeaderboardMessage = view.findViewById(R.id.admin_leaderboard_message);
+                RecyclerView leaderboard = view.findViewById(R.id.admin_leaderboard_list);
+                leaderboard.setLayoutManager(new LinearLayoutManager(requireContext()));
+                adminLeaderboardAdapter =
+                        new LeaderboardAdapter(R.string.rewards_points_value);
+                leaderboard.setAdapter(adminLeaderboardAdapter);
+                observeAdminLeaderboard();
+            }
             adminUsersMessage = view.findViewById(R.id.admin_manage_users_message);
             RecyclerView users = view.findViewById(R.id.admin_manage_users_list);
             users.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -419,6 +439,14 @@ public class ProfileFragment extends Fragment {
                     public void onUsersUpdated(@NonNull List<User> users) {
                         if (!isAdded() || getView() == null || adminUsersMessage == null) return;
                         if (adminUsersAdapter != null) adminUsersAdapter.setUsers(users);
+                        GamificationLeaderboardStore.ensureEntriesForUsers(users, error -> {
+                            if (!isAdded() || getView() == null
+                                    || adminLeaderboardMessage == null) return;
+                            android.util.Log.e("ProfileFragment",
+                                    "Failed to initialize leaderboard rows for users.", error);
+                            adminLeaderboardMessage.setText(
+                                    R.string.gm_admin_leaderboard_seed_error);
+                        });
                         if (users.isEmpty()) {
                             adminUsersMessage.setText(R.string.gm_admin_users_empty);
                         } else {
@@ -439,6 +467,54 @@ public class ProfileFragment extends Fragment {
                 });
     }
 
+    private void observeAdminLeaderboard() {
+        if (adminLeaderboardMessage != null) {
+            adminLeaderboardMessage.setText(R.string.gm_admin_leaderboard_loading);
+        }
+        adminLeaderboardRegistration = GamificationLeaderboardStore.observeScores(
+                new GamificationLeaderboardStore.ScoresListener() {
+                    @Override
+                    public void onScoresUpdated(@NonNull List<GamificationScore> scores) {
+                        if (!isAdded() || getView() == null
+                                || adminLeaderboardMessage == null) return;
+                        adminScores = new ArrayList<>(scores);
+                        String currentUid = currentFirebaseUid();
+                        if (adminLeaderboardAdapter != null) {
+                            adminLeaderboardAdapter.setEntries(
+                                    GamificationLeaderboardStore.toLeaderboardEntries(
+                                            requireContext(), adminScores, currentUid));
+                        }
+                        if (scores.isEmpty()) {
+                            adminLeaderboardMessage.setText(
+                                    R.string.gm_admin_leaderboard_empty);
+                        } else {
+                            adminLeaderboardMessage.setText("");
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception error) {
+                        if (!isAdded() || getView() == null
+                                || adminLeaderboardMessage == null) return;
+                        android.util.Log.e("ProfileFragment",
+                                "Failed to load the gamification leaderboard.", error);
+                        adminScores = Collections.emptyList();
+                        if (adminLeaderboardAdapter != null) {
+                            adminLeaderboardAdapter.setEntries(Collections.emptyList());
+                        }
+                        adminLeaderboardMessage.setText(
+                                R.string.gm_admin_leaderboard_error);
+                    }
+                });
+    }
+
+    @Nullable
+    private String currentFirebaseUid() {
+        com.google.firebase.auth.FirebaseUser firebaseUser =
+                FirebaseAuth.getInstance().getCurrentUser();
+        return firebaseUser == null ? null : firebaseUser.getUid();
+    }
+
     private String userDirectoryErrorMessage(@NonNull Exception error) {
         if (error instanceof FirebaseFirestoreException
                 && ((FirebaseFirestoreException) error).getCode()
@@ -454,8 +530,15 @@ public class ProfileFragment extends Fragment {
             adminUsersRegistration.remove();
             adminUsersRegistration = null;
         }
+        if (adminLeaderboardRegistration != null) {
+            adminLeaderboardRegistration.remove();
+            adminLeaderboardRegistration = null;
+        }
         adminUsersAdapter = null;
         adminUsersMessage = null;
+        adminLeaderboardAdapter = null;
+        adminLeaderboardMessage = null;
+        adminScores = Collections.emptyList();
         super.onDestroyView();
     }
 

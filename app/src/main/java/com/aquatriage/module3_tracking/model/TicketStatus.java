@@ -195,6 +195,7 @@ public enum TicketStatus {
             case REOPENED:
                 return target == VERIFIED;
             case RESOLVED:
+                return target == REOPENED;
             default:
                 return false;
         }

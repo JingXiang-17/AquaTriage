@@ -47,7 +47,10 @@ public class PointsLogAdapter extends RecyclerView.Adapter<PointsLogAdapter.LogV
         }
 
         // Earned amounts in green, spent amounts in navy
-        if (t.getAmount() >= 0) {
+        if (t.getStatus() == PointsTransaction.Status.REJECTED) {
+            holder.amount.setText(R.string.rewards_log_amount_rejected);
+            holder.amount.setTextColor(ContextCompat.getColor(context, R.color.aqua_charcoal));
+        } else if (t.getAmount() >= 0) {
             holder.amount.setText(context.getString(R.string.rewards_log_amount_earned, t.getAmount()));
             holder.amount.setTextColor(ContextCompat.getColor(context, R.color.aqua_success));
         } else {
@@ -57,11 +60,16 @@ public class PointsLogAdapter extends RecyclerView.Adapter<PointsLogAdapter.LogV
 
         // Status chip colours from DESIGN.md §14.10
         boolean isPending = t.getStatus() == PointsTransaction.Status.PENDING;
+        boolean isRejected = t.getStatus() == PointsTransaction.Status.REJECTED;
         holder.status.setText(isPending
                 ? R.string.rewards_log_status_pending
+                : isRejected
+                ? R.string.rewards_log_status_rejected
                 : R.string.rewards_log_status_credited);
-        int fillColor = isPending ? R.color.aqua_amber_tint : R.color.aqua_success_tint;
-        int textColor = isPending ? R.color.aqua_amber_ink : R.color.aqua_navy;
+        int fillColor = isPending ? R.color.aqua_amber_tint
+                : isRejected ? R.color.aqua_neutral_tint : R.color.aqua_success_tint;
+        int textColor = isPending ? R.color.aqua_amber_ink
+                : isRejected ? R.color.aqua_charcoal : R.color.aqua_navy;
         holder.status.setBackgroundTintList(
                 ColorStateList.valueOf(ContextCompat.getColor(context, fillColor)));
         holder.status.setTextColor(ContextCompat.getColor(context, textColor));

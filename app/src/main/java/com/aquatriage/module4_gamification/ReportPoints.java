@@ -23,6 +23,8 @@ final class ReportPoints {
             case "RESOLVED":
             case "REOPENED":
                 return PointsTransaction.Status.CREDITED;
+            case "REJECTED":
+                return PointsTransaction.Status.REJECTED;
             default:
                 return PointsTransaction.Status.PENDING;
         }

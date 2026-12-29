@@ -85,8 +85,9 @@ public final class FirestoreTicketRepository implements TicketRepository {
                 mapStatus(report.getStatus()),
                 report.getReporterUid(),
                 report.getCreatedAt(),
-                null,
-                report.getReportId());
+                report.getMeTooVoterUids(),
+                report.getReportId(),
+                report.getMeTooCount());
     }
 
     /** Maps the module 3 status string onto Module 2's enum by name. */
@@ -173,9 +174,52 @@ public final class FirestoreTicketRepository implements TicketRepository {
     @Override
     public void recordMeToo(@NonNull String ticketId, @NonNull String userId,
                             @NonNull Callback<MeTooResult> callback) {
-        // Me-too voting remains a local prototype interaction.
-        callback.onError(new UnsupportedOperationException(
-                "Me-too is not persisted in the Firestore queue yet."));
+        Ticket selected = null;
+        synchronized (this) {
+            for (Ticket ticket : ticketsByReportId.values()) {
+                if (ticket.getId().equals(ticketId)) {
+                    selected = ticket;
+                    break;
+                }
+            }
+        }
+        if (selected == null || selected.getReportId() == null) {
+            callback.onError(new IllegalStateException(
+                    "This report is no longer available for Me Too."));
+            return;
+        }
+
+        Ticket ticket = selected;
+        reports.recordMeToo(ticket.getReportId(), userId,
+                new CaseTrackingRepository.MeTooCallback() {
+                    @Override
+                    public void onComplete(
+                            @NonNull CaseTrackingRepository.MeTooOutcome outcome) {
+                        MeTooResult.Outcome result;
+                        switch (outcome) {
+                            case RECORDED:
+                                result = MeTooResult.Outcome.RECORDED;
+                                break;
+                            case ALREADY_VOTED:
+                                result = MeTooResult.Outcome.ALREADY_VOTED;
+                                break;
+                            case OWN_REPORT:
+                                result = MeTooResult.Outcome.OWN_REPORT;
+                                break;
+                            default:
+                                result = MeTooResult.Outcome.TICKET_CLOSED;
+                                break;
+                        }
+                        Ticket updated = outcome == CaseTrackingRepository.MeTooOutcome.RECORDED
+                                ? ticket.withMeToo(userId) : ticket;
+                        callback.onSuccess(MeTooResult.fromOutcome(result, updated));
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception error) {
+                        callback.onError(error);
+                    }
+                });
     }
 
     /** Withdraw path: the report doc is deleted; the snapshot refreshes the map. */

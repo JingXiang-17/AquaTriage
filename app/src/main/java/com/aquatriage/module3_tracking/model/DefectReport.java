@@ -46,6 +46,7 @@ public class DefectReport {
     private boolean rejectedClearedByStudent;
     private boolean rejectedClearedByAdmin;
     private int meTooCount;
+    private List<String> meTooVoterUids;
     private List<String> subscriberUids;
     private List<String> notFixedVoterIds;
     private int notFixedCount;
@@ -66,6 +67,7 @@ public class DefectReport {
         this.status = TicketStatus.PENDING.getValue();
         this.subscriberUids = new ArrayList<>();
         this.notFixedVoterIds = new ArrayList<>();
+        this.meTooVoterUids = new ArrayList<>();
     }
 
     public String getReportId() {
@@ -243,6 +245,15 @@ public class DefectReport {
 
     public void setMeTooCount(int meTooCount) {
         this.meTooCount = meTooCount;
+    }
+
+    public List<String> getMeTooVoterUids() {
+        return meTooVoterUids;
+    }
+
+    public void setMeTooVoterUids(List<String> meTooVoterUids) {
+        this.meTooVoterUids = meTooVoterUids == null
+                ? new ArrayList<>() : new ArrayList<>(meTooVoterUids);
     }
 
     @NonNull
