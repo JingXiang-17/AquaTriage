@@ -496,4 +496,9 @@
     <string name="m5_notification_critical_title">Critical Flood Alert: %1$s</string>
     <string name="m5_notification_critical_body">Avoid the low-lying stretch until rainfall drops.</string>
     <string name="m5_notification_critical_detail">%1$.0f mm/hr rainfall • %2$d nearby tags. Risk score breached the critical threshold.</string>
+    <string name="m5_toast_nearby_title">Nearby Flood Report</string>
+    <string name="m5_toast_nearby_message">%1$s reported %2$s at %3$s, %4$.0f m from your location. Confirm this report?</string>
+    <string name="m5_toast_confirm_button">Confirm</string>
+    <string name="m5_toast_confirmed_success">Report confirmed! +15 AquaPoints credited.</string>
+    <string name="m5_action_confirm_report">Confirm Report</string>
 </resources>

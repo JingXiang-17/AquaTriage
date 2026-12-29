@@ -37,6 +37,7 @@ behavior.
   views and disabled system animations, and improved map/photo accessibility.
 - Moved report-photo compression off the UI thread and tightened flood
   notification permission handling.
+- Implemented global real-time flood observation synchronization (`reporterName`), application-wide nearby toasts (`FloodGlobalMonitor` & `FloodNearbyToast`) with a 10s countdown bar and confirm action across any screen, sorted "All Flood Reports" view (distance then time), and global admin zone safety notes sync (`floodZoneNotes`).
 
 ## Verification Snapshot
 

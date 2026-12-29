@@ -26,6 +26,8 @@ public final class FloodObservation {
     public final double reporterDistanceMeters;
     /** Account ID of the reporter; nearby reports from the same account don't confirm (FR-8). */
     public final String reporterId;
+    /** Full name or username of the reporter for global display. */
+    public final String reporterName;
     public final int confirmations;
     public final Status status;
     public final int pointsCredited;
@@ -36,13 +38,21 @@ public final class FloodObservation {
                             String reporterId, int confirmations, Status status,
                             int pointsCredited) {
         this(id, zoneId, tag, latitude, longitude, createdAt, reporterDistanceMeters,
-                reporterId, confirmations, status, pointsCredited, null);
+                reporterId, null, confirmations, status, pointsCredited, null);
     }
 
     public FloodObservation(String id, String zoneId, String tag, double latitude,
                             double longitude, long createdAt, double reporterDistanceMeters,
                             String reporterId, int confirmations, Status status,
                             int pointsCredited, String confirmationSourceId) {
+        this(id, zoneId, tag, latitude, longitude, createdAt, reporterDistanceMeters,
+                reporterId, null, confirmations, status, pointsCredited, confirmationSourceId);
+    }
+
+    public FloodObservation(String id, String zoneId, String tag, double latitude,
+                            double longitude, long createdAt, double reporterDistanceMeters,
+                            String reporterId, String reporterName, int confirmations,
+                            Status status, int pointsCredited, String confirmationSourceId) {
         if (id == null || id.trim().isEmpty()
                 || zoneId == null || zoneId.trim().isEmpty()
                 || tag == null || tag.trim().isEmpty()) {
@@ -59,6 +69,7 @@ public final class FloodObservation {
         this.createdAt = createdAt;
         this.reporterDistanceMeters = reporterDistanceMeters;
         this.reporterId = reporterId;
+        this.reporterName = reporterName;
         this.confirmations = confirmations;
         this.status = status;
         this.pointsCredited = pointsCredited;
@@ -68,10 +79,18 @@ public final class FloodObservation {
     /** Creates a new PENDING tag reported from {@code reporterDistanceMeters} of the zone. */
     public static FloodObservation createPending(FloodZone zone, String tag, double latitude,
                                                  double longitude, long createdAt,
-                                                 double reporterDistanceMeters, String reporterId) {
+                                                 double reporterDistanceMeters, String reporterId,
+                                                 String reporterName) {
         return new FloodObservation(UUID.randomUUID().toString(), zone.id, tag,
                 latitude, longitude, createdAt, reporterDistanceMeters, reporterId,
-                1, Status.PENDING, 0);
+                reporterName, 1, Status.PENDING, 0, null);
+    }
+
+    public static FloodObservation createPending(FloodZone zone, String tag, double latitude,
+                                                 double longitude, long createdAt,
+                                                 double reporterDistanceMeters, String reporterId) {
+        return createPending(zone, tag, latitude, longitude, createdAt, reporterDistanceMeters,
+                reporterId, null);
     }
 
     /**
@@ -80,13 +99,13 @@ public final class FloodObservation {
      */
     public FloodObservation asConfirmed(int confirmations) {
         return new FloodObservation(id, zoneId, tag, latitude, longitude, createdAt,
-                reporterDistanceMeters, reporterId, Math.max(confirmations, 2),
-                Status.CONFIRMED, POINTS_PER_TAG);
+                reporterDistanceMeters, reporterId, reporterName, Math.max(confirmations, 2),
+                Status.CONFIRMED, POINTS_PER_TAG, confirmationSourceId);
     }
 
     public FloodObservation asConfirmed(int confirmations, String sourceId) {
         return new FloodObservation(id, zoneId, tag, latitude, longitude, createdAt,
-                reporterDistanceMeters, reporterId, Math.max(confirmations, 2),
+                reporterDistanceMeters, reporterId, reporterName, Math.max(confirmations, 2),
                 Status.CONFIRMED, POINTS_PER_TAG, sourceId);
     }
 

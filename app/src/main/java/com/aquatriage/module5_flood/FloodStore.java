@@ -92,6 +92,9 @@ final class FloodStore {
         for (int i = 0; i < jsonObservations.length(); i++) {
             try {
                 JSONObject item = jsonObservations.getJSONObject(i);
+                String reporterName = item.has("reporterName") && !item.isNull("reporterName")
+                        ? item.optString("reporterName", null) : null;
+                if (reporterName != null && reporterName.isEmpty()) reporterName = null;
                 observations.add(new FloodObservation(
                         item.getString("id"),
                         item.getString("zoneId"),
@@ -101,6 +104,7 @@ final class FloodStore {
                         item.getLong("createdAt"),
                         item.optDouble("reporterDistanceMeters", 0.0),
                         item.optString("reporterId", null),
+                        reporterName,
                         item.optInt("confirmations", 1),
                         FloodObservation.Status.valueOf(item.optString("status", "PENDING")),
                         item.optInt("pointsCredited", 0),
@@ -147,13 +151,13 @@ final class FloodStore {
 
     void replaceCloudObservations(List<FloodObservation> remoteObservations) {
         Map<String, FloodObservation> merged = new LinkedHashMap<>();
-        for (FloodObservation observation : getObservations()) {
-            if (observation.id.startsWith("seed-obs-")) {
-                merged.put(observation.id, observation);
-            }
-        }
         for (FloodObservation observation : remoteObservations) {
             merged.put(observation.id, observation);
+        }
+        for (FloodObservation observation : getObservations()) {
+            if (observation.id.startsWith("seed-obs-") && !merged.containsKey(observation.id)) {
+                merged.put(observation.id, observation);
+            }
         }
         JSONArray array = new JSONArray();
         for (FloodObservation observation : merged.values()) {
@@ -203,6 +207,22 @@ final class FloodStore {
             if (current.id.equals(observationId)
                     && current.status == FloodObservation.Status.PENDING) {
                 observations.set(i, current.asConfirmed(current.confirmations));
+                saveObservations(observations);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Nearby student confirms one pending observation: confirms it + awards points. */
+    boolean confirmObservationByNearbyUser(String observationId, String confirmingUserId) {
+        List<FloodObservation> observations = getObservations();
+        for (int i = 0; i < observations.size(); i++) {
+            FloodObservation current = observations.get(i);
+            if (current.id.equals(observationId)
+                    && current.status == FloodObservation.Status.PENDING) {
+                String sourceId = confirmingUserId != null ? confirmingUserId : "nearby-user";
+                observations.set(i, current.asConfirmed(current.confirmations + 1, sourceId));
                 saveObservations(observations);
                 return true;
             }
@@ -273,8 +293,22 @@ final class FloodStore {
             if (!preferences.edit().putString(ZONE_NOTES_KEY, notes.toString()).commit()) {
                 throw new IllegalStateException("Admin note could not be saved on this device.");
             }
+            observationSync.saveAdminZoneNoteCloud(zoneId, note);
         } catch (JSONException exception) {
             throw new IllegalStateException("Admin note could not be encoded.", exception);
+        }
+    }
+
+    void updateAdminZoneNoteFromCloud(String zoneId, String note) {
+        JSONObject notes = readObject(ZONE_NOTES_KEY);
+        try {
+            if (note == null || note.trim().isEmpty()) {
+                notes.remove(zoneId);
+            } else {
+                notes.put(zoneId, note.trim());
+            }
+            preferences.edit().putString(ZONE_NOTES_KEY, notes.toString()).apply();
+        } catch (JSONException ignored) {
         }
     }
 
@@ -504,17 +538,17 @@ final class FloodStore {
             // A confirmed pair inside zone-02 (2+ nearby reports, FR-8)
             observations.add(new FloodObservation("seed-obs-01", zones.get(1).id,
                     FloodObservation.TAG_WATER_POOLING, 3.12197, 101.65462,
-                    now - 18 * 60_000L, 18, "seed-device-1", 2,
-                    FloodObservation.Status.CONFIRMED, FloodObservation.POINTS_PER_TAG));
+                    now - 18 * 60_000L, 18, "seed-device-1", "Ahmad Zaki", 2,
+                    FloodObservation.Status.CONFIRMED, FloodObservation.POINTS_PER_TAG, null));
             observations.add(new FloodObservation("seed-obs-02", zones.get(1).id,
                     FloodObservation.TAG_DRAIN_OVERFLOW, 3.12203, 101.65455,
-                    now - 16 * 60_000L, 35, "seed-device-2", 2,
-                    FloodObservation.Status.CONFIRMED, FloodObservation.POINTS_PER_TAG));
+                    now - 16 * 60_000L, 35, "seed-device-2", "Siti Aminah", 2,
+                    FloodObservation.Status.CONFIRMED, FloodObservation.POINTS_PER_TAG, null));
             // A pending tag in zone-01 awaiting confirmations or admin validation
             observations.add(new FloodObservation("seed-obs-03", zones.get(0).id,
                     FloodObservation.TAG_DRAIN_OVERFLOW, 3.12062, 101.65376,
-                    now - 6 * 60_000L, 6, "seed-device-3", 1,
-                    FloodObservation.Status.PENDING, 0));
+                    now - 6 * 60_000L, 6, "seed-device-3", "Lim Wei Hong", 1,
+                    FloodObservation.Status.PENDING, 0, null));
         }
         return observations;
     }

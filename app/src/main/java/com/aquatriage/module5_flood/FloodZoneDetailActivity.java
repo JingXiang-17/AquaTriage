@@ -234,6 +234,19 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
                 .submit(observations, store.getZones());
 
         findViewById(R.id.m5_detail_zone_map_caption).setVisibility(View.VISIBLE);
+
+        if (!isAdmin && Double.isFinite(lastKnownLatitude) && Double.isFinite(lastKnownLongitude)) {
+            Location currentLocation = new Location("gps");
+            currentLocation.setLatitude(lastKnownLatitude);
+            currentLocation.setLongitude(lastKnownLongitude);
+            FloodNearbyToast.checkAndShowNearbyToasts(this, store.getObservations(), store, currentLocation, observation -> {
+                String uid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
+                if (store.confirmObservationByNearbyUser(observation.id, uid)) {
+                    Toast.makeText(this, R.string.m5_toast_confirmed_success, Toast.LENGTH_LONG).show();
+                    render();
+                }
+            });
+        }
     }
 
     /** §15 badge: colour + label (+ icon per level), never colour alone. */
@@ -395,10 +408,13 @@ public class FloodZoneDetailActivity extends AppCompatActivity {
         boolean drainSelected = tagGroup.getCheckedButtonId() == R.id.m5_detail_tag_drain;
         String tag = drainSelected
                 ? FloodObservation.TAG_DRAIN_OVERFLOW : FloodObservation.TAG_WATER_POOLING;
+        User currentUser = com.aquatriage.General_Module.CoreApp.auth() == null
+                ? null : com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        String reporterName = currentUser != null ? currentUser.getFullName() : "Student";
         FloodObservation observation = FloodObservation.createPending(
                 zone, tag,
                 reportLatitude, reportLongitude, System.currentTimeMillis(), distance,
-                deviceId());
+                deviceId(), reporterName);
         List<FloodObservation> updated = FloodObservation.confirmNearby(
                 withObservation(observation));
         store.saveObservations(updated);

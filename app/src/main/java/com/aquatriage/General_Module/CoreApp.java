@@ -63,6 +63,9 @@ public class CoreApp extends Application {
         // dispatches alerts without opening the flood dashboard.
         scheduleFloodWeatherPoll();
 
+        // Initialize global flood observation monitor & nearby toasts across any screen in the app
+        com.aquatriage.module5_flood.FloodGlobalMonitor.init(this);
+
         // Student shell: Home / Dashboard / My Reports / Rewards / Profile (NAVIGATION.md §3)
         // Admin shell: Queue / Map / Stats / Profile / Admin (NAVIGATION.md §6 + user management)
         // Registration order is the tab order per role.

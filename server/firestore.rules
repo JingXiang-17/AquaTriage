@@ -145,7 +145,7 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly([
           'id', 'zoneId', 'tag', 'latitude', 'longitude', 'createdAt',
-          'reporterDistanceMeters', 'reporterId', 'confirmations', 'status',
+          'reporterDistanceMeters', 'reporterId', 'reporterName', 'confirmations', 'status',
           'pointsCredited', 'confirmationSourceId'
         ])
         && data.keys().hasAll([
@@ -165,6 +165,8 @@ service cloud.firestore {
         && data.reporterDistanceMeters >= 0
         && data.reporterId is string
         && data.reporterId.size() > 0
+        && (!('reporterName' in data)
+          || (data.reporterName is string && data.reporterName.size() <= 80))
         && data.confirmations is int
         && data.confirmations >= 1
         && data.status in ['PENDING', 'CONFIRMED']

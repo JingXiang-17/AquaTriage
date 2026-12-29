@@ -14,7 +14,7 @@ import com.aquatriage.R;
 import java.util.ArrayList;
 import java.util.List;
 
-/** RecyclerView adapter for flood observation cards (recent list and My Tags). */
+/** RecyclerView adapter for flood observation cards (recent list and My Tags / All Reports). */
 final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservationsAdapter.Holder> {
 
     interface Listener {
@@ -23,6 +23,10 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
 
     interface WithdrawListener {
         void onWithdrawRequested(FloodObservation observation);
+    }
+
+    interface ConfirmListener {
+        void onConfirmRequested(FloodObservation observation);
     }
 
     /** Admin-only: verify one pending tag from its card (small tick icon). */
@@ -35,30 +39,40 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
     private final Listener listener;
     private final boolean showZoneName;
     private final WithdrawListener withdrawListener;
+    private final ConfirmListener confirmListener;
     private final VerifyListener verifyListener;
 
     FloodObservationsAdapter(boolean showZoneName, Listener listener) {
-        this(showZoneName, listener, null, null);
+        this(showZoneName, listener, null, null, null);
     }
 
     /** Student variant: withdraw button on pending rows (My Tags). */
     FloodObservationsAdapter(boolean showZoneName, Listener listener,
                              WithdrawListener withdrawListener) {
-        this(showZoneName, listener, withdrawListener, null);
+        this(showZoneName, listener, withdrawListener, null, null);
+    }
+
+    /** Student variant: withdraw + confirm button. */
+    FloodObservationsAdapter(boolean showZoneName, Listener listener,
+                             WithdrawListener withdrawListener,
+                             ConfirmListener confirmListener) {
+        this(showZoneName, listener, withdrawListener, confirmListener, null);
     }
 
     /** Admin variant: verify tick on pending rows, no withdraw. */
     FloodObservationsAdapter(boolean showZoneName, Listener listener,
                              VerifyListener verifyListener) {
-        this(showZoneName, listener, null, verifyListener);
+        this(showZoneName, listener, null, null, verifyListener);
     }
 
     private FloodObservationsAdapter(boolean showZoneName, Listener listener,
                                      WithdrawListener withdrawListener,
+                                     ConfirmListener confirmListener,
                                      VerifyListener verifyListener) {
         this.showZoneName = showZoneName;
         this.listener = listener;
         this.withdrawListener = withdrawListener;
+        this.confirmListener = confirmListener;
         this.verifyListener = verifyListener;
     }
 
@@ -94,22 +108,27 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
 
         TextView detailsView = holder.itemView.findViewById(R.id.m5_observation_details);
         String relative = relativeTime(context, observation.createdAt);
-        if (showZoneName || zoneName == null) {
-            detailsView.setText(context.getString(
-                    R.string.m5_observation_details_gps,
-                    Math.round(observation.reporterDistanceMeters),
-                    observation.confirmations, relative));
-        } else {
-            detailsView.setText(context.getString(
-                    R.string.m5_observation_details_zone,
-                    zoneName, Math.round(observation.reporterDistanceMeters),
-                    observation.confirmations, relative));
+        String reporter = observation.reporterName != null && !observation.reporterName.trim().isEmpty()
+                ? observation.reporterName.trim()
+                : (observation.reporterId != null && observation.reporterId.startsWith("seed-")
+                    ? "Campus Reporter" : "Student");
+
+        StringBuilder details = new StringBuilder();
+        details.append("By ").append(reporter);
+        if (zoneName != null) {
+            details.append(" • ").append(zoneName);
         }
+        details.append(" • ").append(relative);
+        detailsView.setText(details.toString());
 
         TextView statusView = holder.itemView.findViewById(R.id.m5_observation_status);
         View withdrawButton = holder.itemView.findViewById(R.id.m5_observation_withdraw);
+        View confirmButton = holder.itemView.findViewById(R.id.m5_observation_confirm);
         View verifyButton = holder.itemView.findViewById(R.id.m5_observation_verify);
         boolean adminViewing = verifyListener != null;
+        String currentUid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
+        boolean isOwnReport = currentUid != null && currentUid.equals(observation.reporterId);
+
         if (observation.isConfirmed()) {
             // +pts is a student-facing reward; admins just see the confirmed state
             if (adminViewing) {
@@ -132,12 +151,22 @@ final class FloodObservationsAdapter extends RecyclerView.Adapter<FloodObservati
         });
 
         if (withdrawButton != null) {
-            // Withdraw is a student action; admins verify instead
-            boolean withdrawable = withdrawListener != null && !observation.isConfirmed();
+            // Withdraw is for the student's own pending report
+            boolean withdrawable = withdrawListener != null && !observation.isConfirmed() && isOwnReport;
             withdrawButton.setVisibility(withdrawable ? View.VISIBLE : View.GONE);
             withdrawButton.setOnClickListener(v -> {
                 if (withdrawListener != null) {
                     withdrawListener.onWithdrawRequested(observation);
+                }
+            });
+        }
+        if (confirmButton != null) {
+            // Confirm is for other students to confirm a pending report
+            boolean confirmable = confirmListener != null && !observation.isConfirmed() && !isOwnReport && !adminViewing;
+            confirmButton.setVisibility(confirmable ? View.VISIBLE : View.GONE);
+            confirmButton.setOnClickListener(v -> {
+                if (confirmListener != null) {
+                    confirmListener.onConfirmRequested(observation);
                 }
             });
         }

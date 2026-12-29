@@ -216,11 +216,18 @@ public class FloodDashboardActivity extends AppCompatActivity {
 
         MaterialButton poolingButton = findViewById(R.id.m5_button_water_pooling);
         MaterialButton drainButton = findViewById(R.id.m5_button_drain_overflow);
-        poolingButton.setOnClickListener(v -> submitRapidTag(FloodObservation.TAG_WATER_POOLING));
-        drainButton.setOnClickListener(v -> submitRapidTag(FloodObservation.TAG_DRAIN_OVERFLOW));
+        if (poolingButton != null) {
+            poolingButton.setOnClickListener(v -> submitRapidTag(FloodObservation.TAG_WATER_POOLING));
+        }
+        if (drainButton != null) {
+            drainButton.setOnClickListener(v -> submitRapidTag(FloodObservation.TAG_DRAIN_OVERFLOW));
+        }
 
-        findViewById(R.id.m5_see_all_tags).setOnClickListener(v ->
-                startActivity(new Intent(this, FloodMyTagsActivity.class)));
+        View seeAll = findViewById(R.id.m5_see_all_tags);
+        if (seeAll != null) {
+            seeAll.setOnClickListener(v ->
+                    startActivity(new Intent(this, FloodMyTagsActivity.class)));
+        }
         findViewById(R.id.m5_alert_banner).setOnClickListener(v -> openCriticalZone());
         ImageButton addButton = findViewById(R.id.m5_add_zone_button);
         addButton.setOnClickListener(v -> showAddZoneDialog());
@@ -245,7 +252,7 @@ public class FloodDashboardActivity extends AppCompatActivity {
             pendingPointsView.setVisibility(View.GONE);
             findViewById(R.id.m5_here_card).setVisibility(View.GONE);
             findViewById(R.id.m5_report_buttons).setVisibility(View.GONE);
-            findViewById(R.id.m5_recent_section).setVisibility(View.GONE);
+            findViewById(R.id.m5_recent_section).setVisibility(View.VISIBLE);
             findViewById(R.id.m5_admin_header).setVisibility(View.VISIBLE);
             findViewById(R.id.m5_admin_stats).setVisibility(View.VISIBLE);
             findViewById(R.id.m5_admin_zones_section).setVisibility(View.VISIBLE);
@@ -337,6 +344,16 @@ public class FloodDashboardActivity extends AppCompatActivity {
         // Shared campus map: same zone pins and observation markers the admin sees.
         FloodCampusMap.setUp(mapView, zones, observations, store.getForecasts(),
                 zone -> openZoneDetail(zone.id));
+
+        if (lastKnownLocation != null) {
+            FloodNearbyToast.checkAndShowNearbyToasts(this, observations, store, lastKnownLocation, observation -> {
+                String uid = com.aquatriage.General_Module.auth.FirebaseSession.currentUid();
+                if (store.confirmObservationByNearbyUser(observation.id, uid)) {
+                    Toast.makeText(this, R.string.m5_toast_confirmed_success, Toast.LENGTH_LONG).show();
+                    render();
+                }
+            });
+        }
     }
 
     // ---------- "You are here" card ----------
@@ -532,9 +549,12 @@ public class FloodDashboardActivity extends AppCompatActivity {
     private void saveTag(String tag, double latitude, double longitude, FloodZone zone) {
         double distance = FloodRiskCalculator.distanceMeters(
                 latitude, longitude, zone.latitude, zone.longitude);
+        User currentUser = com.aquatriage.General_Module.CoreApp.auth() == null
+                ? null : com.aquatriage.General_Module.CoreApp.auth().getCurrentUser();
+        String reporterName = currentUser != null ? currentUser.getFullName() : greetingName;
         FloodObservation observation = FloodObservation.createPending(
                 zone, tag, latitude, longitude, System.currentTimeMillis(), distance,
-                deviceId());
+                deviceId(), reporterName);
         List<FloodObservation> updated = FloodObservation.confirmNearby(
                 withObservation(observation));
         store.saveObservations(updated);

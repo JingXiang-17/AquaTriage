@@ -34,6 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class FloodObservationSync {
     private static final String TAG = "FloodObservationSync";
     private static final String COLLECTION = "floodObservations";
+    private static final String NOTES_COLLECTION = "floodZoneNotes";
     private static final String PREFERENCES = "module5_flood_store_v3";
     private static final String PENDING_UPLOADS_KEY = "observation_uploads";
     private static final String PENDING_DELETES_KEY = "observation_deletes";
@@ -49,6 +50,7 @@ final class FloodObservationSync {
     private final FloodStore store;
     private final Set<String> pointAwardsInFlight = new HashSet<>();
     @Nullable private ListenerRegistration registration;
+    @Nullable private ListenerRegistration notesRegistration;
     @Nullable private Runnable onChanged;
     @Nullable private ErrorListener onError;
 
@@ -60,11 +62,15 @@ final class FloodObservationSync {
     }
 
     void start(@Nullable Runnable changed, @Nullable ErrorListener errorListener) {
+        onChanged = changed;
+        onError = errorListener;
+        FirebaseSession.ensureSignedIn(context, this::startInternal);
+    }
+
+    private void startInternal() {
         String uid = FirebaseSession.currentUid();
         if (TextUtils.isEmpty(uid)) return;
         stop();
-        onChanged = changed;
-        onError = errorListener;
         try {
             registration = FirebaseFirestore.getInstance()
                     .collection(COLLECTION)
@@ -87,6 +93,18 @@ final class FloodObservationSync {
                         }
                         applyRemoteSnapshot(uid, remote, !snapshot.getMetadata().isFromCache());
                     });
+
+            notesRegistration = FirebaseFirestore.getInstance()
+                    .collection(NOTES_COLLECTION)
+                    .addSnapshotListener((snapshot, error) -> {
+                        if (error != null || snapshot == null) return;
+                        for (DocumentSnapshot doc : snapshot.getDocuments()) {
+                            String zoneId = doc.getId();
+                            String note = doc.getString("note");
+                            store.updateAdminZoneNoteFromCloud(zoneId, note);
+                        }
+                        notifyChanged();
+                    });
         } catch (RuntimeException error) {
             reportError(error);
         }
@@ -97,8 +115,30 @@ final class FloodObservationSync {
             registration.remove();
             registration = null;
         }
+        if (notesRegistration != null) {
+            notesRegistration.remove();
+            notesRegistration = null;
+        }
         onChanged = null;
         onError = null;
+    }
+
+    void saveAdminZoneNoteCloud(String zoneId, String note) {
+        try {
+            com.google.firebase.firestore.DocumentReference ref =
+                    FirebaseFirestore.getInstance().collection(NOTES_COLLECTION).document(zoneId);
+            if (note == null || note.trim().isEmpty()) {
+                ref.delete().addOnFailureListener(this::reportError);
+            } else {
+                Map<String, Object> data = new HashMap<>();
+                data.put("zoneId", zoneId);
+                data.put("note", note.trim());
+                data.put("updatedAt", System.currentTimeMillis());
+                ref.set(data, SetOptions.merge()).addOnFailureListener(this::reportError);
+            }
+        } catch (Exception e) {
+            reportError(e);
+        }
     }
 
     void onLocalObservationsChanged(
@@ -500,6 +540,7 @@ final class FloodObservationSync {
                     ((Number) createdAt).longValue(),
                     number(document, "reporterDistanceMeters"),
                     document.getString("reporterId"),
+                    document.getString("reporterName"),
                     (int) number(document, "confirmations"),
                     FloodObservation.Status.valueOf(status),
                     (int) number(document, "pointsCredited"),
@@ -519,7 +560,12 @@ final class FloodObservationSync {
         data.put("longitude", observation.longitude);
         data.put("createdAt", observation.createdAt);
         data.put("reporterDistanceMeters", observation.reporterDistanceMeters);
-        data.put("reporterId", observation.reporterId);
+        if (observation.reporterId != null) {
+            data.put("reporterId", observation.reporterId);
+        }
+        if (observation.reporterName != null) {
+            data.put("reporterName", observation.reporterName);
+        }
         data.put("confirmations", observation.confirmations);
         data.put("status", observation.status.name());
         data.put("pointsCredited", observation.pointsCredited);
@@ -555,6 +601,7 @@ final class FloodObservationSync {
                 && Double.compare(left.reporterDistanceMeters,
                     right.reporterDistanceMeters) == 0
                 && java.util.Objects.equals(left.reporterId, right.reporterId)
+                && java.util.Objects.equals(left.reporterName, right.reporterName)
                 && left.confirmations == right.confirmations
                 && left.status == right.status
                 && left.pointsCredited == right.pointsCredited
