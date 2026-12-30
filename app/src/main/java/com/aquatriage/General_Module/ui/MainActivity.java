@@ -65,6 +65,17 @@ public class MainActivity extends AppCompatActivity implements Navigator {
         department = department.trim();
         sessionStore.setLastSession(firestoreRole, department);
 
+        // Module 2: duplicate check and Me Too use live Firestore reports
+        com.aquatriage.module2_priority.TicketRepository previous =
+                com.aquatriage.module2_priority.TicketRepositoryProvider.get();
+        if (previous instanceof com.aquatriage.module2_priority.FirestoreTicketRepository) {
+            com.google.firebase.firestore.ListenerRegistration old =
+                    ((com.aquatriage.module2_priority.FirestoreTicketRepository) previous).getRegistration();
+            if (old != null) old.remove();
+        }
+        com.aquatriage.module2_priority.TicketRepositoryProvider.set(
+                new com.aquatriage.module2_priority.FirestoreTicketRepository(this));
+
         setContentView(R.layout.gm_activity_main);
 
         com.aquatriage.General_Module.model.Role shellRole = roleForShell(firestoreRole);
