@@ -205,6 +205,22 @@ public class VerificationFormFragment extends Fragment {
             return;
         }
         String reporterUid = user.getUid();
+        com.aquatriage.General_Module.auth.FirestoreRoleStore.readCurrentProfile(
+                new com.aquatriage.General_Module.auth.FirestoreRoleStore.ProfileCallback() {
+                    @Override public void onSuccess(@NonNull String role, @Nullable String department) {
+                        persistReportWithRole(reportId, reporterUid, normalizeRole(role), submit);
+                    }
+
+                    @Override public void onFailure(@NonNull Exception error) {
+                        android.util.Log.w("AquaTriage-M1",
+                                "Could not read the signed-in user's Firestore role; using student fallback.", error);
+                        persistReportWithRole(reportId, reporterUid, "student", submit);
+                    }
+                });
+    }
+
+    private void persistReportWithRole(String reportId, String reporterUid, String role,
+                                       MaterialButton submit) {
         Map<String, Object> report = new HashMap<>();
         report.put("reportId", reportId);
         report.put("reporterId", reporterUid);
@@ -216,7 +232,7 @@ public class VerificationFormFragment extends Fragment {
         report.put("reporterName", appUser == null || appUser.getFullName().trim().isEmpty()
                 ? "Anonymous" : appUser.getFullName().trim());
         report.put("subscriberUids", java.util.Collections.singletonList(reporterUid));
-        report.put("role", "student");
+        report.put("role", role);
         report.put("faculty", flow.getFaculty());
         report.put("building", flow.getBuilding());
         report.put("room", flow.getRoom());
@@ -243,6 +259,12 @@ public class VerificationFormFragment extends Fragment {
                         ((ReportingActivity) getActivity()).show(SubmissionSuccessFragment.create(reportId), false);
                     }
                 }).addOnFailureListener(error -> fail(submit, error));
+    }
+
+    private String normalizeRole(@Nullable String role) {
+        String normalized = role == null ? "" : role.trim().toLowerCase(java.util.Locale.ROOT);
+        return "student".equals(normalized) || "staff".equals(normalized) || "admin".equals(normalized)
+                ? normalized : "student";
     }
 
     /**

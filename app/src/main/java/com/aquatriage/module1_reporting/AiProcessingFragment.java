@@ -69,7 +69,6 @@ public class AiProcessingFragment extends Fragment {
         });
         view.<MaterialButton>findViewById(R.id.save_later_button).setOnClickListener(v -> savePending());
         if (!online()) {
-            savePending();
             status.setText(R.string.offline_saved_notice);
             fallback.setVisibility(View.VISIBLE);
             return;
