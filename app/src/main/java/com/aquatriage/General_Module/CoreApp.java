@@ -62,8 +62,8 @@ public class CoreApp extends Application {
 
         // Firebase Auth is account-backed and is established by login/registration.
         // Admin queue reads Firestore: every admin device sees all reports live.
-        Background.execute(() -> com.aquatriage.module2_priority.TicketRepositoryProvider
-                .set(new com.aquatriage.module2_priority.FirestoreTicketRepository(this)));
+        com.aquatriage.module2_priority.TicketRepositoryProvider
+                .set(new com.aquatriage.module2_priority.FirestoreTicketRepository(this));
         // 15-minute background weather poll (README Module 5): refreshes risk and
         // dispatches alerts without opening the flood dashboard.
         scheduleFloodWeatherPoll();
