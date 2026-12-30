@@ -66,7 +66,8 @@ public class ReportSyncWorker extends Worker {
         }
 
         FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-        boolean anyFailed = false;
+        boolean anyRetryableFailure = false;
+        boolean anyNonRetryableFailure = false;
 
         for (OfflineReportEntity entity : itemsToSync) {
             try {
@@ -81,7 +82,8 @@ public class ReportSyncWorker extends Worker {
                     doorSignUrl = MediaUploadManager.uploadIfLocal(
                             appContext,
                             entity.getDoorSignLocalPath(),
-                            "image/jpeg"
+                            "image/jpeg",
+                            entity.getClientReportId()
                     );
                 }
 
@@ -90,7 +92,8 @@ public class ReportSyncWorker extends Worker {
                     faultVideoUrl = MediaUploadManager.uploadIfLocal(
                             appContext,
                             entity.getFaultVideoLocalPath(),
-                            "video/mp4"
+                            "video/mp4",
+                            entity.getClientReportId()
                     );
                 }
 
@@ -105,6 +108,16 @@ public class ReportSyncWorker extends Worker {
                 MediaUploadManager.deleteLocalFileIfOwned(appContext, entity.getDoorSignLocalPath());
                 MediaUploadManager.deleteLocalFileIfOwned(appContext, entity.getFaultVideoLocalPath());
                 dao.deleteById(entity.getLocalId());
+            } catch (MediaUploadManager.NonRetryableException e) {
+                Log.w(TAG, "Non-retryable sync failure for offline report localId="
+                        + entity.getLocalId(), e);
+                dao.markSyncFailed(
+                        entity.getLocalId(),
+                        OfflineReportEntity.SYNC_STATE_FAILED,
+                        e.getMessage() != null ? e.getMessage() : "Permanent upload error",
+                        System.currentTimeMillis()
+                );
+                anyNonRetryableFailure = true;
             } catch (Exception e) {
                 Log.w(TAG, "Failed to sync offline report localId=" + entity.getLocalId(), e);
                 dao.markSyncFailed(
@@ -113,10 +126,13 @@ public class ReportSyncWorker extends Worker {
                         e.getMessage() != null ? e.getMessage() : "Sync error",
                         System.currentTimeMillis()
                 );
-                anyFailed = true;
+                anyRetryableFailure = true;
             }
         }
 
-        return anyFailed ? Result.retry() : Result.success();
+        if (anyRetryableFailure) {
+            return Result.retry();
+        }
+        return anyNonRetryableFailure ? Result.failure() : Result.success();
     }
 }

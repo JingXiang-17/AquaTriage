@@ -35,10 +35,34 @@ public final class MediaUploadManager {
     private static volatile UploadProvider customProvider;
     private static volatile String configuredEndpointUrl;
 
+    /**
+     * Signals a permanent upload failure (e.g., missing configuration or missing local file)
+     * that should not be retried automatically by WorkManager.
+     */
+    public static final class NonRetryableException extends IOException {
+        public NonRetryableException(@NonNull String message) {
+            super(message);
+        }
+
+        public NonRetryableException(@NonNull String message, @Nullable Throwable cause) {
+            super(message, cause);
+        }
+    }
+
     public interface UploadProvider {
         @NonNull
         String uploadFile(@NonNull Context context, @NonNull File file, @NonNull String mimeType)
                 throws IOException;
+
+        @NonNull
+        default String uploadFile(
+                @NonNull Context context,
+                @NonNull File file,
+                @NonNull String mimeType,
+                @Nullable String reportId
+        ) throws IOException {
+            return uploadFile(context, file, mimeType);
+        }
     }
 
     private MediaUploadManager() {
@@ -76,6 +100,20 @@ public final class MediaUploadManager {
             @Nullable String pathOrUrl,
             @NonNull String mimeType
     ) throws IOException {
+        return uploadIfLocal(context, pathOrUrl, mimeType, null);
+    }
+
+    /**
+     * Uploads a local file path scoped to {@code reportId} (when supported by the provider)
+     * or returns an already-remote URL unchanged.
+     */
+    @NonNull
+    public static String uploadIfLocal(
+            @NonNull Context context,
+            @Nullable String pathOrUrl,
+            @NonNull String mimeType,
+            @Nullable String reportId
+    ) throws IOException {
         if (TextUtils.isEmpty(pathOrUrl)) {
             return "";
         }
@@ -86,12 +124,13 @@ public final class MediaUploadManager {
 
         File localFile = new File(trimmed);
         if (!localFile.exists() || !localFile.isFile()) {
-            throw new IOException("Local media file missing: " + trimmed);
+            throw new NonRetryableException("Local media file missing: " + trimmed);
         }
 
         UploadProvider provider = customProvider;
         if (provider != null) {
-            String uploaded = provider.uploadFile(context.getApplicationContext(), localFile, mimeType);
+            String uploaded = provider.uploadFile(
+                    context.getApplicationContext(), localFile, mimeType, reportId);
             if (TextUtils.isEmpty(uploaded)) {
                 throw new IOException("Upload provider returned an empty URL");
             }
@@ -103,7 +142,7 @@ public final class MediaUploadManager {
             return uploadMultipartHttp(endpoint, localFile, mimeType);
         }
 
-        throw new IOException("Cloud media upload endpoint is not configured");
+        throw new NonRetryableException("Cloud media upload endpoint is not configured");
     }
 
     /**
