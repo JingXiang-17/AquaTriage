@@ -17,13 +17,6 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.room.Dao;
-import androidx.room.Database;
-import androidx.room.Entity;
-import androidx.room.Insert;
-import androidx.room.PrimaryKey;
-import androidx.room.Room;
-import androidx.room.RoomDatabase;
 
 import com.aquatriage.General_Module.auth.FirebaseSession;
 import com.aquatriage.R;
@@ -32,6 +25,7 @@ import com.aquatriage.module2_priority.Ticket;
 import com.aquatriage.module2_priority.TicketRepository;
 import com.aquatriage.module2_priority.LocationKeys;
 import com.aquatriage.module2_priority.TicketRepositoryProvider;
+import com.aquatriage.module3_tracking.data.repository.CaseTrackingRepository;
 import com.google.android.material.button.MaterialButton;
 
 import java.io.File;
@@ -44,15 +38,13 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 public class AiProcessingFragment extends Fragment {
-    private static final java.util.concurrent.ExecutorService PENDING_DB_EXECUTOR =
-            java.util.concurrent.Executors.newSingleThreadExecutor();
     private static final java.util.concurrent.ExecutorService TRIAGE_PREPARATION_EXECUTOR =
             java.util.concurrent.Executors.newSingleThreadExecutor();
-    private static volatile PendingDb pendingDb;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Call<AiDetectionResult> call;
     private boolean triageInFlight;
+    private boolean offlineSaveRequested;
     private Runnable timeout;
     private TextView status;
     private View fallback;
@@ -76,12 +68,8 @@ public class AiProcessingFragment extends Fragment {
         view.<MaterialButton>findViewById(R.id.fill_manually_button).setOnClickListener(v -> {
             ((ReportingActivity) requireActivity()).show(new VerificationFormFragment(), false);
         });
-        view.<MaterialButton>findViewById(R.id.save_later_button).setOnClickListener(v -> {
-            savePending();
-            status.setText(R.string.saved_pending_sync);
-        });
+        view.<MaterialButton>findViewById(R.id.save_later_button).setOnClickListener(v -> savePending());
         if (!online()) {
-            savePending();
             status.setText(R.string.offline_saved_notice);
             fallback.setVisibility(View.VISIBLE);
             return;
@@ -470,18 +458,48 @@ public class AiProcessingFragment extends Fragment {
     }
     private void cancelTimeout() { if (timeout != null) handler.removeCallbacks(timeout); }
     private void savePending() {
+        if (!isAdded() || getContext() == null || getActivity() == null || offlineSaveRequested) return;
+        offlineSaveRequested = true;
         ReportFlowViewModel flow = ((ReportingActivity) requireActivity()).flow();
-        PendingReport item = new PendingReport();
-        item.photoPath = path(flow.getPhotoUri()); item.videoPath = path(flow.getVideoUri());
-        item.latitude = flow.getLocation() == null ? 0 : flow.getLocation().getLatitude();
-        item.longitude = flow.getLocation() == null ? 0 : flow.getLocation().getLongitude();
-        PENDING_DB_EXECUTOR.execute(() -> {
-            try {
-                pendingDatabase(requireContext().getApplicationContext()).pendingDao().insert(item);
-            } catch (RuntimeException error) {
-                android.util.Log.e("AquaTriage-M1", "Could not save the pending report locally.", error);
-            }
-        });
+        AiDetectionResult ai = flow.getResult();
+        String faculty = nonEmpty(flow.getFaculty(), "Unknown faculty");
+        String building = nonEmpty(flow.getBuilding(), "Unknown building");
+        String room = nonEmpty(flow.getRoom(), "Location pending review");
+        String category = nonEmpty(flow.getCategory(), "Unclassified fault");
+        String flowClass = nonEmpty(flow.getFlowClass(), "Unknown flow");
+        String department = nonEmpty(flow.getDepartment(), "Unassigned");
+        String description = nonEmpty(flow.getDescription(),
+                "Saved before AI analysis completed; review the attached media.");
+        String locationLabel = nonEmpty(flow.getLocationId(),
+                faculty + " • " + building + " • " + room);
+        double litresPerDay = ai == null ? 0d : Math.max(0d, ai.estimatedLitresPerDay);
+        double latitude = flow.getLocation() == null ? 0d : flow.getLocation().getLatitude();
+        double longitude = flow.getLocation() == null ? 0d : flow.getLocation().getLongitude();
+        Context appContext = getContext().getApplicationContext();
+        CaseTrackingRepository repository = CaseTrackingRepository.getInstance(appContext);
+        repository.saveReportOffline(
+                repository.getCurrentUserUid(), locationLabel, faculty, building, room,
+                category, flowClass, litresPerDay, department, description,
+                path(flow.getPhotoUri()), path(flow.getVideoUri()), latitude, longitude,
+                new CaseTrackingRepository.SaveOfflineCallback() {
+                    @Override public void onSaved(long localId) {
+                        if (!isAdded() || getContext() == null) return;
+                        if (status != null) status.setText(R.string.saved_pending_sync);
+                        Toast.makeText(getContext(), R.string.saved_pending_sync, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override public void onError(@NonNull Exception error) {
+                        offlineSaveRequested = false;
+                        android.util.Log.e("AquaTriage-M1", "Could not queue the report for shared offline sync.", error);
+                        if (!isAdded() || getContext() == null) return;
+                        if (status != null) status.setText(R.string.ai_service_error);
+                        Toast.makeText(getContext(), R.string.ai_service_error, Toast.LENGTH_LONG).show();
+                    }
+                });
+    }
+
+    private static String nonEmpty(@Nullable String value, @NonNull String fallback) {
+        return value == null || value.trim().isEmpty() ? fallback : value.trim();
     }
     private String path(Uri uri) { return uri == null ? "" : uri.getPath(); }
 
@@ -497,30 +515,4 @@ public class AiProcessingFragment extends Fragment {
         super.onDestroyView();
     }
 
-    @Entity(tableName = "pending_module1_reports")
-    public static class PendingReport {
-        @PrimaryKey(autoGenerate = true) public int id;
-        public String photoPath;
-        public String videoPath;
-        public double latitude;
-        public double longitude;
-    }
-    @Dao public interface PendingDao { @Insert void insert(PendingReport report); }
-    @Database(entities = {PendingReport.class}, version = 1, exportSchema = false)
-    public abstract static class PendingDb extends RoomDatabase { public abstract PendingDao pendingDao(); }
-
-    private static PendingDb pendingDatabase(Context context) {
-        PendingDb result = pendingDb;
-        if (result == null) {
-            synchronized (AiProcessingFragment.class) {
-                result = pendingDb;
-                if (result == null) {
-                    result = Room.databaseBuilder(context.getApplicationContext(),
-                            PendingDb.class, "module1-pending-reports.db").build();
-                    pendingDb = result;
-                }
-            }
-        }
-        return result;
-    }
 }

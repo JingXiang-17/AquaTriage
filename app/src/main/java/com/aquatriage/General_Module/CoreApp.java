@@ -55,6 +55,11 @@ public class CoreApp extends Application {
         auth = new AuthService(new SqliteUserRepository(this), new PrefsSessionStore(this));
         // Runs in the background; later login attempts queue up behind it.
         Background.execute(() -> auth.ensureDefaultAdmin());
+        // Configure Module 3 offline media uploads using the existing Firebase Storage bucket
+        // so background WorkManager runs stay configured even after process death.
+        com.aquatriage.module3_tracking.data.remote.MediaUploadManager.setUploadProvider(
+                new com.aquatriage.module3_tracking.data.remote.FirebaseStorageUploadProvider());
+
         // Firebase Auth is account-backed and is established by login/registration.
         // Admin queue reads Firestore: every admin device sees all reports live.
         Background.execute(() -> com.aquatriage.module2_priority.TicketRepositoryProvider
