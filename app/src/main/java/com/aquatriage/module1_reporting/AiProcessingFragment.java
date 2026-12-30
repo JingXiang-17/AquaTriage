@@ -30,6 +30,7 @@ import com.aquatriage.R;
 import com.aquatriage.module2_priority.DuplicateCheckBottomSheet;
 import com.aquatriage.module2_priority.Ticket;
 import com.aquatriage.module2_priority.TicketRepository;
+import com.aquatriage.module2_priority.LocationKeys;
 import com.aquatriage.module2_priority.TicketRepositoryProvider;
 import com.google.android.material.button.MaterialButton;
 
@@ -295,8 +296,7 @@ public class AiProcessingFragment extends Fragment {
                     flow.setBuilding(building);
                     flow.setRoom(floor);
                     // Derived id, same scheme as the submit path uses for manual reports.
-                    flow.setLocationId((building + "-" + floor).trim().toUpperCase()
-                            .replaceAll("\\s+", "-"));
+                    flow.setLocationId(LocationKeys.forBuildingAndRoom(building, floor));
                     continueAfterDuplicateCheck();
                 })
                 .setNegativeButton(R.string.cancel, (dialog, which) -> showVerificationForm())
@@ -317,11 +317,13 @@ public class AiProcessingFragment extends Fragment {
      */
     private void continueAfterDuplicateCheck() {
         ReportFlowViewModel flow = ((ReportingActivity) requireActivity()).flow();
-        String locationId = flow.getLocationId();
-        if (locationId == null || locationId.trim().isEmpty()) {
+        if (flow.getLocationId() == null || flow.getLocationId().trim().isEmpty()) {
             showVerificationForm();
             return;
         }
+        // Module 2 keys tickets by building + room, so look up with the same key rather
+        // than the AI's own locationId format (they would never match).
+        String locationId = LocationKeys.forBuildingAndRoom(flow.getBuilding(), flow.getRoom());
         TicketRepositoryProvider.get().getActiveTicketsAtLocation(locationId,
                 new TicketRepository.Callback<java.util.List<Ticket>>() {
                     @Override public void onSuccess(java.util.List<Ticket> tickets) {

@@ -14,11 +14,6 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.aquatriage.R;
-import com.aquatriage.module2_priority.Department;
-import com.aquatriage.module2_priority.InMemoryTicketRepository;
-import com.aquatriage.module2_priority.Ticket;
-import com.aquatriage.module2_priority.TicketRepositoryProvider;
-import com.aquatriage.module2_priority.TicketStatus;
 import com.google.android.gms.tasks.Tasks;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
@@ -237,62 +232,11 @@ public class VerificationFormFragment extends Fragment {
         report.put("createdAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
         FirebaseFirestore.getInstance().collection("reports").document(reportId).set(report)
                 .addOnSuccessListener(unused -> {
-                    createQueueTicket(reportId, reporterUid);
                     deleteTemporaryMedia();
                     if (isAdded() && getActivity() instanceof ReportingActivity) {
                         ((ReportingActivity) getActivity()).show(SubmissionSuccessFragment.create(reportId), false);
                     }
                 }).addOnFailureListener(error -> fail(submit, error));
-    }
-
-    /**
-     * Bridges the submitted report into module 2's admin queue (in-memory ticket
-     * carrying the Firestore reportId). Best-effort: a queue failure must never
-     * block or fail the successful report submission.
-     */
-    private void createQueueTicket(String reportId, String reporterUid) {
-        try {
-            String locationId = flow.getLocationId();
-            if (locationId == null || locationId.trim().isEmpty()) {
-                // No AI-detected location id (manual path): derive a stable one from the form.
-                locationId = (flow.getBuilding() + "-" + flow.getRoom()).trim().toUpperCase()
-                        .replaceAll("\\s+", "-");
-            }
-            if (locationId.isEmpty()) {
-                return;
-            }
-            double litres = flow.getResult() == null ? 0d : flow.getResult().estimatedLitresPerDay;
-            String locationLabel = (flow.getBuilding() + (flow.getRoom().isEmpty() ? "" : " · " + flow.getRoom())).trim();
-            if (locationLabel.isEmpty()) {
-                locationLabel = locationId;
-            }
-            Ticket ticket = new Ticket(
-                    "T-" + reportId.substring(0, Math.min(8, reportId.length())).toUpperCase(),
-                    locationId, locationLabel,
-                    flow.getCategory().isEmpty() ? "Water leak" : flow.getCategory(),
-                    (int) Math.max(0, Math.round(litres)),
-                    departmentOf(flow.getDepartment()),
-                    TicketStatus.PENDING,
-                    reporterUid,
-                    System.currentTimeMillis(),
-                    null,
-                    reportId);
-            InMemoryTicketRepository queueRepository = (InMemoryTicketRepository) TicketRepositoryProvider.get();
-            queueRepository.save(ticket);
-        } catch (Exception error) {
-            android.util.Log.w("AquaTriage-M1", "Queue ticket could not be created.", error);
-        }
-    }
-
-    private static Department departmentOf(String receivingDepartment) {
-        if (receivingDepartment == null) return Department.JPPHB;
-        String normalized = receivingDepartment.trim().toUpperCase().replace(' ', '_').replace('-', '_');
-        for (Department department : Department.values()) {
-            if (normalized.contains(department.name())) {
-                return department;
-            }
-        }
-        return Department.JPPHB;
     }
 
     private String mediaExtension(Uri uri) {
