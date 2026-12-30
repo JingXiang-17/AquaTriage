@@ -76,8 +76,7 @@ public final class FirestoreTicketRepository implements TicketRepository {
         return new Ticket(
                 "T-" + report.getReportId().substring(
                         0, Math.min(8, report.getReportId().length())).toUpperCase(),
-                (report.getBuilding() + "-" + report.getRoom()).trim().toUpperCase()
-                        .replaceAll("\\s+", "-"),
+                LocationKeys.forBuildingAndRoom(report.getBuilding(), report.getRoom()),
                 locationLabel,
                 category,
                 (int) Math.round(litres),
