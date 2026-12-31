@@ -450,6 +450,11 @@ service cloud.firestore {
         && resource.data.status == 'PENDING';
     }
 
+    match /floodZoneNotes/{zoneId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
     match /floodZones/{zoneId} {
       allow read: if true;
       allow write: if false;

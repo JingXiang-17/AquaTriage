@@ -75,8 +75,7 @@ public final class FloodNearbyToast {
                     effectiveLocation.getLatitude(), effectiveLocation.getLongitude(),
                     observation.latitude, observation.longitude);
 
-            // Always toast recent pending reports during testing/prototype
-            if (distance <= FloodObservation.CONFIRM_RADIUS_METERS || true) {
+            if (distance <= FloodObservation.CONFIRM_RADIUS_METERS) {
                 SHOWN_OBSERVATION_IDS.add(observation.id);
                 showToast(activity, observation, store, distance, confirmListener);
                 break; // show one toast at a time

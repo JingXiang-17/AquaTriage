@@ -55,28 +55,33 @@ public final class FloodGlobalMonitor {
         LocationHelper.fetchCurrentLocation(activity, new LocationHelper.Callback() {
             @Override
             public void onLocation(Location location) {
-                activity.runOnUiThread(() -> {
-                    if (resumedActivity != activity) return;
-                    FloodNearbyToast.checkAndShowNearbyToasts(
-                            activity,
-                            store.getObservations(),
-                            store,
-                            location,
-                            observation -> {
-                                String uid = FirebaseSession.currentUid();
-                                if (store.confirmObservationByNearbyUser(observation.id, uid)) {
-                                    Toast.makeText(activity,
-                                            R.string.m5_toast_confirmed_success,
-                                            Toast.LENGTH_LONG).show();
-                                }
-                            }
-                    );
-                });
+                runToast(activity, location);
             }
 
             @Override
             public void onUnavailable(Exception error) {
+                runToast(activity, null);
             }
+        });
+    }
+
+    private static void runToast(Activity activity, @Nullable Location location) {
+        activity.runOnUiThread(() -> {
+            if (resumedActivity != activity) return;
+            FloodNearbyToast.checkAndShowNearbyToasts(
+                    activity,
+                    store.getObservations(),
+                    store,
+                    location,
+                    observation -> {
+                        String uid = FirebaseSession.currentUid();
+                        if (store.confirmObservationByNearbyUser(observation.id, uid)) {
+                            Toast.makeText(activity,
+                                    R.string.m5_toast_confirmed_success,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+            );
         });
     }
 }
